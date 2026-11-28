@@ -1,0 +1,145 @@
+export type ProtocolType =
+  | 'openai_compatible'
+  | 'anthropic'
+  | 'gemini'
+  | 'github_copilot';
+
+export type TaskType =
+  | 'polish_fast'
+  | 'polish_explain'
+  | 'summarize_translate'
+  | 'weekly_review';
+
+export type ToneKey = 'natural' | 'polite' | 'formal' | 'concise';
+
+export type PopoverMode = 'polish' | 'summarize' | 'translate';
+
+export interface ProviderConfig {
+  id: string;
+  name: string;
+  protocol: ProtocolType;
+  baseUrl: string;
+  apiKey?: string;
+  hasApiKey?: boolean;
+  models: string[];
+  customHeaders?: Record<string, string>;
+  enabled: boolean;
+  note?: string;
+}
+
+export interface ModelRoute {
+  taskType: TaskType;
+  providerId: string;
+  modelId: string;
+  temperature: number;
+}
+
+export interface GlossaryTerm {
+  id: string;
+  term: string;
+  note: string;
+  enabled: boolean;
+}
+
+export interface PolishVariant {
+  tone: ToneKey;
+  text: string;
+  tipZh: string;
+}
+
+export interface PolishResult {
+  variants: PolishVariant[];
+  issueTags: string[];
+  modelUsed: string;
+  recommendedTone?: ToneKey;
+}
+
+export interface ExplanationItem {
+  category: 'grammar_tense' | 'word_choice' | 'sentence_structure' | 'tone_pragmatics';
+  originalSpan: string;
+  revisedSpan: string;
+  whyZh: string;
+}
+
+export interface ReusablePattern {
+  pattern: string;
+  usageZh: string;
+}
+
+export interface ExplanationResult {
+  items: ExplanationItem[];
+  reusablePatterns: ReusablePattern[];
+  modelUsed: string;
+}
+
+export interface SummarizeResult {
+  tldr: string;
+  keyPoints: string[];
+  actionItems: string[];
+  modelUsed: string;
+}
+
+export interface TranslateResult {
+  translatedText: string;
+  detectedDirection: 'en_to_zh' | 'zh_to_en';
+  modelUsed: string;
+}
+
+export interface PolishRecord {
+  id: string;
+  createdAt: string;
+  sourceApp: string;
+  originalText: string;
+  adoptedText: string;
+  adoptedTone: ToneKey;
+  oneLineTip: string;
+  explanation?: ExplanationResult;
+  issueTags: string[];
+  modelUsed: string;
+  isStarred: boolean;
+}
+
+export interface ReviewReport {
+  id: string;
+  createdAt: string;
+  periodLabel: string;
+  recordCount: number;
+  modelUsed: string;
+  topIssues: Array<{
+    title: string;
+    count: number;
+    diagnosisZh: string;
+    examples: Array<{ original: string; revised: string }>;
+  }>;
+  phrasebook: Array<{
+    scenario: string;
+    expression: string;
+    tipZh: string;
+  }>;
+  nextFocus: string[];
+}
+
+export interface AppSettings {
+  roleProfile: string;
+  polishShortcut: string;
+  summarizeShortcut: string;
+  enablePrivacyMasking: boolean;
+  demoMode: boolean;
+  proxyUrl: string;
+}
+
+export interface PersistedState {
+  providers: ProviderConfig[];
+  routes: Record<TaskType, ModelRoute>;
+  glossary: GlossaryTerm[];
+  records: PolishRecord[];
+  reports: ReviewReport[];
+  settings: AppSettings;
+}
+
+export interface CapturePayload {
+  text: string;
+  sourceApp: string;
+  mode: PopoverMode;
+  stage?: 'capsule' | 'expanded';
+}
