@@ -137,7 +137,7 @@ export function generateDemoPolish(
   tone: ToneKey = 'natural'
 ): PolishResult {
   const clean = text.trim();
-  const isSample = clean.toLowerCase().includes('pos server issue');
+  const isSample = clean.toLowerCase().includes('chase the future');
   const suffix = tweak ? ` (${tweak})` : '';
 
   if (isSample) {
@@ -146,31 +146,31 @@ export function generateDemoPolish(
         tone: 'natural',
         text:
           tweak === '更短一点'
-            ? 'Hi team, could you look into the POS server issue? It started last night and is impacting Store Ops.'
-            : 'Hi team, could you take a quick look at the POS server issue? It started last night and has been impacting Store Ops.',
-        tipZh: '用 "could you take a quick look" 替代中式 "please help to check"，修正过去时与现在完成进行时。',
+            ? 'Do you ever feel like we spend so much time chasing the future that we forget to live now?'
+            : 'Do you ever feel like we spend so much time chasing the future that we forget to live in the present?',
+        tipZh: '修正 "spend time doing" 搭配，并用 "so ... that" 替代中式并列结构，语气更轻盈自然。',
       },
       {
         tone: 'polite',
-        text: 'Hi team, would you mind looking into the POS server issue when you have a moment? It began last night and is currently affecting Store Ops. Thanks so much!',
-        tipZh: '用 "would you mind... when you have a moment" 柔和催办语气，比 "asap" 更有协作感。',
+        text: 'I was just wondering—do you ever feel like we get so caught up chasing the future that we forget to enjoy the present?',
+        tipZh: '用 "I was just wondering" 柔化开场，适合与朋友聊天或温和地开启一段深谈。',
       },
       {
         tone: 'formal',
-        text: 'Hello team, please prioritize investigating the POS server issue. It has been ongoing since last evening and is currently impacting Store Ops. Any update would be appreciated.',
-        tipZh: '改为正式邮件结构，用 "has been ongoing since last evening" 替代中式 "already happened since yesterday night"。',
+        text: 'Do you ever reflect on how much of our time is spent pursuing the future, at the expense of living in the present?',
+        tipZh: '使用 "reflect on" 与 "at the expense of"，表达更克制书面，适合随笔或演讲。',
       },
       {
         tone: 'concise',
-        text: 'Hi team — POS server issue active since last night and impacting Store Ops. Could you investigate ASAP?',
-        tipZh: '压缩冗余字词，故障状态前置，适合 Teams 紧急群或工单同步。',
+        text: 'Do we spend so much time chasing tomorrow that we forget to live today?',
+        tipZh: '收束字句，用 "tomorrow / today" 形成对称，更有留白感。',
       },
     ];
     const matched = allSampleVariants.find((v) => v.tone === tone) || allSampleVariants[0];
     return {
       modelUsed: '体验模式（内置示例）',
       recommendedTone: inferRecommendedTone(sourceApp),
-      issueTags: ['chinglish', 'grammar_tense', 'word_choice', 'tone_harsh'],
+      issueTags: ['chinglish', 'grammar_tense', 'word_choice'],
       variants: [matched],
     };
   }
@@ -215,32 +215,32 @@ export function generateDemoExplanation(
     modelUsed: '体验模式（内置示例）',
     items: [
       {
-        category: 'word_choice',
-        originalSpan: 'please help to check',
-        revisedSpan: 'could you take a quick look at',
-        whyZh: '中文习惯说“请帮忙检查一下”，直译成 "please help to check" 会显得生硬且不地道。英语母语者在 Teams 中更自然地用 "Could you take a look at..." 或 "Could you check..."。',
+        category: 'grammar_tense',
+        originalSpan: 'spend too much time to chase',
+        revisedSpan: 'spend so much time chasing',
+        whyZh: '英语中 "spend time" 后固定接动名词（doing），而非不定式（to do）；用 "chasing" 更符合母语习惯。',
       },
       {
-        category: 'grammar_tense',
-        originalSpan: 'already happened since yesterday night and affect',
-        revisedSpan: 'started last night and has been impacting',
-        whyZh: '1) 昨晚用 "last night" 而非 "yesterday night"；2) "happen" 是瞬间动词，不能接 "since" 表示持续；3) 故障从昨晚持续到现在并对门店有影响，用 "started ... and has been impacting" 时态最精准，同时补齐了第三人称单数/进行时一致。',
+        category: 'sentence_structure',
+        originalSpan: 'too much time ..., and forget how to live',
+        revisedSpan: 'so much time ... that we forget to live',
+        whyZh: '中文习惯用逗号和“并且”并列两层意思，英文用 "so ... that ..." 点出因果，句式更紧凑，也省去了冗余的 "how"。',
       },
       {
         category: 'tone_pragmatics',
-        originalSpan: 'asap',
-        revisedSpan: adoptedTone === 'polite' ? 'when you have a moment' : 'prioritize / take a quick look',
-        whyZh: '在跨团队协作中，直接对平级同事写 "asap" 容易显得催促和施压；改用具体业务影响（impacting Store Ops）来传递紧迫性，对方会更愿意优先响应。',
+        originalSpan: 'Do you ever feel',
+        revisedSpan: adoptedTone === 'formal' ? 'Do you ever reflect on' : 'Do you ever feel like',
+        whyZh: '日常聊天里问“你有没有觉得……”，加上 "like"（feel like）语感更柔和松弛，像面对面交谈。',
       },
     ],
     reusablePatterns: [
       {
-        pattern: 'Could you take a quick look at [issue]? It started [time] and is currently impacting [team/system].',
-        usageZh: '在 Teams 上请求其他技术团队紧急排查故障时直接套用',
+        pattern: 'Do you ever feel like we spend so much time [doing A] that we forget to [do B]?',
+        usageZh: '日常聊天或随笔中，引出一个温和的反思式提问',
       },
       {
-        pattern: 'Would you mind prioritizing [task] when you have a moment? Thanks so much!',
-        usageZh: '需要礼貌催进度、又不想显得生硬时使用',
+        pattern: 'I was just wondering—do you ever [verb] ...?',
+        usageZh: '想自然开启一段走心对话时，用来轻巧铺垫',
       },
     ],
   };

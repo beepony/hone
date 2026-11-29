@@ -200,7 +200,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export const SAMPLE_POLISH_INPUT =
-  'Hi team, please help to check the POS server issue asap, it already happened since yesterday night and affect store ops.';
+  'Do you ever feel we spend too much time to chase the future, and forget how to live in the present?';
 
 export const SAMPLE_LONG_EMAIL = `Subject: Urgent: EU Store POS Sync Latency & Upcoming Change Window (INC-20491)
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1 (2026-11-29)
+
+**English**
+- **Improved**: Replaced the built-in demo example and README preview screenshot with a reflective everyday question (`Do you ever feel we spend too much time to chase the future, and forget how to live in the present?`) under `Notes` to match Hone's minimalist tone.
+
+**中文**
+- **优化**：将内置体验示例与 README 界面预览图替换为更具生活感与哲思的日常提问（`Do you ever feel we spend too much time to chase the future, and forget how to live in the present?`），默认上下文改为 `Notes`，更贴合 Hone 克制、简洁的风格。
+
 ## v0.2.0 (2026-11-29)
 
 **English**

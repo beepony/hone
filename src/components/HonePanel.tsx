@@ -50,7 +50,7 @@ export function HonePanel({
   variant,
   isActive = true,
   initialText = '',
-  initialSourceApp = 'Microsoft Teams',
+  initialSourceApp = 'Notes',
   initialMode = 'polish',
   onRecordSaved,
   onOpenSettings,
