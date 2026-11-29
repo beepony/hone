@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.6 (2026-11-30)
+
+**English**
+- **Fixed**: Prevented macOS window traffic-light buttons from overlapping the Hone logo, title, and slogan when resizing the window narrower, while keeping the top navigation pill centered and aligned on wide windows.
+
+**中文**
+- **修复**：修复缩小窗口时 macOS 左上角红黄绿窗口按钮与 Hone Logo、标题及 Slogan 重叠的问题，同时在大窗口下保持与工作台左对齐、导航胶囊始终居中。
+
 ## v0.2.5 (2026-11-30)
 
 **English**

@@ -5,7 +5,12 @@ import { HonePanel } from './components/HonePanel';
 import { ReviewView } from './components/ReviewView';
 import { SettingsView } from './components/SettingsView';
 import { WoodpeckerLogo } from './components/WoodpeckerLogo';
-import { DEFAULT_SETTINGS, formatPrimaryShortcut, formatShortcutKeys } from './constants/presets';
+import {
+  DEFAULT_SETTINGS,
+  formatPrimaryShortcut,
+  formatShortcutKeys,
+  isMacPlatform,
+} from './constants/presets';
 import { honeBridge } from './services/bridge';
 import type { PersistedState, ReviewReport, UpdateCheckResult, UpdateProgress } from './types';
 
@@ -143,14 +148,23 @@ export function App() {
     state?.settings.polishShortcut || DEFAULT_SETTINGS.polishShortcut
   );
   const settingsShortcutLabel = formatPrimaryShortcut(',');
+  const isMac = isMacPlatform();
 
   return (
     <div className="apple-canvas relative flex h-screen w-screen flex-col overflow-hidden">
       {/* 2026 Liquid Glass Floating Top Bar — No Sidebar, Pure Canvas */}
-      <header className="app-drag relative z-20 flex h-16 shrink-0 items-center px-6">
-        <div className="relative mx-auto flex w-full max-w-[760px] items-center justify-between px-1">
+      <header
+        className="app-drag relative z-20 flex h-16 shrink-0 items-center"
+        style={{
+          paddingLeft: isMac
+            ? 'max(92px, calc(50% - 380px))'
+            : 'max(24px, calc(50% - 380px))',
+          paddingRight: 'max(24px, calc(50% - 380px))',
+        }}
+      >
+        <div className="flex w-full items-center justify-between px-1">
           {/* Brand Lockup — woodpecker logo anchored left of Hone wordmark, aligned with workspace */}
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <WoodpeckerLogo size={30} className="-ml-1 shrink-0" />
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5">
@@ -174,7 +188,7 @@ export function App() {
           </div>
 
           {/* Centered Liquid Glass Floating Pill Navigation */}
-          <nav className="app-no-drag liquid-pill absolute left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full p-1">
+          <nav className="app-no-drag liquid-pill absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full p-1">
             {(
               [
                 { key: 'playground', label: '工作台' },
