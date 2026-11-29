@@ -11,7 +11,7 @@ import {
   Sparkles,
   Wand2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SAMPLE_LONG_EMAIL,
   SAMPLE_POLISH_INPUT,
@@ -34,6 +34,7 @@ import { ExplanationCard } from './ExplanationCard';
 
 interface RetouchPanelProps {
   variant: 'popover' | 'playground';
+  isActive?: boolean;
   initialText?: string;
   initialSourceApp?: string;
   initialMode?: PopoverMode;
@@ -45,6 +46,7 @@ const TONE_ORDER: ToneKey[] = ['natural', 'polite', 'formal', 'concise'];
 
 export function RetouchPanel({
   variant,
+  isActive = true,
   initialText = '',
   initialSourceApp = 'Microsoft Teams',
   initialMode = 'polish',
@@ -77,12 +79,23 @@ export function RetouchPanel({
   const [translateLoading, setTranslateLoading] = useState(false);
   const [translateResult, setTranslateResult] = useState<TranslateResult | null>(null);
 
+  const [copiedMode, setCopiedMode] = useState<PopoverMode | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+
+  const didInitPlaygroundRef = useRef(false);
+  const lastPolishedTextRef = useRef<string>('');
+  const lastSummarizedTextRef = useRef<string>('');
+  const lastTranslatedTextRef = useRef<string>('');
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 2200);
+  }, []);
+
+  const flashCopied = useCallback((targetMode: PopoverMode) => {
+    setCopiedMode(targetMode);
+    setTimeout(() => setCopiedMode((prev) => (prev === targetMode ? null : prev)), 1800);
   }, []);
 
   const selectedVariant = useMemo(() => {
@@ -117,6 +130,7 @@ export function RetouchPanel({
           tweakInstruction,
         });
         setPolishResult(res);
+        lastPolishedTextRef.current = trimmed;
         if (preferredTone) {
           setSelectedTone(preferredTone);
         } else if (res.recommendedTone) {
@@ -139,6 +153,7 @@ export function RetouchPanel({
     try {
       const res = await retouchBridge.summarize({ text: trimmed });
       setSummarizeResult(res);
+      lastSummarizedTextRef.current = trimmed;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -154,6 +169,7 @@ export function RetouchPanel({
     try {
       const res = await retouchBridge.translate({ text: trimmed });
       setTranslateResult(res);
+      lastTranslatedTextRef.current = trimmed;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
@@ -178,7 +194,8 @@ export function RetouchPanel({
   );
 
   useEffect(() => {
-    if (variant === 'playground' && inputText.trim() && !polishResult) {
+    if (variant === 'playground' && !didInitPlaygroundRef.current && inputText.trim() && !polishResult) {
+      didInitPlaygroundRef.current = true;
       void executePolish(inputText, sourceApp);
     }
   }, [variant]);
@@ -194,6 +211,9 @@ export function RetouchPanel({
       setPolishResult(null);
       setSummarizeResult(null);
       setTranslateResult(null);
+      lastPolishedTextRef.current = '';
+      lastSummarizedTextRef.current = '';
+      lastTranslatedTextRef.current = '';
       setExplainOpen(false);
       setExplanationMap({});
       if (nextStage === 'expanded' && payload.text.trim()) {
@@ -262,20 +282,24 @@ export function RetouchPanel({
     if (mode === 'polish' && selectedVariant) {
       await persistAdoptedRecord();
       await retouchBridge.copyText(selectedVariant.text);
+      flashCopied('polish');
       showToast('已复制润色结果');
     } else if (mode === 'summarize' && summarizeResult) {
       const text = `【核心结论】\n${summarizeResult.tldr}\n\n【关键要点】\n${summarizeResult.keyPoints
         .map((p) => `- ${p}`)
         .join('\n')}\n\n【行动项】\n${summarizeResult.actionItems.map((a) => `- ${a}`).join('\n')}`;
       await retouchBridge.copyText(text);
+      flashCopied('summarize');
       showToast('已复制结构化总结');
     } else if (mode === 'translate' && translateResult) {
       await retouchBridge.copyText(translateResult.translatedText);
+      flashCopied('translate');
       showToast('已复制译文');
     }
-  }, [mode, persistAdoptedRecord, selectedVariant, showToast, summarizeResult, translateResult]);
+  }, [flashCopied, mode, persistAdoptedRecord, selectedVariant, showToast, summarizeResult, translateResult]);
 
   useEffect(() => {
+    if (!isActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const activeTag = (document.activeElement?.tagName || '').toLowerCase();
       const isTyping = activeTag === 'textarea' || activeTag === 'input';
@@ -301,16 +325,18 @@ export function RetouchPanel({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleReplace, mode, polishResult, variant]);
+  }, [handleReplace, isActive, mode, polishResult, variant]);
 
   const handleSwitchMode = (nextMode: PopoverMode) => {
     setMode(nextMode);
     setErrorMsg(null);
-    if (nextMode === 'polish' && !polishResult && inputText.trim()) {
+    const trimmed = inputText.trim();
+    if (!trimmed) return;
+    if (nextMode === 'polish' && (!polishResult || lastPolishedTextRef.current !== trimmed)) {
       void executePolish(inputText, sourceApp);
-    } else if (nextMode === 'summarize' && !summarizeResult && inputText.trim()) {
+    } else if (nextMode === 'summarize' && (!summarizeResult || lastSummarizedTextRef.current !== trimmed)) {
       void executeSummarize(inputText);
-    } else if (nextMode === 'translate' && !translateResult && inputText.trim()) {
+    } else if (nextMode === 'translate' && (!translateResult || lastTranslatedTextRef.current !== trimmed)) {
       void executeTranslate(inputText);
     }
   };
@@ -670,34 +696,53 @@ export function RetouchPanel({
                   </div>
 
                   {/* Quiet Action Row */}
-                  <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleExplain()}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                          explainOpen
+                            ? 'bg-[#1D1D1F] text-white'
+                            : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-black/[0.08]'
+                        }`}
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        <span>{explainOpen ? '收起详细解析' : '为什么这样改更地道'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void executePolish(inputText, sourceApp, '更短一点')}
+                        className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                      >
+                        更短一点
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void executePolish(inputText, sourceApp, '语气再委婉柔和一点')
+                        }
+                        className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                      >
+                        更委婉一点
+                      </button>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => void handleToggleExplain()}
-                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
-                        explainOpen
-                          ? 'bg-[#1D1D1F] text-white'
-                          : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-black/[0.08]'
+                      onClick={() => void handleCopyOnly()}
+                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                        copiedMode === 'polish'
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
                       }`}
                     >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      <span>{explainOpen ? '收起详细解析' : '为什么这样改更地道'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void executePolish(inputText, sourceApp, '更短一点')}
-                      className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
-                    >
-                      更短一点
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void executePolish(inputText, sourceApp, '语气再委婉柔和一点')
-                      }
-                      className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
-                    >
-                      更委婉一点
+                      {copiedMode === 'polish' ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copiedMode === 'polish' ? '已复制' : '复制'}</span>
                     </button>
                   </div>
 
@@ -724,7 +769,7 @@ export function RetouchPanel({
             )}
 
             {!summarizeLoading && summarizeResult && (
-              <div className="space-y-3">
+              <div className="apple-card space-y-3 rounded-2xl bg-white p-4">
                 <div className="rounded-2xl border border-[#0071E3]/20 bg-[#0071E3]/[0.04] p-3.5">
                   <div className="mb-1 text-[11.5px] font-semibold text-[#0071E3]">
                     一句话结论（TL;DR）
@@ -760,7 +805,7 @@ export function RetouchPanel({
                   </ul>
                 </div>
 
-                <div className="flex justify-end">
+                <div className="flex items-center justify-end gap-2 border-t border-black/[0.055] pt-3">
                   <button
                     type="button"
                     onClick={() => handleSwitchMode('translate')}
@@ -768,6 +813,22 @@ export function RetouchPanel({
                   >
                     <Languages className="h-3.5 w-3.5 text-[#0071E3]" />
                     <span>展开全文翻译</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyOnly()}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                      copiedMode === 'summarize'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                        : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                    }`}
+                  >
+                    {copiedMode === 'summarize' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedMode === 'summarize' ? '已复制' : '复制'}</span>
                   </button>
                 </div>
               </div>
@@ -786,7 +847,7 @@ export function RetouchPanel({
             )}
 
             {!translateLoading && translateResult && (
-              <div className="rounded-2xl border border-black/[0.06] bg-white p-4">
+              <div className="apple-card rounded-2xl bg-white p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[11.5px] font-medium text-[#6E6E73]">
                     {translateResult.detectedDirection === 'en_to_zh'
@@ -797,6 +858,24 @@ export function RetouchPanel({
                 </div>
                 <div className="whitespace-pre-wrap text-[13.5px] leading-[1.7] text-[#1D1D1F]">
                   {translateResult.translatedText}
+                </div>
+                <div className="mt-3.5 flex items-center justify-end border-t border-black/[0.055] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyOnly()}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                      copiedMode === 'translate'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                        : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                    }`}
+                  >
+                    {copiedMode === 'translate' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedMode === 'translate' ? '已复制' : '复制'}</span>
+                  </button>
                 </div>
               </div>
             )}
@@ -839,15 +918,6 @@ export function RetouchPanel({
               <span>关闭</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={() => void handleCopyOnly()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09]"
-          >
-            <Copy className="h-3.5 w-3.5" />
-            <span>复制</span>
-          </button>
 
           {mode === 'polish' && selectedVariant && (
             <button

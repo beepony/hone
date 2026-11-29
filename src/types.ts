@@ -21,6 +21,7 @@ export interface ProviderConfig {
   baseUrl: string;
   apiKey?: string;
   hasApiKey?: boolean;
+  apiKeyHint?: string;
   models: string[];
   customHeaders?: Record<string, string>;
   enabled: boolean;
@@ -124,6 +125,7 @@ export interface AppSettings {
   polishShortcut: string;
   summarizeShortcut: string;
   enablePrivacyMasking: boolean;
+  privacyMaskingDefaultMigrated?: boolean;
   demoMode: boolean;
   proxyUrl: string;
 }

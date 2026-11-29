@@ -183,29 +183,34 @@ export function App() {
 
       {/* Spacious Single-Canvas Content */}
       <main className="flex-1 overflow-y-auto px-6 pt-3 pb-8">
-        {activeTab === 'playground' && (
-          <div className="mx-auto flex h-full max-w-[760px] flex-col">
-            <div className="min-h-0 flex-1">
-              <RetouchPanel
-                variant="playground"
-                onRecordSaved={() => void refreshState()}
-                onOpenSettings={() => setSettingsOpen(true)}
-              />
-            </div>
-
-            {/* Whisper-Quiet Growth Pulse */}
-            <div className="mt-3 flex items-center justify-between px-1 text-[11.5px] text-[#A1A1AA]">
-              <button
-                type="button"
-                onClick={() => setActiveTab('history')}
-                className="transition hover:text-[#52525B]"
-              >
-                已沉淀 {state?.records.length ?? 0} 条真实写作语料
-              </button>
-              <span>按 ⌘, 打开设置 · 按 1–4 瞬切口吻</span>
-            </div>
+        <div
+          className={
+            activeTab === 'playground'
+              ? 'mx-auto flex h-full max-w-[760px] flex-col'
+              : 'hidden'
+          }
+        >
+          <div className="min-h-0 flex-1">
+            <RetouchPanel
+              variant="playground"
+              isActive={activeTab === 'playground' && !settingsOpen}
+              onRecordSaved={() => void refreshState()}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
           </div>
-        )}
+
+          {/* Whisper-Quiet Growth Pulse */}
+          <div className="mt-3 flex items-center justify-between px-1 text-[11.5px] text-[#A1A1AA]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className="transition hover:text-[#52525B]"
+            >
+              已沉淀 {state?.records.length ?? 0} 条真实写作语料
+            </button>
+            <span>按 ⌘, 打开设置 · 按 1–4 瞬切口吻</span>
+          </div>
+        </div>
 
         {activeTab === 'history' && state && (
           <div className="mx-auto max-w-[820px] pt-2">

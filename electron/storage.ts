@@ -55,6 +55,15 @@ export function getProviderApiKey(providerId: string): string {
   return entry.value || '';
 }
 
+export function getProviderApiKeyHint(providerId: string): string | undefined {
+  const key = getProviderApiKey(providerId);
+  if (!key) return undefined;
+  if (key.length <= 8) return '••••••••••••';
+  const prefix = key.slice(0, Math.min(3, key.length - 4));
+  const suffix = key.slice(-4);
+  return `${prefix}••••••••••••${suffix}`;
+}
+
 export function setProviderApiKey(providerId: string, apiKey: string): void {
   const secrets = readSecrets();
   const trimmed = apiKey.trim();
@@ -77,7 +86,11 @@ export function loadState(): PersistedState {
   const secrets = readSecrets();
 
   const defaultState: PersistedState = {
-    providers: DEFAULT_PROVIDERS.map((p) => ({ ...p, hasApiKey: Boolean(secrets[p.id]) })),
+    providers: DEFAULT_PROVIDERS.map((p) => ({
+      ...p,
+      hasApiKey: Boolean(secrets[p.id]),
+      apiKeyHint: secrets[p.id] ? getProviderApiKeyHint(p.id) : undefined,
+    })),
     routes: DEFAULT_ROUTES,
     glossary: DEFAULT_GLOSSARY,
     records: SEED_RECORDS,
@@ -107,16 +120,29 @@ export function loadState(): PersistedState {
         models,
         apiKey: undefined,
         hasApiKey: Boolean(secrets[p.id]),
+        apiKeyHint: secrets[p.id] ? getProviderApiKeyHint(p.id) : undefined,
       };
     });
-    return {
+    const needsPrivacyDefaultMigration = !parsed.settings?.privacyMaskingDefaultMigrated;
+    const mergedSettings = {
+      ...DEFAULT_SETTINGS,
+      ...(parsed.settings || {}),
+      ...(needsPrivacyDefaultMigration
+        ? { enablePrivacyMasking: false, privacyMaskingDefaultMigrated: true }
+        : {}),
+    };
+    const loadedState: PersistedState = {
       providers: mergedProviders,
       routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
       glossary: parsed.glossary || DEFAULT_GLOSSARY,
       records: parsed.records || SEED_RECORDS,
       reports: parsed.reports || [],
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+      settings: mergedSettings,
     };
+    if (needsPrivacyDefaultMigration) {
+      saveState(loadedState);
+    }
+    return loadedState;
   } catch {
     return defaultState;
   }
@@ -127,7 +153,7 @@ export function saveState(state: PersistedState): void {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const sanitized: PersistedState = {
     ...state,
-    providers: state.providers.map((p) => ({ ...p, apiKey: undefined })),
+    providers: state.providers.map((p) => ({ ...p, apiKey: undefined, apiKeyHint: undefined })),
   };
   fs.writeFileSync(file, JSON.stringify(sanitized, null, 2), 'utf-8');
 }

@@ -194,6 +194,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   polishShortcut: 'CommandOrControl+Shift+R',
   summarizeShortcut: 'CommandOrControl+Shift+T',
   enablePrivacyMasking: false,
+  privacyMaskingDefaultMigrated: true,
   demoMode: true,
   proxyUrl: '',
 };

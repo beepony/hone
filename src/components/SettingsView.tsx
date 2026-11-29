@@ -1,5 +1,18 @@
-import { Check, KeyRound, Keyboard, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, Zap } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Keyboard,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Zap,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../constants/presets';
 import { retouchBridge } from '../services/bridge';
 import type { PersistedState, ProtocolType, ProviderConfig, TaskType } from '../types';
@@ -22,6 +35,11 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
     state.providers[0]?.id || 'deepseek'
   );
   const [apiKeyDraft, setApiKeyDraft] = useState<string>('');
+  const [isEditingKey, setIsEditingKey] = useState<boolean>(false);
+  const [confirmingReveal, setConfirmingReveal] = useState<boolean>(false);
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const [revealingKey, setRevealingKey] = useState<boolean>(false);
+  const revealTimerRef = useRef<number | null>(null);
   const initialProvider =
     state.providers.find((p) => p.id === (state.providers[0]?.id || 'deepseek')) ||
     state.providers[0];
@@ -45,10 +63,29 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
   const activeProvider =
     state.providers.find((p) => p.id === selectedProviderId) || state.providers[0];
 
+  const clearRevealedKey = () => {
+    if (revealTimerRef.current !== null) {
+      window.clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    setRevealedKey(null);
+    setConfirmingReveal(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (activeProvider) {
       setModelsDraft(activeProvider.models.join(', '));
     }
+    setIsEditingKey(false);
+    clearRevealedKey();
   }, [activeProvider?.id]);
 
   const flashSaved = (msg: string) => {
@@ -59,8 +96,33 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
   const handleSelectProvider = (p: ProviderConfig) => {
     setSelectedProviderId(p.id);
     setApiKeyDraft('');
+    setIsEditingKey(false);
+    clearRevealedKey();
     setModelsDraft(p.models.join(', '));
     setTestStatus(null);
+  };
+
+  const handleConfirmRevealKey = async () => {
+    if (!activeProvider) return;
+    setRevealingKey(true);
+    try {
+      const res = await retouchBridge.revealProviderApiKey(activeProvider.id);
+      setConfirmingReveal(false);
+      if (res.apiKey) {
+        setRevealedKey(res.apiKey);
+        if (revealTimerRef.current !== null) {
+          window.clearTimeout(revealTimerRef.current);
+        }
+        revealTimerRef.current = window.setTimeout(() => {
+          setRevealedKey(null);
+          revealTimerRef.current = null;
+        }, 15000);
+      } else {
+        setTestStatus({ ok: false, message: '未读取到已保存的 API Key（浏览器预览模式不支持明文读取）' });
+      }
+    } finally {
+      setRevealingKey(false);
+    }
   };
 
   const handleSaveProvider = async () => {
@@ -106,6 +168,8 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
       settings: nextSettings,
     });
     setApiKeyDraft('');
+    setIsEditingKey(false);
+    clearRevealedKey();
     setModelsDraft(finalModels.join(', '));
     flashSaved(
       shouldDisableDemo
@@ -341,21 +405,11 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
 
       {/* Multi-Provider Config */}
       <div className="apple-card rounded-2xl bg-white p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <div>
-            <h3 className="text-[15px] font-semibold text-[#1D1D1F]">模型提供商管理</h3>
-            <p className="text-[12px] text-[#6E6E73]">
-              内置 DeepSeek / GitHub Copilot / Kimi / MiniMax / ChatGPT / Claude / Gemini / Ollama，支持无限扩展
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAddingCustom((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full bg-black/[0.05] px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>新增自定义模型</span>
-          </button>
+        <div className="mb-3">
+          <h3 className="text-[15px] font-semibold text-[#1D1D1F]">模型提供商管理</h3>
+          <p className="mt-0.5 text-[12px] text-[#6E6E73]">
+            内置 DeepSeek / GitHub Copilot / Kimi / MiniMax / ChatGPT / Claude / Gemini / Ollama，支持无限扩展
+          </p>
         </div>
 
         {addingCustom && (
@@ -430,6 +484,18 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
                 </button>
               );
             })}
+            <button
+              type="button"
+              onClick={() => setAddingCustom((v) => !v)}
+              className={`mt-1.5 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed px-3 py-1.5 text-[12px] font-medium transition ${
+                addingCustom
+                  ? 'border-[#0071E3]/50 bg-[#0071E3]/[0.06] text-[#0071E3]'
+                  : 'border-black/[0.13] text-[#6E6E73] hover:border-[#0071E3]/45 hover:bg-[#0071E3]/[0.04] hover:text-[#0071E3]'
+              }`}
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span className="whitespace-nowrap">新增自定义模型</span>
+            </button>
           </div>
 
           {/* Active Provider Editor */}
@@ -468,20 +534,106 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
                   <label className="mb-1 flex items-center gap-1 text-[11.5px] font-medium text-[#6E6E73]">
                     <KeyRound className="h-3 w-3" />
                     <span>
-                      API Key / Token {activeProvider.hasApiKey ? '（已加密保存，留空保持不变）' : ''}
+                      API Key / Token {activeProvider.hasApiKey ? '（已通过系统钥匙串加密保存）' : ''}
                     </span>
                   </label>
-                  <input
-                    type="password"
-                    value={apiKeyDraft}
-                    onChange={(e) => setApiKeyDraft(e.target.value)}
-                    placeholder={
-                      activeProvider.id === 'ollama'
-                        ? '本地 Ollama 无需填写 Key'
-                        : '输入 API Key（将通过系统钥匙串加密保存）'
-                    }
-                    className="w-full rounded-lg border border-black/[0.09] bg-white px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
-                  />
+                  {activeProvider.hasApiKey && !isEditingKey ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 rounded-lg border border-black/[0.09] bg-white px-3 py-1.5">
+                        <span
+                          className={`min-w-0 flex-1 truncate font-mono text-[12px] ${
+                            revealedKey ? 'select-all text-[#1D1D1F]' : 'tracking-wider text-[#6E6E73]'
+                          }`}
+                        >
+                          {revealedKey ?? (activeProvider.apiKeyHint || '••••••••••••••••••••••••')}
+                        </span>
+                        {revealedKey ? (
+                          <button
+                            type="button"
+                            onClick={clearRevealedKey}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F]"
+                          >
+                            <EyeOff className="h-3 w-3" />
+                            <span>隐藏</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmingReveal((v) => !v)}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F]"
+                          >
+                            <Eye className="h-3 w-3" />
+                            <span>查看</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearRevealedKey();
+                            setIsEditingKey(true);
+                            setApiKeyDraft('');
+                          }}
+                          className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.07]"
+                        >
+                          更换
+                        </button>
+                      </div>
+
+                      {confirmingReveal && !revealedKey && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/80 px-3 py-2 text-[11.5px] text-amber-900">
+                          <div className="flex items-center gap-1.5">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+                            <span>确认显示明文 Key？请确保未处于屏幕共享或录屏（15 秒后自动隐藏）</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingReveal(false)}
+                              className="rounded-md px-2 py-0.5 text-[11px] text-amber-800 hover:bg-amber-100"
+                            >
+                              取消
+                            </button>
+                            <button
+                              type="button"
+                              disabled={revealingKey}
+                              onClick={() => void handleConfirmRevealKey()}
+                              className="rounded-md bg-amber-600 px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+                            >
+                              {revealingKey ? '读取中…' : '确认显示'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="password"
+                        value={apiKeyDraft}
+                        onChange={(e) => setApiKeyDraft(e.target.value)}
+                        placeholder={
+                          activeProvider.id === 'ollama'
+                            ? '本地 Ollama 无需填写 Key'
+                            : activeProvider.hasApiKey
+                            ? '输入新的 API Key（保存后替换原密钥）'
+                            : '输入 API Key（将通过系统钥匙串加密保存）'
+                        }
+                        className="w-full rounded-lg border border-black/[0.09] bg-white px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
+                      />
+                      {activeProvider.hasApiKey && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsEditingKey(false);
+                            setApiKeyDraft('');
+                          }}
+                          className="shrink-0 rounded-lg px-2.5 py-1.5 text-[11.5px] text-[#6E6E73] transition hover:bg-black/[0.05]"
+                        >
+                          取消
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div>

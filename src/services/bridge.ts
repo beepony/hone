@@ -32,14 +32,26 @@ function loadWebState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      return {
+      const needsPrivacyDefaultMigration = !parsed.settings?.privacyMaskingDefaultMigrated;
+      const mergedSettings = {
+        ...DEFAULT_SETTINGS,
+        ...(parsed.settings || {}),
+        ...(needsPrivacyDefaultMigration
+          ? { enablePrivacyMasking: false, privacyMaskingDefaultMigrated: true }
+          : {}),
+      };
+      const loaded: PersistedState = {
         providers: parsed.providers || DEFAULT_PROVIDERS,
         routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
         glossary: parsed.glossary || DEFAULT_GLOSSARY,
         records: parsed.records || SEED_RECORDS,
         reports: parsed.reports || [],
-        settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+        settings: mergedSettings,
       };
+      if (needsPrivacyDefaultMigration) {
+        saveWebState(loaded);
+      }
+      return loaded;
     }
   } catch {
     // ignore
@@ -69,11 +81,20 @@ const webFallbackApi: RetouchDesktopApi = {
   },
   async setProviderApiKey(providerId, apiKey) {
     const state = loadWebState();
+    const trimmed = apiKey.trim();
+    const hint = !trimmed
+      ? undefined
+      : trimmed.length <= 8
+      ? '••••••••••••'
+      : `${trimmed.slice(0, Math.min(3, trimmed.length - 4))}••••••••••••${trimmed.slice(-4)}`;
     state.providers = state.providers.map((p) =>
-      p.id === providerId ? { ...p, hasApiKey: Boolean(apiKey.trim()) } : p
+      p.id === providerId ? { ...p, hasApiKey: Boolean(trimmed), apiKeyHint: hint } : p
     );
     saveWebState(state);
     return { ok: true };
+  },
+  async revealProviderApiKey() {
+    return { apiKey: '' };
   },
   async testProvider() {
     await new Promise((r) => setTimeout(r, 300));
