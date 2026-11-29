@@ -1,4 +1,4 @@
-import type { RetouchDesktopApi } from '../../electron/preload';
+import type { HoneDesktopApi } from '../../electron/preload';
 import {
   DEFAULT_GLOSSARY,
   DEFAULT_PROVIDERS,
@@ -23,15 +23,16 @@ import type {
 
 declare global {
   interface Window {
-    retouchApi?: RetouchDesktopApi;
+    honeApi?: HoneDesktopApi;
   }
 }
 
-const STORAGE_KEY = 'retouch_web_state_v1';
+const STORAGE_KEY = 'hone_web_state_v1';
+const LEGACY_STORAGE_KEY = 'retouch_web_state_v1';
 
 function loadWebState(): PersistedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       const needsPrivacyDefaultMigration = !parsed.settings?.privacyMaskingDefaultMigrated;
@@ -73,7 +74,7 @@ function saveWebState(state: PersistedState): PersistedState {
   return state;
 }
 
-const webFallbackApi: RetouchDesktopApi = {
+const webFallbackApi: HoneDesktopApi = {
   isDesktop: false,
   async getState() {
     return loadWebState();
@@ -167,7 +168,7 @@ const webFallbackApi: RetouchDesktopApi = {
       currentVersion: '0.1.8',
       latestVersion: '0.1.8',
       hasUpdate: false,
-      releaseUrl: 'https://github.com/beepony/retouch-your-sentence/releases',
+      releaseUrl: 'https://github.com/beepony/hone/releases',
     };
   },
   async installUpdate() {
@@ -190,7 +191,7 @@ const webFallbackApi: RetouchDesktopApi = {
   },
 };
 
-export const retouchBridge: RetouchDesktopApi = window.retouchApi || webFallbackApi;
+export const honeBridge: HoneDesktopApi = window.honeApi || webFallbackApi;
 
 export type {
   ExplanationResult,

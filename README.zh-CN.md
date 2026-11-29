@@ -1,86 +1,85 @@
 <p align="center">
-  <img src="./docs/assets/icon.png" width="110" alt="Retouch Logo" />
+  <img src="./docs/assets/icon.png" width="96" alt="Hone" />
 </p>
 
-<h1 align="center">Retouch</h1>
+<h1 align="center">Hone</h1>
 
-<p align="center">
-  <strong>Words shape worlds.</strong><br/>
-  面向 macOS 与 Windows 的轻量级苹果风英文润色、长邮件总结、一键翻译与个人表达成长助手。
-</p>
+<p align="center">Words shape worlds.</p>
 
 <p align="center">
   <a href="./README.md">English</a> · <strong>简体中文</strong>
 </p>
 
 <p align="center">
-  <img src="./docs/assets/desktop-ui-preview.png" width="840" alt="Retouch 桌面端界面预览" />
+  <img src="./docs/assets/desktop-ui-preview.png" width="840" alt="Hone 界面" />
 </p>
 
----
+Hone 是一个小小的桌面工具，写给用英文写字、但不用英文思考的人。
 
-## 为什么做 Retouch？
+在任何地方选中一句话，按下快捷键，换回一句更好的。Hone 会记下你改过什么，用得越久，你越不需要它。
 
-在跨国企业（尤其是 Tech / IT / 运维团队）日常办公中，我们每天要在 Teams、Outlook、工单系统和英文文档里写大量英文，常常需要反复复制粘贴给 AI 润色，既打断心流，又很难真正沉淀下来提升自己的英文表达。
+支持 macOS 和 Windows，模型自己选。
 
-**Retouch** 把高频的英文润色压缩成一次顺手的快捷键操作，同时自动把你的「原始草稿 + 采纳后的地道表达」沉淀为本地语料库，通过周期复盘帮你彻底摆脱中式英文（Chinglish），逐步达到接近母语者的自然职场表达。
+## 怎么用
 
----
+1. 在任意应用里选中文字：邮件、聊天、文档、网页都行。
+2. 按 `⌘⇧R`（Windows：`Ctrl+Shift+R`）。
+3. 选一个版本，按 `↵` 替换原文。
 
-## 核心功能与特色
+想总结或翻译，就按 `⌘⇧T`（`Ctrl+Shift+T`）。两个快捷键都可以改。
 
-- **全局划词与极简胶囊浮窗**：在 Teams、Outlook、浏览器或任意输入框选中文字，按下自定义快捷键（默认 `⌘⇧R` / `Ctrl+Shift+R`），立即呼出极简悬浮胶囊条（`润色 ▾ | 总结 | 翻译`）。
-- **四种职场口吻 + 一键替换**：支持按数字键 `1`–`4` 瞬切 **Natural（自然地道）**、**Polite（委婉礼貌）**、**Formal（正式专业）**、**Concise（简明直接）** 四种版本，针对 IT / Tech / 运维沟通场景专项优化，按回车即可一键回填替换原文。
-- **词级 Diff 与「为什么这样改更地道」教学解析**：高亮展示改动前后对比，并针对**中文及东亚非母语者常见直译习惯**，从「语法与时态、用词与搭配、句式与重点前置（BLUF）、语气与礼貌度」四个维度拆解修改原因，同时提供可复用的地道句型模板。
-- **长邮件结构化总结与一键翻译**：遇到超长英文邮件可一键提炼 `一句话结论（TL;DR）+ 核心要点 + 待办事项（Action Items）`，支持中英互译并保留 IT / 运维专业术语（总结与翻译数据与个人写作复盘语料库完全隔离）。
-- **个人写作语料库与成长复盘**：本地自动沉淀每一次真实改写记录，定期生成成长复盘报告，统计高频中式表达习惯与进步趋势，并可收藏常用句式建立个人 **Phrasebook**。
-- **可扩展多模型路由架构**：内置支持 **DeepSeek**、**GitHub Copilot（Claude / GPT 通道）**、**Kimi**、**MiniMax**、**OpenAI（ChatGPT）**、**Anthropic Claude**、**Google Gemini**、**Ollama（本地模型）** 及任意自定义 OpenAI 兼容模型，支持按任务分别指定模型。
-- **本地优先与安全可控**：语料记录、配置与加密后的 API Key（基于系统钥匙串 / DPAPI `safeStorage`）全部保存在本机；支持在设置中按需开启敏感信息脱敏（默认关闭）。
-- **克制的苹果风极简界面与啄木鸟动效**：暖瓷白单画布 + 顶部居中液态玻璃悬浮导航，支持自定义全局快捷键；左上角黑白啄木鸟 Logo 在鼠标悬停或点击时会轻啄右侧竖线光标。
+## 能做什么
 
----
+**润色。** 把你的句子改成你本来想说的样子。默认先给自然的版本，委婉、正式、简洁按 `1`–`4` 切换，需要时才生成。
 
-## 下载与安装
+**解释。** 逐词标出改了哪里，再讲清为什么：语法、用词、句式、语气。每条解释都附一个可以直接复用的句型。
 
-前往 [GitHub Releases](../../releases) 直接下载对应系统的安装包：
+**总结与翻译。** 长邮件压成一句结论、几条要点和待办。中英互译时，你固定过的术语保持原样。
 
-- **macOS（Apple Silicon / Intel）**：下载 `Retouch-x.x.x-mac-arm64.dmg` 或 `Retouch-x.x.x-mac-x64.dmg`，双击打开后将 **Retouch** 拖入「应用程序」文件夹即可使用。
-- **Windows（x64）**：下载 `Retouch-x.x.x-win-x64-setup.exe`，双击按引导安装，自动创建桌面与开始菜单快捷方式。
+**收藏。** 任何结果都能一键存下，按时间排开，可按润色、翻译、总结筛选。
 
-> **macOS 首次打开提示**：未签名的个人构建版本首次打开可能被系统安全拦截，右键点击 `Retouch.app` 选择「打开」，或在终端执行 `xattr -cr /Applications/Retouch.app` 即可正常启动。
-> **macOS 全局划词权限**：如需跨应用一键抓取并回填文本，请在「系统设置 → 隐私与安全性 → 辅助功能」中勾选 Retouch。
+**复盘。** Hone 回看你存下的句子，指出反复出现的问题，再给你一份更好的说法清单。
 
----
+## 模型
 
-## 本地开发与打包
+用你手上已有的就行：DeepSeek、OpenAI、Claude、Gemini、Kimi、MiniMax、GitHub Copilot、本地 Ollama，或任意 OpenAI 兼容接口。不同任务可以用不同模型。
+
+还没有 Key？Hone 会先以体验模式打开，可以先看看。
+
+## 隐私
+
+语料和设置只存在你的电脑上。API Key 由系统钥匙串加密。文本只发给你选的模型。设置里可以开启敏感信息脱敏。
+
+## 安装
+
+从 [Releases](../../releases) 下载最新版本。
+
+- **macOS**：`Hone-x.y.z-mac-arm64.dmg`（Apple 芯片）或 `Hone-x.y.z-mac-x64.dmg`（Intel），把 Hone 拖进「应用程序」。
+- **Windows**：`Hone-x.y.z-win-x64-setup.exe`。
+
+macOS 版本尚未公证。如果打不开，右键 Hone.app 选择「打开」，或者运行：
 
 ```bash
-# 安装依赖
-npm install
-
-# 启动桌面端开发模式
-npm run dev
-
-# 类型检查与生产构建
-npm run typecheck
-npm run build
-
-# 打包桌面端安装包
-npm run dist:mac   # 生成 macOS .dmg
-npm run dist:win   # 生成 Windows NSIS .exe
-npm run dist:all   # 同时构建 macOS 与 Windows 安装包
+xattr -cr /Applications/Hone.app
 ```
 
----
+要在其他应用里直接替换文字，请在「系统设置 → 隐私与安全性 → 辅助功能」里允许 Hone。
 
-## 技术栈
+Hone 启动时会检查更新，一键安装。
 
-- **桌面端壳层**：Electron 34（全局快捷键、系统托盘、`safeStorage` 密钥加密、无边框透明悬浮窗）
-- **前端界面**：React 19 + TypeScript + Vite 6 + Tailwind CSS v4
-- **安装包构建**：`electron-builder`（macOS `.dmg` 与 Windows NSIS `.exe`）
+从 Retouch 升级？首次打开 Hone 会自动带上原来的语料和设置，API Key 可能需要重新填一次。
 
-## 项目文档
+## 开发
 
-- [产品需求文档（`PRD.md`）](./PRD.md)
-- [系统架构设计（`ARCHITECTURE.md`）](./ARCHITECTURE.md)
-- [迭代变更记录（`CHANGELOG.md`）](./CHANGELOG.md)
+```bash
+npm install
+npm run dev         # 启动桌面端
+npm run typecheck
+npm run build
+npm run dist:mac    # 打包 .dmg
+npm run dist:win    # 打包 .exe
+```
+
+Electron · React · TypeScript · Vite · Tailwind CSS
+
+[产品说明](./PRD.md) · [架构](./ARCHITECTURE.md) · [更新日志](./CHANGELOG.md)

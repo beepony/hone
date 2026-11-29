@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../constants/presets';
-import { retouchBridge } from '../services/bridge';
+import { honeBridge } from '../services/bridge';
 import type {
   PersistedState,
   ProtocolType,
@@ -105,7 +105,7 @@ export function SettingsView({
     if (!activeProvider) return;
     const hasNewKey = Boolean(apiKeyDraft.trim());
     if (hasNewKey) {
-      await retouchBridge.setProviderApiKey(activeProvider.id, apiKeyDraft.trim());
+      await honeBridge.setProviderApiKey(activeProvider.id, apiKeyDraft.trim());
     }
     const parsedModels = modelsDraft
       .split(',')
@@ -157,7 +157,7 @@ export function SettingsView({
     if (!activeProvider) return;
     setFetchingModels(true);
     setTestStatus(null);
-    const res = await retouchBridge.fetchModels(activeProvider, apiKeyDraft);
+    const res = await honeBridge.fetchModels(activeProvider, apiKeyDraft);
     if (res.ok && res.models.length > 0) {
       setModelsDraft(res.models.join(', '));
       setTestStatus({ ok: true, message: `${res.message}，点击「保存配置」即可生效` });
@@ -174,7 +174,7 @@ export function SettingsView({
     const firstModel =
       modelsDraft.split(',')[0]?.trim() ||
       activeProvider.models[0];
-    const res = await retouchBridge.testProvider(activeProvider, firstModel, apiKeyDraft);
+    const res = await honeBridge.testProvider(activeProvider, firstModel, apiKeyDraft);
     setTestStatus({ ok: res.ok, message: res.message });
     setTesting(false);
   };
@@ -773,7 +773,7 @@ export function SettingsView({
             {updateInfo?.releaseUrl && (
               <button
                 type="button"
-                onClick={() => void retouchBridge.openExternal(updateInfo.releaseUrl)}
+                onClick={() => void honeBridge.openExternal(updateInfo.releaseUrl)}
                 className="inline-flex items-center gap-1 rounded-full bg-black/[0.045] px-3 py-1.5 text-[12px] font-medium text-[#52525B] transition hover:bg-black/[0.08] hover:text-[#1D1D1F]"
               >
                 <span>更新日志</span>

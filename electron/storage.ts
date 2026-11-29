@@ -17,12 +17,75 @@ interface StoredSecrets {
   };
 }
 
+const STATE_FILE = 'hone-state.json';
+const SECRETS_FILE = 'hone-secrets.json';
+const LEGACY_STATE_FILE = 'retouch-state.json';
+const LEGACY_SECRETS_FILE = 'retouch-secrets.json';
+const LEGACY_USER_DATA_DIRS = ['Retouch', 'retouch-your-sentence'];
+
+let legacyMigrationChecked = false;
+
+function keepReadableSecrets(secrets: StoredSecrets): StoredSecrets {
+  const readable: StoredSecrets = {};
+  for (const [providerId, entry] of Object.entries(secrets)) {
+    if (!entry?.value) continue;
+    if (!entry.encrypted) {
+      readable[providerId] = entry;
+      continue;
+    }
+    if (!safeStorage.isEncryptionAvailable()) continue;
+    try {
+      safeStorage.decryptString(Buffer.from(entry.value, 'base64'));
+      readable[providerId] = entry;
+    } catch {
+      // Keys encrypted under the previous app identity cannot be decrypted; user re-enters them.
+    }
+  }
+  return readable;
+}
+
+function migrateLegacyData(): void {
+  if (legacyMigrationChecked) return;
+  legacyMigrationChecked = true;
+
+  const userData = app.getPath('userData');
+  if (fs.existsSync(path.join(userData, STATE_FILE))) return;
+
+  const candidateDirs = [
+    userData,
+    ...LEGACY_USER_DATA_DIRS.map((dir) => path.join(app.getPath('appData'), dir)),
+  ];
+
+  for (const dir of candidateDirs) {
+    const legacyState = path.join(dir, LEGACY_STATE_FILE);
+    if (!fs.existsSync(legacyState)) continue;
+    try {
+      fs.mkdirSync(userData, { recursive: true });
+      fs.copyFileSync(legacyState, path.join(userData, STATE_FILE));
+      const legacySecrets = path.join(dir, LEGACY_SECRETS_FILE);
+      if (fs.existsSync(legacySecrets)) {
+        const parsed = JSON.parse(fs.readFileSync(legacySecrets, 'utf-8')) as StoredSecrets;
+        fs.writeFileSync(
+          path.join(userData, SECRETS_FILE),
+          JSON.stringify(keepReadableSecrets(parsed), null, 2),
+          'utf-8'
+        );
+      }
+    } catch {
+      // Fall back to a fresh state if legacy data cannot be read.
+    }
+    return;
+  }
+}
+
 function getDataPath(): string {
-  return path.join(app.getPath('userData'), 'retouch-state.json');
+  migrateLegacyData();
+  return path.join(app.getPath('userData'), STATE_FILE);
 }
 
 function getSecretsPath(): string {
-  return path.join(app.getPath('userData'), 'retouch-secrets.json');
+  migrateLegacyData();
+  return path.join(app.getPath('userData'), SECRETS_FILE);
 }
 
 function readSecrets(): StoredSecrets {

@@ -20,7 +20,7 @@ export function WoodpeckerLogo({ size = 26, className = '' }: WoodpeckerLogoProp
       type="button"
       onClick={triggerPeck}
       onMouseEnter={triggerPeck}
-      aria-label="Retouch Woodpecker Logo"
+      aria-label="Hone Woodpecker Logo"
       title="点我啄一下"
       className={`app-no-drag inline-flex cursor-pointer items-center justify-center rounded-md p-0.5 text-[#18181B] transition hover:opacity-85 focus:outline-none ${className}`}
     >

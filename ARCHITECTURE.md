@@ -1,4 +1,4 @@
-# Retouch 技术架构与数据 / Prompt 设计方案
+# Hone 技术架构与数据 / Prompt 设计方案
 
 本文档对应 [PRD.md](./PRD.md)，面向 **Windows + macOS 双平台**、**可扩展多模型接入** 与 **本地隐私优先** 原则，给出可直接指导 Phase 1~3 开发的工程设计方案。
 
@@ -10,7 +10,7 @@
 | :--- | :--- | :--- |
 | **桌面框架** | **Electron 34**（Node 22 主进程 + React WebView） | 无需安装 Rust 工具链即可在 macOS / Windows 双端直接运行与打包；原生支持全局快捷键、系统托盘、完全透明无外框胶囊浮窗与跨平台剪贴板/按键桥接。 |
 | **前端栈** | **React 19 + TypeScript + Vite + Tailwind CSS v4** | 组件生态成熟，悬浮窗动效、词级 Diff 高亮（`diff` 库）、苹果风格分组设置页与快捷键录制器实现高效。 |
-| **本地存储** | **本机持久化存储**（Electron `userData/retouch-state.json`，后续可平滑升级 SQLite） | 零原生 C++ 编译依赖、纯本地不上传云端，跨 macOS / Windows 稳定运行且易于备份导出。 |
+| **本地存储** | **本机持久化存储**（Electron `userData/hone-state.json`，后续可平滑升级 SQLite） | 零原生 C++ 编译依赖、纯本地不上传云端，跨 macOS / Windows 稳定运行且易于备份导出。 |
 | **密钥安全** | **Electron `safeStorage`**（底层调用 macOS Keychain / Windows DPAPI） | API Key 加密后独立存盘，不明文泄露，满足企业办公环境基线。 |
 | **网络请求** | **Electron 主进程原生 `fetch`**（经 IPC 与前端通信） | 绕开浏览器 CORS 限制，统一适配 OpenAI-Compatible / Anthropic / Gemini / GitHub Copilot 桥接协议。 |
 
@@ -143,7 +143,7 @@ pub struct ChatRequest {
 
 ## 5. 本地 SQLite 数据库设计
 
-所有数据仅保存在本地应用数据目录（`retouch.db`），API Key 仅存 `key_ref` 引用名，实际密钥存于系统钥匙串。
+所有数据仅保存在本地应用数据目录（`hone.db`），API Key 仅存 `key_ref` 引用名，实际密钥存于系统钥匙串。
 
 ```sql
 -- 1. 模型提供商配置
@@ -327,7 +327,7 @@ Output strictly valid JSON:
 ## 8. 推荐仓库目录结构
 
 ```text
-retouch_your_sentence/
+hone/
 ├── PRD.md
 ├── ARCHITECTURE.md
 ├── CHANGELOG.md                  # 迭代与产品决策记录
@@ -338,7 +338,7 @@ retouch_your_sentence/
 │   ├── services/bridge.ts        # Electron IPC 与浏览器预览统一桥接层
 │   ├── components/
 │   │   ├── CapsuleBar.tsx        # 极简透底悬浮胶囊条 + 4 口吻子菜单
-│   │   ├── RetouchPanel.tsx      # 苹果风核心面板（分段口吻条 + 主舞台 + 总结/翻译）
+│   │   ├── HonePanel.tsx      # 苹果风核心面板（分段口吻条 + 主舞台 + 总结/翻译）
 │   │   ├── DiffView.tsx          # 词级差异高亮组件
 │   │   ├── ExplanationCard.tsx   # 分层式纠错解析卡片
 │   │   ├── HistoryView.tsx       # 历史语料库（搜索、筛选、收藏、回看解析）
@@ -347,7 +347,7 @@ retouch_your_sentence/
 │   │   └── ShortcutRecorder.tsx  # 自定义全局快捷键录制器
 └── electron/                     # Electron 主进程（Windows / macOS 双端）
     ├── main.ts                   # 托盘、动态快捷键注册、透明无框胶囊浮窗与 IPC
-    ├── preload.ts                # 安全上下文桥接（window.retouchApi）
+    ├── preload.ts                # 安全上下文桥接（window.honeApi）
     ├── osBridge.ts               # 双端前台应用识别、无痕剪贴板取词与一键替换
     ├── llm.ts                    # 统一多模型适配层 + 体验模式引擎
     ├── prompts.ts                # 东亚/中文母语专项润色、解析、总结翻译与复盘 Prompt

@@ -2,7 +2,7 @@ import { BookOpen, Copy, Check, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { EXPLANATION_CATEGORY_LABELS } from '../constants/presets';
 import type { ExplanationResult } from '../types';
-import { retouchBridge } from '../services/bridge';
+import { honeBridge } from '../services/bridge';
 
 interface ExplanationCardProps {
   explanation?: ExplanationResult;
@@ -24,7 +24,7 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
   if (!explanation) return null;
 
   const handleCopyPattern = async (pattern: string) => {
-    await retouchBridge.copyText(pattern);
+    await honeBridge.copyText(pattern);
     setCopiedPattern(pattern);
     setTimeout(() => setCopiedPattern(null), 1600);
   };

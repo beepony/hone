@@ -57,7 +57,7 @@ function createDashboardWindow(): BrowserWindow {
     height: 740,
     minWidth: 820,
     minHeight: 600,
-    title: 'Retouch',
+    title: 'Hone',
     icon: getAppIconPath(),
     backgroundColor: '#FAF9F7',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -136,7 +136,7 @@ async function triggerPopover(mode: PopoverMode) {
   );
   popoverWindow.show();
   popoverWindow.focus();
-  popoverWindow.webContents.send('retouch:captured', {
+  popoverWindow.webContents.send('hone:captured', {
     text: captured.text,
     sourceApp: captured.sourceApp,
     mode,
@@ -186,7 +186,7 @@ function updateTrayMenu() {
     },
     { type: 'separator' },
     {
-      label: '退出 Retouch',
+      label: '退出 Hone',
       click: () => {
         isQuitting = true;
         app.quit();
@@ -204,7 +204,7 @@ function createTray() {
   img.setTemplateImage(true);
 
   tray = new Tray(img);
-  tray.setToolTip('Retouch — 英文润色与表达成长助手');
+  tray.setToolTip('Hone — 英文润色与表达成长助手');
   updateTrayMenu();
 }
 
@@ -217,16 +217,16 @@ function resolveRoute(state: PersistedState, task: TaskType) {
 }
 
 function registerIpc() {
-  ipcMain.handle('retouch:get-state', () => loadState());
+  ipcMain.handle('hone:get-state', () => loadState());
 
-  ipcMain.handle('retouch:save-state', (_e, nextState: PersistedState) => {
+  ipcMain.handle('hone:save-state', (_e, nextState: PersistedState) => {
     saveState(nextState);
     registerShortcuts();
     return loadState();
   });
 
   ipcMain.handle(
-    'retouch:set-api-key',
+    'hone:set-api-key',
     (_e, { providerId, apiKey }: { providerId: string; apiKey: string }) => {
       setProviderApiKey(providerId, apiKey);
       return { ok: true };
@@ -234,7 +234,7 @@ function registerIpc() {
   );
 
   ipcMain.handle(
-    'retouch:test-provider',
+    'hone:test-provider',
     async (
       _e,
       {
@@ -249,7 +249,7 @@ function registerIpc() {
   );
 
   ipcMain.handle(
-    'retouch:fetch-models',
+    'hone:fetch-models',
     async (
       _e,
       { provider, tempApiKey }: { provider: ProviderConfig; tempApiKey?: string }
@@ -260,7 +260,7 @@ function registerIpc() {
   );
 
   ipcMain.handle(
-    'retouch:polish',
+    'hone:polish',
     async (
       _e,
       payload: { text: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string }
@@ -285,7 +285,7 @@ function registerIpc() {
   );
 
   ipcMain.handle(
-    'retouch:explain',
+    'hone:explain',
     async (
       _e,
       payload: { originalText: string; adoptedText: string; adoptedTone: ToneKey }
@@ -307,7 +307,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle('retouch:summarize', async (_e, payload: { text: string }) => {
+  ipcMain.handle('hone:summarize', async (_e, payload: { text: string }) => {
     const state = loadState();
     const { route, provider, apiKey } = resolveRoute(state, 'summarize_translate');
     return runSummarize({
@@ -323,7 +323,7 @@ function registerIpc() {
     });
   });
 
-  ipcMain.handle('retouch:translate', async (_e, payload: { text: string }) => {
+  ipcMain.handle('hone:translate', async (_e, payload: { text: string }) => {
     const state = loadState();
     const { route, provider, apiKey } = resolveRoute(state, 'summarize_translate');
     return runTranslate({
@@ -339,7 +339,7 @@ function registerIpc() {
     });
   });
 
-  ipcMain.handle('retouch:generate-review', async () => {
+  ipcMain.handle('hone:generate-review', async () => {
     const state = loadState();
     const { route, provider, apiKey } = resolveRoute(state, 'weekly_review');
     const report = await runWeeklyReview({
@@ -359,7 +359,7 @@ function registerIpc() {
     return report;
   });
 
-  ipcMain.handle('retouch:save-record', (_e, record: PolishRecord) => {
+  ipcMain.handle('hone:save-record', (_e, record: PolishRecord) => {
     const state = loadState();
     const nextState: PersistedState = {
       ...state,
@@ -367,28 +367,28 @@ function registerIpc() {
     };
     saveState(nextState);
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('retouch:records-updated');
+      mainWindow.webContents.send('hone:records-updated');
     }
     return loadState();
   });
 
-  ipcMain.handle('retouch:replace-text', async (_e, text: string) => {
+  ipcMain.handle('hone:replace-text', async (_e, text: string) => {
     return replaceSelectedText(text, () => {
       popoverWindow?.hide();
     });
   });
 
-  ipcMain.handle('retouch:copy-text', (_e, text: string) => {
+  ipcMain.handle('hone:copy-text', (_e, text: string) => {
     clipboard.writeText(text);
     return { ok: true };
   });
 
-  ipcMain.handle('retouch:hide-popover', () => {
+  ipcMain.handle('hone:hide-popover', () => {
     popoverWindow?.hide();
   });
 
   ipcMain.handle(
-    'retouch:resize-popover',
+    'hone:resize-popover',
     (_e, { width, height }: { width: number; height: number }) => {
       if (!popoverWindow || popoverWindow.isDestroyed()) return;
       const bounds = popoverWindow.getBounds();
@@ -404,30 +404,30 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle('retouch:open-dashboard', (_e, tab?: string) => {
+  ipcMain.handle('hone:open-dashboard', (_e, tab?: string) => {
     if (!mainWindow || mainWindow.isDestroyed()) {
       mainWindow = createDashboardWindow();
     }
     mainWindow.show();
     mainWindow.focus();
     if (tab) {
-      mainWindow.webContents.send('retouch:navigate-tab', tab);
+      mainWindow.webContents.send('hone:navigate-tab', tab);
     }
   });
 
-  ipcMain.handle('retouch:get-app-version', () => app.getVersion());
+  ipcMain.handle('hone:get-app-version', () => app.getVersion());
 
-  ipcMain.handle('retouch:check-updates', () => checkForUpdates());
+  ipcMain.handle('hone:check-updates', () => checkForUpdates());
 
   ipcMain.handle(
-    'retouch:install-update',
+    'hone:install-update',
     (_e, payload: { downloadUrl: string; assetName: string }) =>
       downloadAndInstallUpdate({
         downloadUrl: payload.downloadUrl,
         assetName: payload.assetName,
         onProgress: (progress) => {
           if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('retouch:update-progress', progress);
+            mainWindow.webContents.send('hone:update-progress', progress);
           }
         },
         onRequestQuit: () => {
@@ -437,7 +437,7 @@ function registerIpc() {
       })
   );
 
-  ipcMain.handle('retouch:open-external', async (_e, url: string) => {
+  ipcMain.handle('hone:open-external', async (_e, url: string) => {
     await shell.openExternal(url);
   });
 }

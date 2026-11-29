@@ -20,7 +20,7 @@ import {
   ISSUE_TAG_LABELS,
   TONE_META,
 } from '../constants/presets';
-import { retouchBridge } from '../services/bridge';
+import { honeBridge } from '../services/bridge';
 import type {
   ExplanationResult,
   PolishRecord,
@@ -34,7 +34,7 @@ import { DiffView } from './DiffView';
 import { CapsuleBar } from './CapsuleBar';
 import { ExplanationCard } from './ExplanationCard';
 
-interface RetouchPanelProps {
+interface HonePanelProps {
   variant: 'popover' | 'playground';
   isActive?: boolean;
   initialText?: string;
@@ -46,7 +46,7 @@ interface RetouchPanelProps {
 
 const TONE_ORDER: ToneKey[] = ['natural', 'polite', 'formal', 'concise'];
 
-export function RetouchPanel({
+export function HonePanel({
   variant,
   isActive = true,
   initialText = '',
@@ -54,7 +54,7 @@ export function RetouchPanel({
   initialMode = 'polish',
   onRecordSaved,
   onOpenSettings,
-}: RetouchPanelProps) {
+}: HonePanelProps) {
   const [mode, setMode] = useState<PopoverMode>(initialMode);
   const [popoverStage, setPopoverStage] = useState<'capsule' | 'expanded'>(
     variant === 'popover' ? 'capsule' : 'expanded'
@@ -155,7 +155,7 @@ export function RetouchPanel({
       }
       setSelectedTone(preferredTone);
       try {
-        const res = await retouchBridge.polish({
+        const res = await honeBridge.polish({
           text: trimmed,
           sourceApp: appName,
           tone: preferredTone,
@@ -195,7 +195,7 @@ export function RetouchPanel({
     setErrorMsg(null);
     setSummarizeLoading(true);
     try {
-      const res = await retouchBridge.summarize({ text: trimmed });
+      const res = await honeBridge.summarize({ text: trimmed });
       setSummarizeResult(res);
       lastSummarizedTextRef.current = trimmed;
     } catch (err) {
@@ -211,7 +211,7 @@ export function RetouchPanel({
     setErrorMsg(null);
     setTranslateLoading(true);
     try {
-      const res = await retouchBridge.translate({ text: trimmed });
+      const res = await honeBridge.translate({ text: trimmed });
       setTranslateResult(res);
       lastTranslatedTextRef.current = trimmed;
     } catch (err) {
@@ -246,7 +246,7 @@ export function RetouchPanel({
 
   useEffect(() => {
     if (variant !== 'popover') return;
-    const unsubscribe = retouchBridge.onCapturedText((payload) => {
+    const unsubscribe = honeBridge.onCapturedText((payload) => {
       setInputText(payload.text);
       setSourceApp(payload.sourceApp || 'Workplace App');
       const nextStage = payload.stage || (payload.mode === 'polish' ? 'capsule' : 'expanded');
@@ -274,7 +274,7 @@ export function RetouchPanel({
     if (nextOpen && !explanationMap[selectedVariant.tone]) {
       setExplainLoading(true);
       try {
-        const exp = await retouchBridge.explain({
+        const exp = await honeBridge.explain({
           originalText: inputText.trim(),
           adoptedText: selectedVariant.text,
           adoptedTone: selectedVariant.tone,
@@ -306,7 +306,7 @@ export function RetouchPanel({
       modelUsed: polishResult.modelUsed,
       isStarred: false,
     };
-    await retouchBridge.saveRecord(record);
+    await honeBridge.saveRecord(record);
     if (currentRecordSignature) {
       setSavedSignatures((prev) => ({ ...prev, [currentRecordSignature]: true }));
     }
@@ -381,7 +381,7 @@ export function RetouchPanel({
     }
 
     if (!record) return;
-    await retouchBridge.saveRecord(record);
+    await honeBridge.saveRecord(record);
     if (currentRecordSignature) {
       setSavedSignatures((prev) => ({ ...prev, [currentRecordSignature]: true }));
     }
@@ -423,12 +423,12 @@ export function RetouchPanel({
     if (!selectedVariant) return;
     await persistAdoptedRecord();
     if (variant === 'popover') {
-      const res = await retouchBridge.replaceText(selectedVariant.text);
+      const res = await honeBridge.replaceText(selectedVariant.text);
       if (res.fallbackCopied) {
         showToast('已复制到剪贴板，按 ⌘/Ctrl+V 粘贴');
       }
     } else {
-      await retouchBridge.copyText(selectedVariant.text);
+      await honeBridge.copyText(selectedVariant.text);
       showToast('已复制润色结果，并存入历史语料库');
     }
   }, [persistAdoptedRecord, selectedVariant, showToast, variant]);
@@ -436,16 +436,16 @@ export function RetouchPanel({
   const handleCopyOnly = useCallback(async () => {
     if (mode === 'polish' && selectedVariant) {
       await persistAdoptedRecord();
-      await retouchBridge.copyText(selectedVariant.text);
+      await honeBridge.copyText(selectedVariant.text);
       flashCopied('polish');
       showToast('已复制润色结果');
     } else if (mode === 'summarize' && summarizeResult) {
       const text = formatSummarizeText(summarizeResult);
-      await retouchBridge.copyText(text);
+      await honeBridge.copyText(text);
       flashCopied('summarize');
       showToast('已复制结构化总结');
     } else if (mode === 'translate' && translateResult) {
-      await retouchBridge.copyText(translateResult.translatedText);
+      await honeBridge.copyText(translateResult.translatedText);
       flashCopied('translate');
       showToast('已复制译文');
     }
@@ -459,7 +459,7 @@ export function RetouchPanel({
 
       if (e.key === 'Escape' && variant === 'popover') {
         e.preventDefault();
-        void retouchBridge.hidePopover();
+        void honeBridge.hidePopover();
         return;
       }
 
@@ -499,7 +499,7 @@ export function RetouchPanel({
     setSelectedTone(tone);
     if (variant === 'popover') {
       setPopoverStage('expanded');
-      void retouchBridge.resizePopover(584, 556);
+      void honeBridge.resizePopover(584, 556);
     }
     if (inputText.trim()) {
       void executePolish(inputText, sourceApp, undefined, tone, false);
@@ -510,7 +510,7 @@ export function RetouchPanel({
     setMode(nextMode);
     if (variant === 'popover') {
       setPopoverStage('expanded');
-      void retouchBridge.resizePopover(584, 556);
+      void honeBridge.resizePopover(584, 556);
     }
     if (inputText.trim()) {
       if (nextMode === 'summarize') void executeSummarize(inputText);
@@ -529,9 +529,9 @@ export function RetouchPanel({
           onSelectTone={handleCapsuleSelectTone}
           onSelectSummarize={() => handleCapsuleSelectMode('summarize')}
           onSelectTranslate={() => handleCapsuleSelectMode('translate')}
-          onClose={() => void retouchBridge.hidePopover()}
+          onClose={() => void honeBridge.hidePopover()}
           onMenuOpenChange={(open) =>
-            void retouchBridge.resizePopover(344, open ? 298 : 68)
+            void honeBridge.resizePopover(344, open ? 298 : 68)
           }
         />
       </div>
@@ -608,7 +608,7 @@ export function RetouchPanel({
             type="button"
             onClick={() =>
               variant === 'popover'
-                ? void retouchBridge.openDashboard('settings')
+                ? void honeBridge.openDashboard('settings')
                 : onOpenSettings?.()
             }
             className="rounded-lg p-1.5 text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F]"
@@ -619,7 +619,7 @@ export function RetouchPanel({
           {variant === 'popover' && (
             <button
               type="button"
-              onClick={() => void retouchBridge.hidePopover()}
+              onClick={() => void honeBridge.hidePopover()}
               className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.045] text-[#6E6E73] transition hover:bg-black/[0.1] hover:text-[#1D1D1F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40"
               title="关闭 (Esc)"
               aria-label="关闭窗口"

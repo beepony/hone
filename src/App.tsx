@@ -1,12 +1,12 @@
 import { ArrowDownToLine, Loader2, SlidersHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { HistoryView } from './components/HistoryView';
-import { RetouchPanel } from './components/RetouchPanel';
+import { HonePanel } from './components/HonePanel';
 import { ReviewView } from './components/ReviewView';
 import { SettingsView } from './components/SettingsView';
 import { WoodpeckerLogo } from './components/WoodpeckerLogo';
 import { DEFAULT_SETTINGS, formatShortcutKeys } from './constants/presets';
-import { retouchBridge } from './services/bridge';
+import { honeBridge } from './services/bridge';
 import type { PersistedState, ReviewReport, UpdateCheckResult, UpdateProgress } from './types';
 
 type NavTab = 'playground' | 'history' | 'review';
@@ -31,14 +31,14 @@ export function App() {
   const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
 
   const refreshState = useCallback(async () => {
-    const loaded = await retouchBridge.getState();
+    const loaded = await honeBridge.getState();
     setState(loaded);
   }, []);
 
   const handleCheckUpdates = useCallback(async () => {
     setCheckingUpdate(true);
     try {
-      const res = await retouchBridge.checkForUpdates();
+      const res = await honeBridge.checkForUpdates();
       setUpdateInfo(res);
       if (res.currentVersion) {
         setAppVersion(res.currentVersion);
@@ -51,11 +51,11 @@ export function App() {
   const handleInstallUpdate = useCallback(async () => {
     if (!updateInfo) return;
     if (!updateInfo.downloadUrl || !updateInfo.assetName) {
-      await retouchBridge.openExternal(updateInfo.releaseUrl);
+      await honeBridge.openExternal(updateInfo.releaseUrl);
       return;
     }
     setUpdateProgress({ stage: 'downloading', percent: 0, message: '准备下载更新…' });
-    await retouchBridge.installUpdate({
+    await honeBridge.installUpdate({
       downloadUrl: updateInfo.downloadUrl,
       assetName: updateInfo.assetName,
     });
@@ -63,7 +63,7 @@ export function App() {
 
   useEffect(() => {
     void refreshState();
-    const unsub = retouchBridge.onNavigateTab((tab) => {
+    const unsub = honeBridge.onNavigateTab((tab) => {
       if (tab === 'settings') {
         setSettingsOpen(true);
       } else if (tab === 'playground' || tab === 'history' || tab === 'review') {
@@ -71,7 +71,7 @@ export function App() {
         setActiveTab(tab);
       }
     });
-    const unsubRecords = retouchBridge.onRecordsUpdated(() => {
+    const unsubRecords = honeBridge.onRecordsUpdated(() => {
       void refreshState();
     });
     return () => {
@@ -82,9 +82,9 @@ export function App() {
 
   useEffect(() => {
     if (view !== 'dashboard') return;
-    void retouchBridge.getAppVersion().then((v) => setAppVersion(v));
+    void honeBridge.getAppVersion().then((v) => setAppVersion(v));
     void handleCheckUpdates();
-    const unsubProgress = retouchBridge.onUpdateProgress((progress) => {
+    const unsubProgress = honeBridge.onUpdateProgress((progress) => {
       setUpdateProgress(progress);
     });
     return unsubProgress;
@@ -108,13 +108,13 @@ export function App() {
   if (view === 'popover') {
     return (
       <div className="h-screen w-screen bg-transparent p-2.5">
-        <RetouchPanel variant="popover" onRecordSaved={() => void refreshState()} />
+        <HonePanel variant="popover" onRecordSaved={() => void refreshState()} />
       </div>
     );
   }
 
   const handleSaveState = async (next: PersistedState) => {
-    const saved = await retouchBridge.saveState(next);
+    const saved = await honeBridge.saveState(next);
     setState(saved);
   };
 
@@ -148,13 +148,13 @@ export function App() {
       {/* 2026 Liquid Glass Floating Top Bar — No Sidebar, Pure Canvas */}
       <header className="app-drag relative z-20 flex h-16 shrink-0 items-center px-6">
         <div className="relative mx-auto flex w-full max-w-[760px] items-center justify-between px-1">
-          {/* Brand Lockup — woodpecker logo anchored left of Retouch wordmark, aligned with workspace */}
+          {/* Brand Lockup — woodpecker logo anchored left of Hone wordmark, aligned with workspace */}
           <div className="flex items-center gap-2">
             <WoodpeckerLogo size={30} className="-ml-1 shrink-0" />
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5">
                 <span className="text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-[#18181B]">
-                  Retouch
+                  Hone
                 </span>
                 {state?.settings.demoMode && (
                   <button
@@ -210,7 +210,7 @@ export function App() {
                   updateProgress?.stage === 'restarting'
                 }
                 onClick={() => void handleInstallUpdate()}
-                title={`一键下载并安装 Retouch v${updateInfo.latestVersion}`}
+                title={`一键下载并安装 Hone v${updateInfo.latestVersion}`}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3 py-1 text-[11.5px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75"
               >
                 {updateProgress?.stage === 'downloading' ||
@@ -267,7 +267,7 @@ export function App() {
           }
         >
           <div className="min-h-0 flex-1">
-            <RetouchPanel
+            <HonePanel
               variant="playground"
               isActive={activeTab === 'playground' && !settingsOpen}
               onRecordSaved={() => void refreshState()}

@@ -40,7 +40,7 @@ jobs:
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: retouch-${{ matrix.os }}
+          name: hone-${{ matrix.os }}
           path: |
             release/*.dmg
             release/*.exe

@@ -1,8 +1,8 @@
 {
-  "name": "retouch-your-sentence",
-  "version": "0.1.8",
-  "description": "Cross-platform Apple-style English polishing, summarization, translation & personal writing coach",
-  "author": "Retouch",
+  "name": "hone",
+  "version": "0.2.0",
+  "description": "Hone your English, one sentence at a time. Polish, translate and summarize anywhere on macOS and Windows.",
+  "author": "Hone",
   "main": "dist-electron/main.cjs",
   "scripts": {
     "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
@@ -18,8 +18,8 @@
     "typecheck": "tsc --noEmit"
   },
   "build": {
-    "appId": "com.retouch.desktop",
-    "productName": "Retouch",
+    "appId": "com.hone.desktop",
+    "productName": "Hone",
     "directories": {
       "buildResources": "build",
       "output": "release"
@@ -44,7 +44,7 @@
       ]
     },
     "dmg": {
-      "title": "Retouch ${version}"
+      "title": "Hone ${version}"
     },
     "win": {
       "icon": "build/icon.ico",
@@ -61,7 +61,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Retouch"
+      "shortcutName": "Hone"
     }
   },
   "dependencies": {

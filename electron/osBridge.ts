@@ -40,7 +40,7 @@ export async function getFrontmostAppName(): Promise<string> {
         'tell application "System Events" to get name of first application process whose frontmost is true',
       ]);
       const name = stdout.trim();
-      if (name && name !== 'Electron' && name !== 'Retouch') {
+      if (name && name !== 'Electron' && name !== 'Hone') {
         lastActiveApp = name;
       }
       return name || lastActiveApp || 'Workplace App';
@@ -77,7 +77,7 @@ $pidOut = 0
 export async function captureSelectedText(): Promise<{ text: string; sourceApp: string }> {
   const sourceApp = await getFrontmostAppName();
   const previous = saveClipboardSnapshot();
-  const marker = `__RETOUCH_EMPTY_${Date.now()}__`;
+  const marker = `__HONE_EMPTY_${Date.now()}__`;
   clipboard.writeText(marker);
 
   try {

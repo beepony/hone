@@ -1,7 +1,7 @@
 import { BarChart3, Check, Copy, Loader2, Sparkles, Target } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ISSUE_TAG_LABELS, TONE_META } from '../constants/presets';
-import { retouchBridge } from '../services/bridge';
+import { honeBridge } from '../services/bridge';
 import type { PolishRecord, ReviewReport } from '../types';
 
 interface ReviewViewProps {
@@ -38,7 +38,7 @@ export function ReviewView({ records, reports, onReportGenerated }: ReviewViewPr
     setError(null);
     setGenerating(true);
     try {
-      const report = await retouchBridge.generateReview();
+      const report = await honeBridge.generateReview();
       onReportGenerated(report);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -48,7 +48,7 @@ export function ReviewView({ records, reports, onReportGenerated }: ReviewViewPr
   };
 
   const handleCopy = async (text: string) => {
-    await retouchBridge.copyText(text);
+    await honeBridge.copyText(text);
     setCopiedExpr(text);
     setTimeout(() => setCopiedExpr(null), 1600);
   };

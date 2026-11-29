@@ -18,7 +18,7 @@ if [[ -z "$TAG" ]]; then
   exit 1
 fi
 
-TMP_DIR="$(mktemp -d /tmp/retouch-install.XXXXXX)"
+TMP_DIR="$(mktemp -d /tmp/hone-install.XXXXXX)"
 MOUNT_DIR=""
 cleanup() {
   if [[ -n "$MOUNT_DIR" && -d "$MOUNT_DIR" ]]; then
@@ -28,7 +28,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Downloading Retouch ${TAG} (mac-${DMG_ARCH}) from GitHub Release..."
+echo "Downloading Hone ${TAG} (mac-${DMG_ARCH}) from GitHub Release..."
 gh release download "$TAG" --pattern "*mac-${DMG_ARCH}.dmg" --dir "$TMP_DIR"
 
 DMG_FILE="$(find "$TMP_DIR" -maxdepth 1 -name "*.dmg" | head -n 1)"
@@ -39,23 +39,30 @@ fi
 
 echo "Mounting ${DMG_FILE}..."
 MOUNT_DIR="$(hdiutil attach "$DMG_FILE" -nobrowse | awk -F'\t' '/\/Volumes\// {print $NF; exit}')"
-if [[ -z "$MOUNT_DIR" || ! -d "${MOUNT_DIR}/Retouch.app" ]]; then
-  echo "Error: Failed to locate Retouch.app in mounted DMG." >&2
+if [[ -z "$MOUNT_DIR" || ! -d "${MOUNT_DIR}/Hone.app" ]]; then
+  echo "Error: Failed to locate Hone.app in mounted DMG." >&2
   exit 1
 fi
 
-if pgrep -x "Retouch" >/dev/null 2>&1; then
-  echo "Closing running Retouch..."
-  osascript -e 'tell application "Retouch" to quit' >/dev/null 2>&1 || true
-  sleep 1
-  pkill -x "Retouch" >/dev/null 2>&1 || true
+for APP_NAME in Hone Retouch; do
+  if pgrep -x "$APP_NAME" >/dev/null 2>&1; then
+    echo "Closing running ${APP_NAME}..."
+    osascript -e "tell application \"${APP_NAME}\" to quit" >/dev/null 2>&1 || true
+    sleep 1
+    pkill -x "$APP_NAME" >/dev/null 2>&1 || true
+  fi
+done
+
+echo "Installing to /Applications/Hone.app..."
+rm -rf /Applications/Hone.app
+ditto "${MOUNT_DIR}/Hone.app" /Applications/Hone.app
+xattr -cr /Applications/Hone.app || true
+
+if [[ -d /Applications/Retouch.app ]]; then
+  echo "Removing legacy /Applications/Retouch.app..."
+  rm -rf /Applications/Retouch.app
 fi
 
-echo "Installing to /Applications/Retouch.app..."
-rm -rf /Applications/Retouch.app
-ditto "${MOUNT_DIR}/Retouch.app" /Applications/Retouch.app
-xattr -cr /Applications/Retouch.app || true
-
-echo "Launching Retouch ${TAG}..."
-open -a /Applications/Retouch.app
-echo "Installed Retouch ${TAG} successfully."
+echo "Launching Hone ${TAG}..."
+open -a /Applications/Hone.app
+echo "Installed Hone ${TAG} successfully."

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { UpdateCheckResult, UpdateProgress } from '../src/types';
 
-const GITHUB_REPO = 'beepony/retouch-your-sentence';
+const GITHUB_REPO = 'beepony/hone';
 const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
 interface GitHubReleaseAsset {
@@ -61,7 +61,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
     const res = await fetch(LATEST_RELEASE_API, {
       headers: {
         Accept: 'application/vnd.github+json',
-        'User-Agent': `Retouch/${currentVersion}`,
+        'User-Agent': `Hone/${currentVersion}`,
       },
       signal: controller.signal,
     });
@@ -102,14 +102,14 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   }
 }
 
-function resolveMacAppBundlePath(): string {
+function resolveCurrentMacAppBundlePath(): string | undefined {
   if (app.isPackaged) {
     const resolved = path.resolve(process.execPath, '../../..');
     if (resolved.endsWith('.app')) {
       return resolved;
     }
   }
-  return '/Applications/Retouch.app';
+  return undefined;
 }
 
 export async function downloadAndInstallUpdate(params: {
@@ -124,7 +124,7 @@ export async function downloadAndInstallUpdate(params: {
     onProgress({ stage: 'downloading', percent: 0, message: `正在下载 ${assetName}…` });
 
     const res = await fetch(downloadUrl, {
-      headers: { 'User-Agent': `Retouch/${app.getVersion()}` },
+      headers: { 'User-Agent': `Hone/${app.getVersion()}` },
       redirect: 'follow',
     });
     if (!res.ok || !res.body) {
@@ -133,7 +133,7 @@ export async function downloadAndInstallUpdate(params: {
       return { ok: false, message: msg };
     }
 
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'retouch-update-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hone-update-'));
     const filePath = path.join(tmpDir, assetName);
     const totalBytes = Number(res.headers.get('content-length') || 0);
 
@@ -177,13 +177,18 @@ export async function downloadAndInstallUpdate(params: {
         return { ok: true, message: '开发模式已打开 DMG 安装包' };
       }
 
-      const targetApp = resolveMacAppBundlePath();
+      const currentApp = resolveCurrentMacAppBundlePath();
+      const targetApp = currentApp
+        ? path.join(path.dirname(currentApp), 'Hone.app')
+        : '/Applications/Hone.app';
+      const legacyApp = currentApp && currentApp !== targetApp ? currentApp : '';
       const scriptPath = path.join(tmpDir, 'apply-update.sh');
       const scriptContent = `#!/usr/bin/env bash
 set -euo pipefail
 APP_PID="${process.pid}"
 DMG_FILE=${JSON.stringify(filePath)}
 TARGET_APP=${JSON.stringify(targetApp)}
+LEGACY_APP=${JSON.stringify(legacyApp)}
 TMP_DIR=${JSON.stringify(tmpDir)}
 
 for _ in $(seq 1 40); do
@@ -202,10 +207,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [[ -n "$MOUNT_DIR" && -d "$MOUNT_DIR/Retouch.app" ]]; then
+if [[ -n "$MOUNT_DIR" && -d "$MOUNT_DIR/Hone.app" ]]; then
   rm -rf "$TARGET_APP"
-  ditto "$MOUNT_DIR/Retouch.app" "$TARGET_APP"
+  ditto "$MOUNT_DIR/Hone.app" "$TARGET_APP"
   xattr -cr "$TARGET_APP" || true
+  if [[ -n "$LEGACY_APP" && -d "$LEGACY_APP" ]]; then
+    rm -rf "$LEGACY_APP"
+  fi
   open -a "$TARGET_APP"
 fi
 `;
@@ -216,7 +224,7 @@ fi
       });
       child.unref();
 
-      onProgress({ stage: 'restarting', percent: 100, message: '正在应用更新并重启 Retouch…' });
+      onProgress({ stage: 'restarting', percent: 100, message: '正在应用更新并重启 Hone…' });
       setTimeout(() => onRequestQuit(), 350);
       return { ok: true, message: '正在安装更新并重启' };
     }

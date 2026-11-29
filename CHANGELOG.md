@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.0 (2026-11-29)
+
+**English**
+- **Renamed**: Retouch is now **Hone**. App name, installer, bundle ID (`com.hone.desktop`) and GitHub repository (`beepony/hone`) are all updated.
+- **Migration**: On first launch, Hone imports your corpus, reports and settings from Retouch. API keys may need to be entered again.
+- **Updater**: Updating from an old `Retouch.app` installs `Hone.app` and removes the old bundle.
+- **Docs**: Rewrote the README in a shorter, plainer voice for anyone who writes in English.
+
+**中文**
+- **更名**：Retouch 正式更名为 **Hone**，应用名、安装包、Bundle ID（`com.hone.desktop`）与 GitHub 仓库（`beepony/hone`）同步更新。
+- **迁移**：首次启动时自动导入 Retouch 的语料、复盘报告与设置；API Key 可能需要重新填写。
+- **更新**：从旧版 `Retouch.app` 更新时会安装为 `Hone.app` 并移除旧应用。
+- **文档**：重写中英文 README，语言更简洁，面向所有用英文写作的人。
+
 ## v0.1.8 (2026-11-29)
 
 **English**

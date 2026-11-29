@@ -1,4 +1,4 @@
-# Retouch MVP 产品需求文档（PRD）
+# Hone MVP 产品需求文档（PRD）
 
 ## 1. 产品概述
 
