@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.2 (2026-11-29)
+
+**English**
+- **Improved**: Changed input label from "原始英文草稿" to language-neutral "原文草稿" (and updated placeholders) to support future multi-language input.
+- **Added**: One-click Clear controls across all inputs — bottom-right subtle "清空" with 4.5s "撤销" (Undo) on multi-line textareas, and native inline `×` clear buttons on all single-line inputs.
+
+**中文**
+- **优化**：将输入框标题由「原始英文草稿」改为更通用的「原文草稿」（并去除了占位提示中的语言限定），便于后续支持多语言。
+- **新增**：全量输入框支持一键清空——多行文本框右下角增加弱视觉「清空」按钮并支持 4.5 秒内「撤销」恢复，所有单行输入框右侧内嵌原生风格 `×` 清除按钮。
+
 ## v0.2.1 (2026-11-29)
 
 **English**

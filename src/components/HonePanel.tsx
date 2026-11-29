@@ -9,8 +9,10 @@ import {
   FileText,
   Languages,
   Loader2,
+  RotateCcw,
   Settings2,
   Sparkles,
+  Trash2,
   Wand2,
   X,
 } from 'lucide-react';
@@ -83,6 +85,7 @@ export function HonePanel({
 
   const [copiedMode, setCopiedMode] = useState<PopoverMode | null>(null);
   const [savedSignatures, setSavedSignatures] = useState<Record<string, boolean>>({});
+  const [clearedDraft, setClearedDraft] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -90,11 +93,46 @@ export function HonePanel({
   const lastPolishedTextRef = useRef<string>('');
   const lastSummarizedTextRef = useRef<string>('');
   const lastTranslatedTextRef = useRef<string>('');
+  const clearUndoTimerRef = useRef<number | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 2200);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (clearUndoTimerRef.current !== null) {
+        window.clearTimeout(clearUndoTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleClearInput = useCallback(() => {
+    if (!inputText) return;
+    setClearedDraft(inputText);
+    setInputText('');
+    if (clearUndoTimerRef.current !== null) {
+      window.clearTimeout(clearUndoTimerRef.current);
+    }
+    clearUndoTimerRef.current = window.setTimeout(() => {
+      setClearedDraft(null);
+      clearUndoTimerRef.current = null;
+    }, 4500);
+    textareaRef.current?.focus();
+  }, [inputText]);
+
+  const handleUndoClearInput = useCallback(() => {
+    if (!clearedDraft) return;
+    setInputText(clearedDraft);
+    setClearedDraft(null);
+    if (clearUndoTimerRef.current !== null) {
+      window.clearTimeout(clearUndoTimerRef.current);
+      clearUndoTimerRef.current = null;
+    }
+    textareaRef.current?.focus();
+  }, [clearedDraft]);
 
   const flashCopied = useCallback((targetMode: PopoverMode) => {
     setCopiedMode(targetMode);
@@ -646,7 +684,7 @@ export function HonePanel({
         >
           <div className="mb-1.5 flex items-center justify-between">
             <span className="text-[11px] font-medium tracking-wide text-[#86868B] uppercase">
-              {mode === 'polish' ? '原始英文草稿' : '选中文本 / 长邮件内容'}
+              {mode === 'polish' ? '原文草稿' : '原文内容'}
             </span>
             <div className="flex items-center gap-1.5">
               <button
@@ -667,18 +705,50 @@ export function HonePanel({
             </div>
           </div>
           <textarea
+            ref={textareaRef}
             value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
+            onChange={(e) => {
+              setInputText(e.target.value);
+              if (clearedDraft) setClearedDraft(null);
+            }}
             rows={variant === 'popover' ? 2 : 3}
             placeholder={
               mode === 'polish'
-                ? '输入或粘贴你想润色的英文句子…'
-                : '粘贴需要总结或翻译的长英文邮件…'
+                ? '输入或粘贴需要润色的原文…'
+                : '输入或粘贴需要总结或翻译的原文…'
             }
             className={`w-full resize-none bg-transparent leading-[1.65] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none ${
               variant === 'popover' ? 'text-[13.5px]' : 'text-[15px]'
             }`}
           />
+          {(inputText.length > 0 || clearedDraft) && (
+            <div className="mt-1 flex items-center justify-end gap-2">
+              {inputText.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleClearInput}
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-[#A1A1AA] transition hover:bg-black/[0.045] hover:text-[#52525B]"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>清空</span>
+                </button>
+              ) : (
+                clearedDraft && (
+                  <div className="inline-flex items-center gap-2 text-[11.5px] text-[#86868B]">
+                    <span>已清空</span>
+                    <button
+                      type="button"
+                      onClick={handleUndoClearInput}
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.08]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>撤销</span>
+                    </button>
+                  </div>
+                )
+              )}
+            </div>
+          )}
         </div>
 
         {errorMsg && (

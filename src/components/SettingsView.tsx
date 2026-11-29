@@ -8,11 +8,12 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../constants/presets';
 import { honeBridge } from '../services/bridge';
 import type {
@@ -23,6 +24,7 @@ import type {
   UpdateCheckResult,
   UpdateProgress,
 } from '../types';
+import { ClearInputButton } from './ClearInputButton';
 import { ShortcutRecorder } from './ShortcutRecorder';
 
 interface SettingsViewProps {
@@ -71,6 +73,8 @@ export function SettingsView({
 
   const [newTerm, setNewTerm] = useState('');
   const [newTermNote, setNewTermNote] = useState('');
+  const [clearedRoleProfile, setClearedRoleProfile] = useState<string | null>(null);
+  const roleUndoTimerRef = useRef<number | null>(null);
 
   const [addingCustom, setAddingCustom] = useState(false);
   const [customName, setCustomName] = useState('');
@@ -87,6 +91,14 @@ export function SettingsView({
     }
     setIsEditingKey(false);
   }, [activeProvider?.id]);
+
+  useEffect(() => {
+    return () => {
+      if (roleUndoTimerRef.current !== null) {
+        window.clearTimeout(roleUndoTimerRef.current);
+      }
+    };
+  }, []);
 
   const flashSaved = (msg: string) => {
     setSavedNotice(msg);
@@ -389,12 +401,15 @@ export function SettingsView({
 
         {addingCustom && (
           <div className="mb-4 grid grid-cols-1 gap-2.5 rounded-xl border border-[#0071E3]/25 bg-[#0071E3]/[0.03] p-3.5 md:grid-cols-2">
-            <input
-              value={customName}
-              onChange={(e) => setCustomName(e.target.value)}
-              placeholder="厂商名称（如：公司内部网关 / OpenRouter）"
-              className="rounded-lg border border-black/[0.1] bg-white px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                placeholder="厂商名称（如：公司内部网关 / OpenRouter）"
+                className="w-full rounded-lg border border-black/[0.1] bg-white py-1.5 pr-7 pl-3 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
+              />
+              <ClearInputButton visible={Boolean(customName)} onClick={() => setCustomName('')} />
+            </div>
             <select
               value={customProtocol}
               onChange={(e) => setCustomProtocol(e.target.value as ProtocolType)}
@@ -405,18 +420,30 @@ export function SettingsView({
               <option value="gemini">Google Gemini 原生协议</option>
               <option value="github_copilot">GitHub Copilot 桥接</option>
             </select>
-            <input
-              value={customBaseUrl}
-              onChange={(e) => setCustomBaseUrl(e.target.value)}
-              placeholder="Base URL（如 https://api.example.com/v1）"
-              className="rounded-lg border border-black/[0.1] bg-white px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
-            />
-            <input
-              value={customModels}
-              onChange={(e) => setCustomModels(e.target.value)}
-              placeholder="模型列表（逗号分隔，如 qwen-max, deepseek-v3）"
-              className="rounded-lg border border-black/[0.1] bg-white px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                value={customBaseUrl}
+                onChange={(e) => setCustomBaseUrl(e.target.value)}
+                placeholder="Base URL（如 https://api.example.com/v1）"
+                className="w-full rounded-lg border border-black/[0.1] bg-white py-1.5 pr-7 pl-3 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
+              />
+              <ClearInputButton
+                visible={Boolean(customBaseUrl)}
+                onClick={() => setCustomBaseUrl('')}
+              />
+            </div>
+            <div className="relative">
+              <input
+                value={customModels}
+                onChange={(e) => setCustomModels(e.target.value)}
+                placeholder="模型列表（逗号分隔，如 qwen-max, deepseek-v3）"
+                className="w-full rounded-lg border border-black/[0.1] bg-white py-1.5 pr-7 pl-3 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
+              />
+              <ClearInputButton
+                visible={Boolean(customModels)}
+                onClick={() => setCustomModels('')}
+              />
+            </div>
             <div className="flex justify-end gap-2 md:col-span-2">
               <button
                 type="button"
@@ -493,16 +520,27 @@ export function SettingsView({
                   <label className="mb-1 block text-[11.5px] font-medium text-[#6E6E73]">
                     Base URL
                   </label>
-                  <input
-                    value={activeProvider.baseUrl}
-                    onChange={(e) => {
-                      const next = state.providers.map((p) =>
-                        p.id === activeProvider.id ? { ...p, baseUrl: e.target.value } : p
-                      );
-                      void onChangeState({ ...state, providers: next });
-                    }}
-                    className="w-full rounded-lg border border-black/[0.09] bg-white px-3 py-1.5 font-mono text-[12px] focus:border-[#0071E3] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      value={activeProvider.baseUrl}
+                      onChange={(e) => {
+                        const next = state.providers.map((p) =>
+                          p.id === activeProvider.id ? { ...p, baseUrl: e.target.value } : p
+                        );
+                        void onChangeState({ ...state, providers: next });
+                      }}
+                      className="w-full rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 font-mono text-[12px] focus:border-[#0071E3] focus:outline-none"
+                    />
+                    <ClearInputButton
+                      visible={Boolean(activeProvider.baseUrl)}
+                      onClick={() => {
+                        const next = state.providers.map((p) =>
+                          p.id === activeProvider.id ? { ...p, baseUrl: '' } : p
+                        );
+                        void onChangeState({ ...state, providers: next });
+                      }}
+                    />
+                  </div>
                 </div>
 
                 <div>
@@ -530,19 +568,25 @@ export function SettingsView({
                     </div>
                   ) : (
                     <div className="flex items-center gap-1.5">
-                      <input
-                        type="password"
-                        value={apiKeyDraft}
-                        onChange={(e) => setApiKeyDraft(e.target.value)}
-                        placeholder={
-                          activeProvider.id === 'ollama'
-                            ? '本地 Ollama 无需填写 Key'
-                            : activeProvider.hasApiKey
-                            ? '输入新的 API Key（保存后替换原密钥）'
-                            : '输入 API Key（将通过系统钥匙串加密保存）'
-                        }
-                        className="w-full rounded-lg border border-black/[0.09] bg-white px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
-                      />
+                      <div className="relative flex-1">
+                        <input
+                          type="password"
+                          value={apiKeyDraft}
+                          onChange={(e) => setApiKeyDraft(e.target.value)}
+                          placeholder={
+                            activeProvider.id === 'ollama'
+                              ? '本地 Ollama 无需填写 Key'
+                              : activeProvider.hasApiKey
+                              ? '输入新的 API Key（保存后替换原密钥）'
+                              : '输入 API Key（将通过系统钥匙串加密保存）'
+                          }
+                          className="w-full rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
+                        />
+                        <ClearInputButton
+                          visible={Boolean(apiKeyDraft)}
+                          onClick={() => setApiKeyDraft('')}
+                        />
+                      </div>
                       {activeProvider.hasApiKey && (
                         <button
                           type="button"
@@ -574,12 +618,18 @@ export function SettingsView({
                       <span>{fetchingModels ? '拉取中...' : '拉取最新模型'}</span>
                     </button>
                   </div>
-                  <input
-                    value={modelsDraft}
-                    onChange={(e) => setModelsDraft(e.target.value)}
-                    placeholder="例如：deepseek-v4-flash, deepseek-v4-pro"
-                    className="w-full rounded-lg border border-black/[0.09] bg-white px-3 py-1.5 font-mono text-[12px] focus:border-[#0071E3] focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      value={modelsDraft}
+                      onChange={(e) => setModelsDraft(e.target.value)}
+                      placeholder="例如：deepseek-v4-flash, deepseek-v4-pro"
+                      className="w-full rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 font-mono text-[12px] focus:border-[#0071E3] focus:outline-none"
+                    />
+                    <ClearInputButton
+                      visible={Boolean(modelsDraft)}
+                      onClick={() => setModelsDraft('')}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -685,17 +735,73 @@ export function SettingsView({
 
         <div>
           <label className="mb-1 block text-[12px] font-medium text-[#6E6E73]">个人工作背景</label>
-          <textarea
-            rows={2}
-            value={state.settings.roleProfile}
-            onChange={(e) =>
-              void onChangeState({
-                ...state,
-                settings: { ...state.settings, roleProfile: e.target.value },
-              })
-            }
-            className="w-full rounded-xl border border-black/[0.09] bg-[#F5F5F7]/50 px-3 py-2 text-[12.5px] leading-[1.55] focus:border-[#0071E3] focus:bg-white focus:outline-none"
-          />
+          <div className="rounded-xl border border-black/[0.09] bg-[#F5F5F7]/50 px-3 py-2 transition focus-within:border-[#0071E3] focus-within:bg-white">
+            <textarea
+              rows={2}
+              value={state.settings.roleProfile}
+              onChange={(e) => {
+                if (clearedRoleProfile) setClearedRoleProfile(null);
+                void onChangeState({
+                  ...state,
+                  settings: { ...state.settings, roleProfile: e.target.value },
+                });
+              }}
+              className="w-full resize-none bg-transparent text-[12.5px] leading-[1.55] focus:outline-none"
+            />
+            {(state.settings.roleProfile.length > 0 || clearedRoleProfile) && (
+              <div className="mt-1 flex items-center justify-end gap-2">
+                {state.settings.roleProfile.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const snapshot = state.settings.roleProfile;
+                      setClearedRoleProfile(snapshot);
+                      void onChangeState({
+                        ...state,
+                        settings: { ...state.settings, roleProfile: '' },
+                      });
+                      if (roleUndoTimerRef.current !== null) {
+                        window.clearTimeout(roleUndoTimerRef.current);
+                      }
+                      roleUndoTimerRef.current = window.setTimeout(() => {
+                        setClearedRoleProfile(null);
+                        roleUndoTimerRef.current = null;
+                      }, 4500);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-[#A1A1AA] transition hover:bg-black/[0.05] hover:text-[#52525B]"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    <span>清空</span>
+                  </button>
+                ) : (
+                  clearedRoleProfile && (
+                    <div className="inline-flex items-center gap-2 text-[11px] text-[#86868B]">
+                      <span>已清空</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const restore = clearedRoleProfile;
+                          setClearedRoleProfile(null);
+                          if (roleUndoTimerRef.current !== null) {
+                            window.clearTimeout(roleUndoTimerRef.current);
+                            roleUndoTimerRef.current = null;
+                          }
+                          void onChangeState({
+                            ...state,
+                            settings: { ...state.settings, roleProfile: restore },
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.08]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>撤销</span>
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -719,18 +825,24 @@ export function SettingsView({
           </div>
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <input
-              value={newTerm}
-              onChange={(e) => setNewTerm(e.target.value)}
-              placeholder="新增术语（如 K8s / ServiceNow）"
-              className="rounded-lg border border-black/[0.09] px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
-            />
-            <input
-              value={newTermNote}
-              onChange={(e) => setNewTermNote(e.target.value)}
-              placeholder="备注（可选）"
-              className="rounded-lg border border-black/[0.09] px-3 py-1.5 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
-            />
+            <div className="relative">
+              <input
+                value={newTerm}
+                onChange={(e) => setNewTerm(e.target.value)}
+                placeholder="新增术语（如 K8s / ServiceNow）"
+                className="rounded-lg border border-black/[0.09] py-1.5 pr-7 pl-3 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
+              />
+              <ClearInputButton visible={Boolean(newTerm)} onClick={() => setNewTerm('')} />
+            </div>
+            <div className="relative">
+              <input
+                value={newTermNote}
+                onChange={(e) => setNewTermNote(e.target.value)}
+                placeholder="备注（可选）"
+                className="rounded-lg border border-black/[0.09] py-1.5 pr-7 pl-3 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
+              />
+              <ClearInputButton visible={Boolean(newTermNote)} onClick={() => setNewTermNote('')} />
+            </div>
             <button
               type="button"
               onClick={() => void handleAddGlossary()}

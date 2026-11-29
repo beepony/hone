@@ -4,6 +4,7 @@ import { ISSUE_TAG_LABELS, TONE_META } from '../constants/presets';
 import type { PolishRecord, PopoverMode } from '../types';
 import { DiffView } from './DiffView';
 import { ExplanationCard } from './ExplanationCard';
+import { ClearInputButton } from './ClearInputButton';
 
 interface HistoryViewProps {
   records: PolishRecord[];
@@ -128,8 +129,9 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="搜索原文、结果或应用…"
-              className="w-56 rounded-full border border-black/[0.08] bg-white py-1.5 pr-3 pl-8 text-[12.5px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:border-[#0071E3] focus:outline-none"
+              className="w-56 rounded-full border border-black/[0.08] bg-white py-1.5 pr-7 pl-8 text-[12.5px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:border-[#0071E3] focus:outline-none"
             />
+            <ClearInputButton visible={Boolean(query)} onClick={() => setQuery('')} />
           </div>
           <button
             type="button"
