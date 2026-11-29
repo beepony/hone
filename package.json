@@ -14,6 +14,7 @@
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:all": "npm run build && electron-builder --mac --win --publish never",
+    "install:latest": "bash scripts/install-latest-mac.sh",
     "typecheck": "tsc --noEmit"
   },
   "build": {
