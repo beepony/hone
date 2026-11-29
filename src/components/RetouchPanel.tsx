@@ -738,138 +738,157 @@ export function RetouchPanel({
 
                 {/* Hero Editorial Output Stage */}
                 {!polishLoading && selectedVariant && (
-                  <div
-                    className={`apple-card rounded-2xl bg-white ${
-                      variant === 'popover' ? 'p-4' : 'p-6'
-                    }`}
-                  >
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[12px] font-semibold text-[#1D1D1F]">
-                        {TONE_META[selectedVariant.tone].label} ·{' '}
-                        {TONE_META[selectedVariant.tone].zh}
-                      </span>
-                      {polishResult.issueTags.slice(0, 3).map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-full bg-[#F5F5F7] px-2 py-0.5 text-[10.5px] font-medium text-[#6E6E73]"
-                        >
-                          {ISSUE_TAG_LABELS[tag] || tag}
+                  <div className="space-y-3">
+                    {/* Polished Text Output Card (Result + Secondary Refinement + Copy) */}
+                    <div
+                      className={`apple-card rounded-2xl bg-white ${
+                        variant === 'popover' ? 'p-4' : 'p-6'
+                      }`}
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-semibold text-[#1D1D1F]">
+                          {TONE_META[selectedVariant.tone].label} ·{' '}
+                          {TONE_META[selectedVariant.tone].zh}
                         </span>
-                      ))}
+
+                        <button
+                          type="button"
+                          onClick={() => setShowDiff((v) => !v)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                            showDiff
+                              ? 'bg-[#0071E3]/10 text-[#0071E3]'
+                              : 'bg-black/[0.04] text-[#6E6E73] hover:text-[#1D1D1F]'
+                          }`}
+                        >
+                          <ArrowRightLeft className="h-3 w-3" />
+                          <span>对比差异</span>
+                        </button>
+                      </div>
+
+                      <div className="py-1">
+                        {showDiff ? (
+                          <DiffView
+                            original={inputText.trim()}
+                            revised={selectedVariant.text}
+                            className={
+                              variant === 'popover'
+                                ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
+                                : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
+                            }
+                          />
+                        ) : (
+                          <p
+                            className={`text-[#18181B] ${
+                              variant === 'popover'
+                                ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
+                                : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
+                            }`}
+                          >
+                            {selectedVariant.text}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Secondary Refinement & Copy Row */}
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="mr-0.5 text-[11px] font-medium text-[#A1A1AA]">
+                            二次微调
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void executePolish(inputText, sourceApp, '更短一点', selectedTone, true)
+                            }
+                            className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                          >
+                            更短一点
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void executePolish(
+                                inputText,
+                                sourceApp,
+                                '语气再委婉柔和一点',
+                                selectedTone,
+                                true
+                              )
+                            }
+                            className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                          >
+                            更委婉一点
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyOnly()}
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                            copiedMode === 'polish'
+                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                              : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                          }`}
+                        >
+                          {copiedMode === 'polish' ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          <span>{copiedMode === 'polish' ? '已复制' : '复制'}</span>
+                        </button>
+                      </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setShowDiff((v) => !v)}
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                        showDiff
-                          ? 'bg-[#0071E3]/10 text-[#0071E3]'
-                          : 'bg-black/[0.04] text-[#6E6E73] hover:text-[#1D1D1F]'
+                    {/* Standalone Polish Analysis & Explanation Card */}
+                    <div
+                      className={`apple-card rounded-2xl bg-white ${
+                        variant === 'popover' ? 'p-4' : 'px-5 py-4'
                       }`}
                     >
-                      <ArrowRightLeft className="h-3 w-3" />
-                      <span>对比差异</span>
-                    </button>
-                  </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1D1D1F]">
+                            <BookOpen className="h-3.5 w-3.5 text-[#0071E3]" />
+                            <span>润色解析</span>
+                          </span>
+                          {polishResult.issueTags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full bg-[#F5F5F7] px-2 py-0.5 text-[10.5px] font-medium text-[#6E6E73]"
+                            >
+                              {ISSUE_TAG_LABELS[tag] || tag}
+                            </span>
+                          ))}
+                        </div>
 
-                  <div className="py-1">
-                    {showDiff ? (
-                      <DiffView
-                        original={inputText.trim()}
-                        revised={selectedVariant.text}
-                        className={
-                          variant === 'popover'
-                            ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
-                            : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
-                        }
-                      />
-                    ) : (
-                      <p
-                        className={`text-[#18181B] ${
-                          variant === 'popover'
-                            ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
-                            : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
-                        }`}
-                      >
-                        {selectedVariant.text}
-                      </p>
-                    )}
-                  </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleExplain()}
+                          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium transition ${
+                            explainOpen
+                              ? 'bg-[#1D1D1F] text-white'
+                              : 'bg-[#0071E3]/10 text-[#0071E3] hover:bg-[#0071E3]/15'
+                          }`}
+                        >
+                          <span>{explainOpen ? '收起润色分析和解释' : '润色分析和解释'}</span>
+                        </button>
+                      </div>
 
-                  {/* Subtle Coaching Note */}
-                  <div className="mt-4 flex items-start gap-2.5 border-t border-black/[0.055] pt-3">
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
-                    <p className="text-[12.5px] leading-[1.55] text-[#6E6E73]">
-                      {selectedVariant.tipZh}
-                    </p>
-                  </div>
+                      <div className="mt-2.5 flex items-start gap-2">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
+                        <p className="text-[12.5px] leading-[1.6] text-[#52525B]">
+                          {selectedVariant.tipZh}
+                        </p>
+                      </div>
 
-                  {/* Quiet Action Row */}
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleToggleExplain()}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
-                          explainOpen
-                            ? 'bg-[#1D1D1F] text-white'
-                            : 'bg-[#F5F5F7] text-[#1D1D1F] hover:bg-black/[0.08]'
-                        }`}
-                      >
-                        <BookOpen className="h-3.5 w-3.5" />
-                        <span>{explainOpen ? '收起详细解析' : '为什么这样改更地道'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void executePolish(inputText, sourceApp, '更短一点', selectedTone, true)
-                        }
-                        className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
-                      >
-                        更短一点
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void executePolish(
-                            inputText,
-                            sourceApp,
-                            '语气再委婉柔和一点',
-                            selectedTone,
-                            true
-                          )
-                        }
-                        className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
-                      >
-                        更委婉一点
-                      </button>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyOnly()}
-                      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
-                        copiedMode === 'polish'
-                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
-                      }`}
-                    >
-                      {copiedMode === 'polish' ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
+                      {explainOpen && (
+                        <ExplanationCard
+                          explanation={explanationMap[selectedVariant.tone]}
+                          loading={explainLoading}
+                        />
                       )}
-                      <span>{copiedMode === 'polish' ? '已复制' : '复制'}</span>
-                    </button>
-                  </div>
-
-                  {explainOpen && (
-                    <ExplanationCard
-                      explanation={explanationMap[selectedVariant.tone]}
-                      loading={explainLoading}
-                    />
-                  )}
+                    </div>
                   </div>
                 )}
               </div>

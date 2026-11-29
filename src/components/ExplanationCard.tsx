@@ -34,7 +34,7 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#1D1D1F]">
           <BookOpen className="h-3.5 w-3.5 text-[#0071E3]" />
-          <span>为什么这样改更地道</span>
+          <span>润色分析和解释</span>
         </div>
         <span className="text-[11px] text-[#86868B]">{explanation.modelUsed}</span>
       </div>

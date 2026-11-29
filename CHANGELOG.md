@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.7 (2026-11-29)
+
+**English**
+- **Improved**: Separated secondary refinement controls ("Shorter", "More Polite") inside the polished text card from a dedicated "Polish Analysis" card below it.
+- **Improved**: Renamed explanation controls to "润色分析和解释" (Polish Analysis & Explanation) and moved detected issue tags (word choice, grammar, sentence structure, tone) into the standalone analysis card.
+
+**中文**
+- **优化**：将二次微调（「更短一点」「更委婉一点」）与解析能力拆分：微调与复制保留在润色文本卡片内，下方新增独立的「润色解析」卡片。
+- **优化**：将原句问题标签（用词、语法、句式、语气等）与核心批注归入独立「润色解析」区，并将详细解析入口更名为「润色分析和解释」。
+
 ## v0.1.6 (2026-11-29)
 
 **English**
