@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.5 (2026-11-30)
+
+**English**
+- **Improved**: Redesigned the macOS menu bar tray icon (`build/trayTemplate.png` at `22×22` and `build/trayTemplate@2x.png` at `44×44`) as a bolder, fuller woodpecker silhouette with high-contrast eye and wing cutouts so it reads crisply alongside native menu bar icons.
+
+**中文**
+- **优化**：重绘 macOS 菜单栏托盘图标（升级为标准 `22×22` / `@2x 44×44`），改用饱满的实心啄木鸟剪影搭配高对比度镂空眼睛与羽翼弧线，解决小尺寸下线条偏细、视觉偏小的问题。
+
 ## v0.2.4 (2026-11-29)
 
 **English**
