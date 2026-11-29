@@ -7,6 +7,7 @@ import {
   Menu,
   nativeImage,
   screen,
+  shell,
   Tray,
 } from 'electron';
 import path from 'node:path';
@@ -29,6 +30,7 @@ import {
 } from './llm';
 import { captureSelectedText, replaceSelectedText } from './osBridge';
 import { getProviderApiKey, loadState, saveState, setProviderApiKey } from './storage';
+import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 
 const isDev = !app.isPackaged;
 const DEV_SERVER_URL = 'http://localhost:5173';
@@ -408,6 +410,32 @@ function registerIpc() {
       mainWindow.webContents.send('retouch:navigate-tab', tab);
     }
   });
+
+  ipcMain.handle('retouch:get-app-version', () => app.getVersion());
+
+  ipcMain.handle('retouch:check-updates', () => checkForUpdates());
+
+  ipcMain.handle(
+    'retouch:install-update',
+    (_e, payload: { downloadUrl: string; assetName: string }) =>
+      downloadAndInstallUpdate({
+        downloadUrl: payload.downloadUrl,
+        assetName: payload.assetName,
+        onProgress: (progress) => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('retouch:update-progress', progress);
+          }
+        },
+        onRequestQuit: () => {
+          isQuitting = true;
+          app.quit();
+        },
+      })
+  );
+
+  ipcMain.handle('retouch:open-external', async (_e, url: string) => {
+    await shell.openExternal(url);
+  });
 }
 
 app.whenReady().then(() => {
@@ -427,6 +455,14 @@ app.whenReady().then(() => {
     mainWindow?.show();
     mainWindow?.focus();
   });
+});
+
+app.on('before-quit', () => {
+  isQuitting = true;
+  if (popoverWindow && !popoverWindow.isDestroyed()) {
+    popoverWindow.destroy();
+    popoverWindow = null;
+  }
 });
 
 app.on('will-quit', () => {

@@ -17,6 +17,8 @@ import type {
   SummarizeResult,
   ToneKey,
   TranslateResult,
+  UpdateCheckResult,
+  UpdateProgress,
 } from '../types';
 
 declare global {
@@ -157,10 +159,30 @@ const webFallbackApi: RetouchDesktopApi = {
   async hidePopover() {},
   async resizePopover() {},
   async openDashboard() {},
+  async getAppVersion() {
+    return '0.1.4';
+  },
+  async checkForUpdates(): Promise<UpdateCheckResult> {
+    return {
+      currentVersion: '0.1.4',
+      latestVersion: '0.1.4',
+      hasUpdate: false,
+      releaseUrl: 'https://github.com/beepony/retouch-your-sentence/releases',
+    };
+  },
+  async installUpdate() {
+    return { ok: false, message: '浏览器预览模式不支持自动安装，请在桌面端更新' };
+  },
+  async openExternal(url: string) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  },
   onCapturedText(_cb: (payload: CapturePayload) => void) {
     return () => {};
   },
   onNavigateTab(_cb: (tab: string) => void) {
+    return () => {};
+  },
+  onUpdateProgress(_cb: (progress: UpdateProgress) => void) {
     return () => {};
   },
 };

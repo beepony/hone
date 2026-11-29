@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.4 (2026-11-29)
+
+**English**
+- **Added**: Version & Updates section in Settings and a one-click Update button on the home top bar to download, install, and relaunch new releases automatically.
+- **Fixed**: App failing to quit via `⌘Q`, menu bar, or Dock on macOS due to missing `before-quit` state handling.
+
+**中文**
+- **新增**：在设置中增加版本与更新信息，并在首页顶栏检测到新版本时显示「更新」按钮，支持一键下载、安装并重启。
+- **修复**：修复打开应用后通过 `⌘Q`、菜单栏或程序坞点击退出时无法正常退出的问题。
+
 ## v0.1.3 (2026-11-29)
 
 **English**

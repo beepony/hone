@@ -10,6 +10,8 @@ import type {
   SummarizeResult,
   ToneKey,
   TranslateResult,
+  UpdateCheckResult,
+  UpdateProgress,
 } from '../src/types';
 
 export interface RetouchDesktopApi {
@@ -30,8 +32,13 @@ export interface RetouchDesktopApi {
   hidePopover: () => Promise<void>;
   resizePopover: (width: number, height: number) => Promise<void>;
   openDashboard: (tab?: string) => Promise<void>;
+  getAppVersion: () => Promise<string>;
+  checkForUpdates: () => Promise<UpdateCheckResult>;
+  installUpdate: (payload: { downloadUrl: string; assetName: string }) => Promise<{ ok: boolean; message: string }>;
+  openExternal: (url: string) => Promise<void>;
   onCapturedText: (cb: (payload: CapturePayload) => void) => () => void;
   onNavigateTab: (cb: (tab: string) => void) => () => void;
+  onUpdateProgress: (cb: (progress: UpdateProgress) => void) => () => void;
 }
 
 const api: RetouchDesktopApi = {
@@ -56,6 +63,10 @@ const api: RetouchDesktopApi = {
   resizePopover: (width, height) =>
     ipcRenderer.invoke('retouch:resize-popover', { width, height }),
   openDashboard: (tab) => ipcRenderer.invoke('retouch:open-dashboard', tab),
+  getAppVersion: () => ipcRenderer.invoke('retouch:get-app-version'),
+  checkForUpdates: () => ipcRenderer.invoke('retouch:check-updates'),
+  installUpdate: (payload) => ipcRenderer.invoke('retouch:install-update', payload),
+  openExternal: (url) => ipcRenderer.invoke('retouch:open-external', url),
   onCapturedText: (cb) => {
     const handler = (_event: Electron.IpcRendererEvent, payload: CapturePayload) => cb(payload);
     ipcRenderer.on('retouch:captured', handler);
@@ -65,6 +76,11 @@ const api: RetouchDesktopApi = {
     const handler = (_event: Electron.IpcRendererEvent, tab: string) => cb(tab);
     ipcRenderer.on('retouch:navigate-tab', handler);
     return () => ipcRenderer.removeListener('retouch:navigate-tab', handler);
+  },
+  onUpdateProgress: (cb) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: UpdateProgress) => cb(progress);
+    ipcRenderer.on('retouch:update-progress', handler);
+    return () => ipcRenderer.removeListener('retouch:update-progress', handler);
   },
 };
 

@@ -1,5 +1,8 @@
 import {
+  ArrowDownToLine,
   Check,
+  ExternalLink,
+  Info,
   KeyRound,
   Keyboard,
   Loader2,
@@ -12,12 +15,25 @@ import {
 import { useEffect, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../constants/presets';
 import { retouchBridge } from '../services/bridge';
-import type { PersistedState, ProtocolType, ProviderConfig, TaskType } from '../types';
+import type {
+  PersistedState,
+  ProtocolType,
+  ProviderConfig,
+  TaskType,
+  UpdateCheckResult,
+  UpdateProgress,
+} from '../types';
 import { ShortcutRecorder } from './ShortcutRecorder';
 
 interface SettingsViewProps {
   state: PersistedState;
   onChangeState: (next: PersistedState) => Promise<void>;
+  appVersion?: string;
+  updateInfo?: UpdateCheckResult | null;
+  checkingUpdate?: boolean;
+  updateProgress?: UpdateProgress | null;
+  onCheckUpdates?: () => Promise<void>;
+  onInstallUpdate?: () => Promise<void>;
 }
 
 const TASK_LABELS: Record<TaskType, { title: string; desc: string }> = {
@@ -27,7 +43,16 @@ const TASK_LABELS: Record<TaskType, { title: string; desc: string }> = {
   weekly_review: { title: '周期复盘报告', desc: '可选强推理模型（如 Claude Opus / DeepSeek Reasoner）' },
 };
 
-export function SettingsView({ state, onChangeState }: SettingsViewProps) {
+export function SettingsView({
+  state,
+  onChangeState,
+  appVersion = '',
+  updateInfo = null,
+  checkingUpdate = false,
+  updateProgress = null,
+  onCheckUpdates,
+  onInstallUpdate,
+}: SettingsViewProps) {
   const [selectedProviderId, setSelectedProviderId] = useState<string>(
     state.providers[0]?.id || 'deepseek'
   );
@@ -715,6 +740,116 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
             </button>
           </div>
         </div>
+      </div>
+
+      {/* Version & Auto-Update */}
+      <div className="apple-card space-y-3 rounded-2xl bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Info className="h-4 w-4 text-[#6E6E73]" />
+              <h3 className="text-[15px] font-semibold text-[#1D1D1F]">版本与更新</h3>
+              <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[11.5px] font-medium text-[#52525B]">
+                v{appVersion || updateInfo?.currentVersion || '—'}
+              </span>
+              {updateInfo?.hasUpdate && (
+                <span className="rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#0071E3]">
+                  发现新版本 v{updateInfo.latestVersion}
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-[12px] text-[#6E6E73]">
+              {updateInfo?.error
+                ? updateInfo.error
+                : updateInfo?.hasUpdate
+                ? `最新版本 v${updateInfo.latestVersion} 已发布，点击即可一键下载并安装`
+                : updateInfo
+                ? '当前已是最新版本'
+                : '自动检查 GitHub Releases 最新版本'}
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {updateInfo?.releaseUrl && (
+              <button
+                type="button"
+                onClick={() => void retouchBridge.openExternal(updateInfo.releaseUrl)}
+                className="inline-flex items-center gap-1 rounded-full bg-black/[0.045] px-3 py-1.5 text-[12px] font-medium text-[#52525B] transition hover:bg-black/[0.08] hover:text-[#1D1D1F]"
+              >
+                <span>更新日志</span>
+                <ExternalLink className="h-3 w-3" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={checkingUpdate}
+              onClick={() => void onCheckUpdates?.()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] ring-1 ring-black/[0.09] transition hover:bg-black/[0.03] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+              <span>{checkingUpdate ? '检查中…' : '检查更新'}</span>
+            </button>
+
+            {updateInfo?.hasUpdate && (
+              <button
+                type="button"
+                disabled={
+                  updateProgress?.stage === 'downloading' ||
+                  updateProgress?.stage === 'installing' ||
+                  updateProgress?.stage === 'restarting'
+                }
+                onClick={() => void onInstallUpdate?.()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3.5 py-1.5 text-[12px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-70"
+              >
+                {updateProgress?.stage === 'downloading' ||
+                updateProgress?.stage === 'installing' ||
+                updateProgress?.stage === 'restarting' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <ArrowDownToLine className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {updateProgress?.stage === 'downloading'
+                    ? `下载中 ${updateProgress.percent ?? 0}%`
+                    : updateProgress?.stage === 'installing' ||
+                      updateProgress?.stage === 'restarting'
+                    ? '正在安装…'
+                    : '一键下载安装'}
+                </span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {updateProgress && updateProgress.stage !== 'idle' && (
+          <div
+            className={`rounded-xl px-3.5 py-2.5 text-[12px] ${
+              updateProgress.stage === 'error'
+                ? 'bg-rose-50 text-rose-700'
+                : 'bg-[#0071E3]/[0.06] text-[#1D1D1F]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span>{updateProgress.message}</span>
+              {typeof updateProgress.percent === 'number' &&
+                updateProgress.stage === 'downloading' && (
+                  <span className="font-mono text-[11.5px] text-[#0071E3]">
+                    {updateProgress.percent}%
+                  </span>
+                )}
+            </div>
+            {typeof updateProgress.percent === 'number' &&
+              updateProgress.stage === 'downloading' && (
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.08]">
+                  <div
+                    className="h-full rounded-full bg-[#0071E3] transition-all duration-200"
+                    style={{ width: `${updateProgress.percent}%` }}
+                  />
+                </div>
+              )}
+          </div>
+        )}
       </div>
     </div>
   );

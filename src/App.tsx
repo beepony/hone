@@ -1,4 +1,4 @@
-import { SlidersHorizontal, X } from 'lucide-react';
+import { ArrowDownToLine, Loader2, SlidersHorizontal, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { HistoryView } from './components/HistoryView';
 import { RetouchPanel } from './components/RetouchPanel';
@@ -7,7 +7,7 @@ import { SettingsView } from './components/SettingsView';
 import { WoodpeckerLogo } from './components/WoodpeckerLogo';
 import { DEFAULT_SETTINGS, formatShortcutKeys } from './constants/presets';
 import { retouchBridge } from './services/bridge';
-import type { PersistedState, ReviewReport } from './types';
+import type { PersistedState, ReviewReport, UpdateCheckResult, UpdateProgress } from './types';
 
 type NavTab = 'playground' | 'history' | 'review';
 
@@ -25,11 +25,41 @@ export function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('playground');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [state, setState] = useState<PersistedState | null>(null);
+  const [appVersion, setAppVersion] = useState<string>('');
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
 
   const refreshState = useCallback(async () => {
     const loaded = await retouchBridge.getState();
     setState(loaded);
   }, []);
+
+  const handleCheckUpdates = useCallback(async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await retouchBridge.checkForUpdates();
+      setUpdateInfo(res);
+      if (res.currentVersion) {
+        setAppVersion(res.currentVersion);
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
+  const handleInstallUpdate = useCallback(async () => {
+    if (!updateInfo) return;
+    if (!updateInfo.downloadUrl || !updateInfo.assetName) {
+      await retouchBridge.openExternal(updateInfo.releaseUrl);
+      return;
+    }
+    setUpdateProgress({ stage: 'downloading', percent: 0, message: '准备下载更新…' });
+    await retouchBridge.installUpdate({
+      downloadUrl: updateInfo.downloadUrl,
+      assetName: updateInfo.assetName,
+    });
+  }, [updateInfo]);
 
   useEffect(() => {
     void refreshState();
@@ -43,6 +73,16 @@ export function App() {
     });
     return unsub;
   }, [refreshState]);
+
+  useEffect(() => {
+    if (view !== 'dashboard') return;
+    void retouchBridge.getAppVersion().then((v) => setAppVersion(v));
+    void handleCheckUpdates();
+    const unsubProgress = retouchBridge.onUpdateProgress((progress) => {
+      setUpdateProgress(progress);
+    });
+    return unsubProgress;
+  }, [view, handleCheckUpdates]);
 
   useEffect(() => {
     if (view !== 'dashboard') return;
@@ -155,6 +195,36 @@ export function App() {
 
           {/* Right Quiet Controls: Live Shortcut Pill + Settings Sheet Trigger */}
           <div className="app-no-drag flex items-center gap-2">
+            {updateInfo?.hasUpdate && (
+              <button
+                type="button"
+                disabled={
+                  updateProgress?.stage === 'downloading' ||
+                  updateProgress?.stage === 'installing' ||
+                  updateProgress?.stage === 'restarting'
+                }
+                onClick={() => void handleInstallUpdate()}
+                title={`一键下载并安装 Retouch v${updateInfo.latestVersion}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3 py-1 text-[11.5px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75"
+              >
+                {updateProgress?.stage === 'downloading' ||
+                updateProgress?.stage === 'installing' ||
+                updateProgress?.stage === 'restarting' ? (
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                ) : (
+                  <ArrowDownToLine className="h-3 w-3" />
+                )}
+                <span>
+                  {updateProgress?.stage === 'downloading'
+                    ? `下载中 ${updateProgress.percent ?? 0}%`
+                    : updateProgress?.stage === 'installing' ||
+                      updateProgress?.stage === 'restarting'
+                    ? '正在安装…'
+                    : `更新 v${updateInfo.latestVersion}`}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
@@ -256,7 +326,16 @@ export function App() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-6 py-5">
-              <SettingsView state={state} onChangeState={handleSaveState} />
+              <SettingsView
+                state={state}
+                onChangeState={handleSaveState}
+                appVersion={appVersion}
+                updateInfo={updateInfo}
+                checkingUpdate={checkingUpdate}
+                updateProgress={updateProgress}
+                onCheckUpdates={handleCheckUpdates}
+                onInstallUpdate={handleInstallUpdate}
+              />
             </div>
           </div>
         </div>

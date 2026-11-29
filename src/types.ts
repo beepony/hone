@@ -145,3 +145,20 @@ export interface CapturePayload {
   mode: PopoverMode;
   stage?: 'capsule' | 'expanded';
 }
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  releaseUrl: string;
+  releaseNotes?: string;
+  assetName?: string;
+  downloadUrl?: string;
+  error?: string;
+}
+
+export interface UpdateProgress {
+  stage: 'idle' | 'downloading' | 'installing' | 'restarting' | 'error';
+  percent?: number;
+  message: string;
+}
