@@ -6,13 +6,26 @@ function formatGlossary(glossary: GlossaryTerm[]): string {
   return active.map((g) => (g.note ? `${g.term} (${g.note})` : g.term)).join(', ');
 }
 
+const TONE_INSTRUCTIONS: Record<ToneKey, string> = {
+  natural:
+    '"natural": Idiomatic, natural native-speaker tone for daily Teams/workplace chat.',
+  polite:
+    '"polite": Diplomatic, warm, softened for requests, follow-ups, or pushbacks.',
+  formal:
+    '"formal": Structured, executive-ready, professional for Outlook emails and leadership updates.',
+  concise:
+    '"concise": Crisp, direct, scannable for incident updates or ticket replies.',
+};
+
 export function buildPolishPrompts(params: {
   text: string;
   roleProfile: string;
   glossary: GlossaryTerm[];
   sourceApp: string;
+  tone?: ToneKey;
   tweakInstruction?: string;
 }) {
+  const targetTone: ToneKey = params.tone || 'natural';
   const system = `You are an expert native-English workplace communication coach specializing in helping Chinese / East Asian IT, Tech, and Operations professionals sound natural, idiomatic, and confident like native English-speaking colleagues.
 User Profile: ${params.roleProfile}
 Protected Terms (MUST preserve exactly, never translate or distort): ${formatGlossary(params.glossary)}
@@ -27,20 +40,16 @@ Actively detect and fix common Chinese / East Asian L1 English interference patt
 - Missing articles / uncountable plurals ("a feedback", "check server") -> native precision.
 - Overly blunt imperatives ("Please fix ASAP", "You need to...") -> collaborative, low-friction phrasing.
 
-Polish the user's draft into 4 distinct workplace tones while keeping the exact technical meaning:
-1. "natural": Idiomatic, natural native-speaker tone for daily Teams/workplace chat.
-2. "polite": Diplomatic, warm, softened for requests, follow-ups, or pushbacks.
-3. "formal": Structured, executive-ready, professional for Outlook emails and leadership updates.
-4. "concise": Crisp, direct, scannable for incident updates or ticket replies.
+Polish the user's draft into ONLY this single requested workplace tone while keeping the exact technical meaning:
+- ${TONE_INSTRUCTIONS[targetTone]}
 
 Return ONLY valid JSON (no markdown fences):
 {
-  "variants": [
-    { "tone": "natural", "text": "...", "tipZh": "一句话简短中文批注(<=28字)，指出最核心的改动原因" },
-    { "tone": "polite", "text": "...", "tipZh": "..." },
-    { "tone": "formal", "text": "...", "tipZh": "..." },
-    { "tone": "concise", "text": "...", "tipZh": "..." }
-  ],
+  "variant": {
+    "tone": "${targetTone}",
+    "text": "...",
+    "tipZh": "一句话简短中文批注(<=28字)，指出最核心的改动原因"
+  },
   "issueTags": ["chinglish" | "chinglish_politeness" | "collocation" | "grammar_tense" | "article_plural" | "sentence_structure" | "tone_harsh" | "word_choice" | "wordiness"]
 }`;
 

@@ -1,5 +1,7 @@
 import {
   ArrowRightLeft,
+  BookmarkCheck,
+  BookmarkPlus,
   BookOpen,
   Check,
   Copy,
@@ -66,6 +68,7 @@ export function RetouchPanel({
   const [skipHistory, setSkipHistory] = useState<boolean>(false);
 
   const [polishLoading, setPolishLoading] = useState(false);
+  const [loadingTone, setLoadingTone] = useState<ToneKey | null>(null);
   const [polishResult, setPolishResult] = useState<PolishResult | null>(null);
   const [selectedTone, setSelectedTone] = useState<ToneKey>('natural');
 
@@ -80,6 +83,7 @@ export function RetouchPanel({
   const [translateResult, setTranslateResult] = useState<TranslateResult | null>(null);
 
   const [copiedMode, setCopiedMode] = useState<PopoverMode | null>(null);
+  const [savedSignatures, setSavedSignatures] = useState<Record<string, boolean>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -100,46 +104,87 @@ export function RetouchPanel({
 
   const selectedVariant = useMemo(() => {
     if (!polishResult) return null;
-    return (
-      polishResult.variants.find((v) => v.tone === selectedTone) ||
-      polishResult.variants[0] ||
-      null
-    );
+    return polishResult.variants.find((v) => v.tone === selectedTone) || null;
   }, [polishResult, selectedTone]);
+
+  const formatSummarizeText = useCallback((res: SummarizeResult) => {
+    return `【核心结论】\n${res.tldr}\n\n【关键要点】\n${res.keyPoints
+      .map((p) => `- ${p}`)
+      .join('\n')}\n\n【行动项】\n${res.actionItems.map((a) => `- ${a}`).join('\n')}`;
+  }, []);
+
+  const currentRecordSignature = useMemo(() => {
+    const trimmed = inputText.trim();
+    if (!trimmed) return '';
+    if (mode === 'polish' && selectedVariant) {
+      return `polish|${trimmed}|${selectedVariant.tone}|${selectedVariant.text}`;
+    }
+    if (mode === 'summarize' && summarizeResult) {
+      return `summarize|${trimmed}|${summarizeResult.tldr}`;
+    }
+    if (mode === 'translate' && translateResult) {
+      return `translate|${trimmed}|${translateResult.translatedText}`;
+    }
+    return '';
+  }, [inputText, mode, selectedVariant, summarizeResult, translateResult]);
+
+  const isCurrentSaved = Boolean(currentRecordSignature && savedSignatures[currentRecordSignature]);
 
   const executePolish = useCallback(
     async (
       textToRun: string,
       appName: string,
       tweakInstruction?: string,
-      preferredTone?: ToneKey
+      preferredTone: ToneKey = 'natural',
+      keepExistingVariants = false
     ) => {
       const trimmed = textToRun.trim();
       if (!trimmed) return;
       setErrorMsg(null);
       setPolishLoading(true);
+      setLoadingTone(preferredTone);
       setExplainOpen(false);
-      setExplanationMap({});
-      if (preferredTone) {
-        setSelectedTone(preferredTone);
+      if (!keepExistingVariants) {
+        setExplanationMap({});
+        setPolishResult(null);
+      } else {
+        setExplanationMap((prev) => {
+          const next = { ...prev };
+          delete next[preferredTone];
+          return next;
+        });
       }
+      setSelectedTone(preferredTone);
       try {
         const res = await retouchBridge.polish({
           text: trimmed,
           sourceApp: appName,
+          tone: preferredTone,
           tweakInstruction,
         });
-        setPolishResult(res);
+        setPolishResult((prev) => {
+          if (!keepExistingVariants || !prev || lastPolishedTextRef.current !== trimmed) {
+            return res;
+          }
+          const incoming = res.variants[0];
+          const mergedVariants = incoming
+            ? [...prev.variants.filter((v) => v.tone !== incoming.tone), incoming]
+            : prev.variants;
+          const mergedTags = Array.from(new Set([...prev.issueTags, ...res.issueTags]));
+          return {
+            ...prev,
+            variants: mergedVariants,
+            issueTags: mergedTags,
+            modelUsed: res.modelUsed,
+          };
+        });
         lastPolishedTextRef.current = trimmed;
-        if (preferredTone) {
-          setSelectedTone(preferredTone);
-        } else if (res.recommendedTone) {
-          setSelectedTone(res.recommendedTone);
-        }
+        setSelectedTone(preferredTone);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : String(err));
       } finally {
         setPolishLoading(false);
+        setLoadingTone(null);
       }
     },
     []
@@ -183,7 +228,7 @@ export function RetouchPanel({
       const targetApp = appOverride ?? sourceApp;
       if (!targetText.trim()) return;
       if (targetMode === 'polish') {
-        void executePolish(targetText, targetApp);
+        void executePolish(targetText, targetApp, undefined, 'natural', false);
       } else if (targetMode === 'summarize') {
         void executeSummarize(targetText);
       } else {
@@ -196,7 +241,7 @@ export function RetouchPanel({
   useEffect(() => {
     if (variant === 'playground' && !didInitPlaygroundRef.current && inputText.trim() && !polishResult) {
       didInitPlaygroundRef.current = true;
-      void executePolish(inputText, sourceApp);
+      void executePolish(inputText, sourceApp, undefined, 'natural', false);
     }
   }, [variant]);
 
@@ -246,11 +291,13 @@ export function RetouchPanel({
 
   const persistAdoptedRecord = useCallback(async () => {
     if (skipHistory || !selectedVariant || !polishResult) return;
+    if (currentRecordSignature && savedSignatures[currentRecordSignature]) return;
     const existingExplanation = explanationMap[selectedVariant.tone];
     const record: PolishRecord = {
       id: `rec-${Date.now()}`,
       createdAt: new Date().toISOString(),
       sourceApp,
+      recordType: 'polish',
       originalText: inputText.trim(),
       adoptedText: selectedVariant.text,
       adoptedTone: selectedVariant.tone,
@@ -261,8 +308,117 @@ export function RetouchPanel({
       isStarred: false,
     };
     await retouchBridge.saveRecord(record);
+    if (currentRecordSignature) {
+      setSavedSignatures((prev) => ({ ...prev, [currentRecordSignature]: true }));
+    }
     onRecordSaved?.();
-  }, [skipHistory, selectedVariant, polishResult, explanationMap, sourceApp, inputText, onRecordSaved]);
+  }, [
+    skipHistory,
+    selectedVariant,
+    polishResult,
+    currentRecordSignature,
+    savedSignatures,
+    explanationMap,
+    sourceApp,
+    inputText,
+    onRecordSaved,
+  ]);
+
+  const handleSaveToCorpus = useCallback(async () => {
+    const trimmed = inputText.trim();
+    if (!trimmed) return;
+    if (currentRecordSignature && savedSignatures[currentRecordSignature]) {
+      showToast('该条内容已在语料库中');
+      return;
+    }
+
+    let record: PolishRecord | null = null;
+    if (mode === 'polish' && selectedVariant && polishResult) {
+      record = {
+        id: `rec-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        sourceApp,
+        recordType: 'polish',
+        originalText: trimmed,
+        adoptedText: selectedVariant.text,
+        adoptedTone: selectedVariant.tone,
+        oneLineTip: selectedVariant.tipZh,
+        explanation: explanationMap[selectedVariant.tone],
+        issueTags: polishResult.issueTags,
+        modelUsed: polishResult.modelUsed,
+        isStarred: false,
+      };
+    } else if (mode === 'summarize' && summarizeResult) {
+      record = {
+        id: `rec-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        sourceApp,
+        recordType: 'summarize',
+        originalText: trimmed,
+        adoptedText: formatSummarizeText(summarizeResult),
+        adoptedTone: 'concise',
+        oneLineTip: summarizeResult.tldr,
+        issueTags: [],
+        modelUsed: summarizeResult.modelUsed,
+        isStarred: false,
+      };
+    } else if (mode === 'translate' && translateResult) {
+      record = {
+        id: `rec-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        sourceApp,
+        recordType: 'translate',
+        originalText: trimmed,
+        adoptedText: translateResult.translatedText,
+        adoptedTone: 'natural',
+        oneLineTip:
+          translateResult.detectedDirection === 'en_to_zh'
+            ? '英文 → 职场中文'
+            : '中文 → 地道职场英文',
+        issueTags: [],
+        modelUsed: translateResult.modelUsed,
+        isStarred: false,
+      };
+    }
+
+    if (!record) return;
+    await retouchBridge.saveRecord(record);
+    if (currentRecordSignature) {
+      setSavedSignatures((prev) => ({ ...prev, [currentRecordSignature]: true }));
+    }
+    onRecordSaved?.();
+    showToast('已加入个人语料库');
+  }, [
+    inputText,
+    currentRecordSignature,
+    savedSignatures,
+    showToast,
+    mode,
+    selectedVariant,
+    polishResult,
+    sourceApp,
+    explanationMap,
+    summarizeResult,
+    formatSummarizeText,
+    translateResult,
+    onRecordSaved,
+  ]);
+
+  const handleSelectTone = useCallback(
+    (tone: ToneKey) => {
+      setSelectedTone(tone);
+      setExplainOpen(false);
+      const trimmed = inputText.trim();
+      if (!trimmed) return;
+      const hasCached =
+        lastPolishedTextRef.current === trimmed &&
+        Boolean(polishResult?.variants.some((v) => v.tone === tone));
+      if (!hasCached) {
+        void executePolish(inputText, sourceApp, undefined, tone, true);
+      }
+    },
+    [executePolish, inputText, polishResult, sourceApp]
+  );
 
   const handleReplace = useCallback(async () => {
     if (!selectedVariant) return;
@@ -285,9 +441,7 @@ export function RetouchPanel({
       flashCopied('polish');
       showToast('已复制润色结果');
     } else if (mode === 'summarize' && summarizeResult) {
-      const text = `【核心结论】\n${summarizeResult.tldr}\n\n【关键要点】\n${summarizeResult.keyPoints
-        .map((p) => `- ${p}`)
-        .join('\n')}\n\n【行动项】\n${summarizeResult.actionItems.map((a) => `- ${a}`).join('\n')}`;
+      const text = formatSummarizeText(summarizeResult);
       await retouchBridge.copyText(text);
       flashCopied('summarize');
       showToast('已复制结构化总结');
@@ -296,7 +450,7 @@ export function RetouchPanel({
       flashCopied('translate');
       showToast('已复制译文');
     }
-  }, [flashCopied, mode, persistAdoptedRecord, selectedVariant, showToast, summarizeResult, translateResult]);
+  }, [flashCopied, formatSummarizeText, mode, persistAdoptedRecord, selectedVariant, showToast, summarizeResult, translateResult]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -316,7 +470,7 @@ export function RetouchPanel({
         if (['1', '2', '3', '4'].includes(e.key)) {
           e.preventDefault();
           const tone = TONE_ORDER[Number(e.key) - 1];
-          setSelectedTone(tone);
+          handleSelectTone(tone);
         } else if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           void handleReplace();
@@ -325,7 +479,7 @@ export function RetouchPanel({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleReplace, isActive, mode, polishResult, variant]);
+  }, [handleReplace, handleSelectTone, isActive, mode, polishResult, variant]);
 
   const handleSwitchMode = (nextMode: PopoverMode) => {
     setMode(nextMode);
@@ -333,7 +487,7 @@ export function RetouchPanel({
     const trimmed = inputText.trim();
     if (!trimmed) return;
     if (nextMode === 'polish' && (!polishResult || lastPolishedTextRef.current !== trimmed)) {
-      void executePolish(inputText, sourceApp);
+      void executePolish(inputText, sourceApp, undefined, 'natural', false);
     } else if (nextMode === 'summarize' && (!summarizeResult || lastSummarizedTextRef.current !== trimmed)) {
       void executeSummarize(inputText);
     } else if (nextMode === 'translate' && (!translateResult || lastTranslatedTextRef.current !== trimmed)) {
@@ -350,7 +504,7 @@ export function RetouchPanel({
       void retouchBridge.resizePopover(584, 556);
     }
     if (inputText.trim()) {
-      void executePolish(inputText, sourceApp, undefined, tone);
+      void executePolish(inputText, sourceApp, undefined, tone, false);
     }
   };
 
@@ -495,7 +649,7 @@ export function RetouchPanel({
                       setMode('polish');
                       setSourceApp('Microsoft Teams');
                       setInputText(SAMPLE_POLISH_INPUT);
-                      void executePolish(SAMPLE_POLISH_INPUT, 'Microsoft Teams');
+                      void executePolish(SAMPLE_POLISH_INPUT, 'Microsoft Teams', undefined, 'natural', false);
                     }}
                     className="rounded-full bg-black/[0.04] px-2.5 py-0.5 text-[11px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
                   >
@@ -579,30 +733,33 @@ export function RetouchPanel({
         {/* POLISH VIEW — Apple Writing Tools Style: Tone Rail + Focused Hero Stage */}
         {mode === 'polish' && (
           <div className="space-y-3">
-            {polishLoading && (
+            {polishLoading && !polishResult && (
               <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
-                <span>正在生成 4 种地道职场口吻…</span>
+                <span>正在生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
               </div>
             )}
 
-            {!polishLoading && polishResult && selectedVariant && (
+            {polishResult && (
               <div className="space-y-3">
                 {/* Full-width Slim 4-Tone Segmented Control — aligned with output card edges */}
                 <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1">
-                  {polishResult.variants.map((item) => {
-                    const meta = TONE_META[item.tone];
-                    const active = selectedTone === item.tone;
-                    const isRecommended = polishResult.recommendedTone === item.tone;
+                  {TONE_ORDER.map((toneKey) => {
+                    const meta = TONE_META[toneKey];
+                    const active = selectedTone === toneKey;
+                    const isGenerated = polishResult.variants.some((v) => v.tone === toneKey);
+                    const isRecommended = polishResult.recommendedTone === toneKey;
                     return (
                       <button
-                        key={item.tone}
+                        key={toneKey}
                         type="button"
-                        onClick={() => setSelectedTone(item.tone)}
+                        onClick={() => handleSelectTone(toneKey)}
                         className={`flex items-center justify-between rounded-[10px] px-3.5 py-2 text-[12.5px] font-medium transition-all ${
                           active
                             ? 'bg-white text-[#18181B] shadow-sm'
-                            : 'text-[#6E6E73] hover:bg-white/45 hover:text-[#18181B]'
+                            : isGenerated
+                            ? 'text-[#3F3F46] hover:bg-white/55 hover:text-[#18181B]'
+                            : 'text-[#71717A] hover:bg-white/45 hover:text-[#18181B]'
                         }`}
                       >
                         <span className="flex items-center gap-1.5 truncate">
@@ -627,12 +784,20 @@ export function RetouchPanel({
                   })}
                 </div>
 
+                {polishLoading && (
+                  <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                    <span>正在实时生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
+                  </div>
+                )}
+
                 {/* Hero Editorial Output Stage */}
-                <div
-                  className={`apple-card rounded-2xl bg-white ${
-                    variant === 'popover' ? 'p-4' : 'p-6'
-                  }`}
-                >
+                {!polishLoading && selectedVariant && (
+                  <div
+                    className={`apple-card rounded-2xl bg-white ${
+                      variant === 'popover' ? 'p-4' : 'p-6'
+                    }`}
+                  >
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[12px] font-semibold text-[#1D1D1F]">
@@ -712,7 +877,9 @@ export function RetouchPanel({
                       </button>
                       <button
                         type="button"
-                        onClick={() => void executePolish(inputText, sourceApp, '更短一点')}
+                        onClick={() =>
+                          void executePolish(inputText, sourceApp, '更短一点', selectedTone, true)
+                        }
                         className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
                       >
                         更短一点
@@ -720,7 +887,13 @@ export function RetouchPanel({
                       <button
                         type="button"
                         onClick={() =>
-                          void executePolish(inputText, sourceApp, '语气再委婉柔和一点')
+                          void executePolish(
+                            inputText,
+                            sourceApp,
+                            '语气再委婉柔和一点',
+                            selectedTone,
+                            true
+                          )
                         }
                         className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
                       >
@@ -752,7 +925,8 @@ export function RetouchPanel({
                       loading={explainLoading}
                     />
                   )}
-                </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -896,8 +1070,8 @@ export function RetouchPanel({
             {mode === 'polish'
               ? polishResult?.modelUsed || '就绪'
               : mode === 'summarize'
-              ? summarizeResult?.modelUsed || '不计入个人写作复盘'
-              : translateResult?.modelUsed || '不计入个人写作复盘'}
+              ? summarizeResult?.modelUsed || '就绪'
+              : translateResult?.modelUsed || '就绪'}
           </span>
           {toast && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
@@ -919,13 +1093,36 @@ export function RetouchPanel({
             </button>
           )}
 
-          {mode === 'polish' && selectedVariant && (
+          {((mode === 'polish' && selectedVariant) ||
+            (mode === 'summarize' && summarizeResult) ||
+            (mode === 'translate' && translateResult)) && (
+            <button
+              type="button"
+              onClick={() => void handleSaveToCorpus()}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition ${
+                isCurrentSaved
+                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                  : variant === 'popover' && mode === 'polish'
+                  ? 'bg-black/[0.055] text-[#1D1D1F] hover:bg-black/[0.095]'
+                  : 'bg-[#18181B] text-white shadow-sm hover:bg-black'
+              }`}
+            >
+              {isCurrentSaved ? (
+                <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <BookmarkPlus className="h-3.5 w-3.5" />
+              )}
+              <span>{isCurrentSaved ? '已入语料库' : '加入语料库'}</span>
+            </button>
+          )}
+
+          {variant === 'popover' && mode === 'polish' && selectedVariant && (
             <button
               type="button"
               onClick={() => void handleReplace()}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-4 py-1.5 text-[12.5px] font-medium text-white shadow-sm transition hover:bg-black"
             >
-              <span>{variant === 'popover' ? '替换原文' : '采纳并入库'}</span>
+              <span>替换原文</span>
               <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10.5px]">↵</span>
             </button>
           )}

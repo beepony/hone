@@ -107,10 +107,10 @@ const webFallbackApi: RetouchDesktopApi = {
       message: '浏览器预览模式：请在桌面端中实时拉取模型列表',
     };
   },
-  async polish({ text, sourceApp, tweakInstruction }) {
+  async polish({ text, sourceApp, tone, tweakInstruction }) {
     await new Promise((r) => setTimeout(r, 320));
     const { generateDemoPolish } = await import('../../electron/llm');
-    return generateDemoPolish(text, sourceApp, tweakInstruction);
+    return generateDemoPolish(text, sourceApp, tweakInstruction, tone || 'natural');
   },
   async explain({ originalText, adoptedText, adoptedTone }) {
     await new Promise((r) => setTimeout(r, 260));
@@ -160,12 +160,12 @@ const webFallbackApi: RetouchDesktopApi = {
   async resizePopover() {},
   async openDashboard() {},
   async getAppVersion() {
-    return '0.1.4';
+    return '0.1.5';
   },
   async checkForUpdates(): Promise<UpdateCheckResult> {
     return {
-      currentVersion: '0.1.4',
-      latestVersion: '0.1.4',
+      currentVersion: '0.1.5',
+      latestVersion: '0.1.5',
       hasUpdate: false,
       releaseUrl: 'https://github.com/beepony/retouch-your-sentence/releases',
     };
@@ -183,6 +183,9 @@ const webFallbackApi: RetouchDesktopApi = {
     return () => {};
   },
   onUpdateProgress(_cb: (progress: UpdateProgress) => void) {
+    return () => {};
+  },
+  onRecordsUpdated(_cb: () => void) {
     return () => {};
   },
 };

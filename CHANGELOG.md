@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.5 (2026-11-29)
+
+**English**
+- **Improved**: Polish now generates only the Natural tone by default for faster response and lower token usage; Polite / Formal / Concise tones are generated on demand when selected and cached.
+- **Added**: "Add to Corpus" button in both the shortcut popover and workbench across Polish, Translate, and Summarize modes, with live sync to the main window.
+- **Improved**: Redesigned Corpus with date-grouped timeline view and category filters (All / Polish / Translate / Summarize), replacing tone filters.
+
+**中文**
+- **优化**：润色默认仅生成「自然地道」口吻，大幅提升响应速度并节省 Token；点击委婉、正式、简明时再实时按需生成并缓存。
+- **新增**：划词快捷键浮窗与工作台的润色、翻译、总结均支持一键「加入语料库」，并实时同步到主窗口。
+- **优化**：语料库改为按加入时间线分组展示，去掉口吻筛选，改为按「全部 / 润色 / 翻译 / 总结」分类查看。
+
 ## v0.1.4 (2026-11-29)
 
 **English**

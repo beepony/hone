@@ -90,6 +90,7 @@ export interface PolishRecord {
   id: string;
   createdAt: string;
   sourceApp: string;
+  recordType?: PopoverMode;
   originalText: string;
   adoptedText: string;
   adoptedTone: ToneKey;

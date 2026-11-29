@@ -21,7 +21,7 @@ export interface RetouchDesktopApi {
   setProviderApiKey: (providerId: string, apiKey: string) => Promise<{ ok: boolean }>;
   testProvider: (provider: ProviderConfig, model: string, tempApiKey?: string) => Promise<{ ok: boolean; latencyMs: number; message: string }>;
   fetchModels: (provider: ProviderConfig, tempApiKey?: string) => Promise<{ ok: boolean; models: string[]; message: string }>;
-  polish: (payload: { text: string; sourceApp: string; tweakInstruction?: string }) => Promise<PolishResult>;
+  polish: (payload: { text: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string }) => Promise<PolishResult>;
   explain: (payload: { originalText: string; adoptedText: string; adoptedTone: ToneKey }) => Promise<ExplanationResult>;
   summarize: (payload: { text: string }) => Promise<SummarizeResult>;
   translate: (payload: { text: string }) => Promise<TranslateResult>;
@@ -39,6 +39,7 @@ export interface RetouchDesktopApi {
   onCapturedText: (cb: (payload: CapturePayload) => void) => () => void;
   onNavigateTab: (cb: (tab: string) => void) => () => void;
   onUpdateProgress: (cb: (progress: UpdateProgress) => void) => () => void;
+  onRecordsUpdated: (cb: () => void) => () => void;
 }
 
 const api: RetouchDesktopApi = {
@@ -81,6 +82,11 @@ const api: RetouchDesktopApi = {
     const handler = (_event: Electron.IpcRendererEvent, progress: UpdateProgress) => cb(progress);
     ipcRenderer.on('retouch:update-progress', handler);
     return () => ipcRenderer.removeListener('retouch:update-progress', handler);
+  },
+  onRecordsUpdated: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on('retouch:records-updated', handler);
+    return () => ipcRenderer.removeListener('retouch:records-updated', handler);
   },
 };
 

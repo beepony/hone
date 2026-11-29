@@ -71,7 +71,13 @@ export function App() {
         setActiveTab(tab);
       }
     });
-    return unsub;
+    const unsubRecords = retouchBridge.onRecordsUpdated(() => {
+      void refreshState();
+    });
+    return () => {
+      unsub();
+      unsubRecords();
+    };
   }, [refreshState]);
 
   useEffect(() => {

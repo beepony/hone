@@ -18,7 +18,8 @@ export function ReviewView({ records, reports, onReportGenerated }: ReviewViewPr
   const stats = useMemo(() => {
     const tagCounts: Record<string, number> = {};
     const toneCounts: Record<string, number> = {};
-    for (const r of records) {
+    const polishRecords = records.filter((r) => !r.recordType || r.recordType === 'polish');
+    for (const r of polishRecords) {
       toneCounts[r.adoptedTone] = (toneCounts[r.adoptedTone] || 0) + 1;
       for (const t of r.issueTags) {
         tagCounts[t] = (tagCounts[t] || 0) + 1;

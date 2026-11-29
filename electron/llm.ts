@@ -130,70 +130,79 @@ export function inferRecommendedTone(sourceApp: string): ToneKey {
   return 'natural';
 }
 
-export function generateDemoPolish(text: string, sourceApp: string, tweak?: string): PolishResult {
+export function generateDemoPolish(
+  text: string,
+  sourceApp: string,
+  tweak?: string,
+  tone: ToneKey = 'natural'
+): PolishResult {
   const clean = text.trim();
   const isSample = clean.toLowerCase().includes('pos server issue');
   const suffix = tweak ? ` (${tweak})` : '';
 
   if (isSample) {
+    const allSampleVariants: PolishResult['variants'] = [
+      {
+        tone: 'natural',
+        text:
+          tweak === '更短一点'
+            ? 'Hi team, could you look into the POS server issue? It started last night and is impacting Store Ops.'
+            : 'Hi team, could you take a quick look at the POS server issue? It started last night and has been impacting Store Ops.',
+        tipZh: '用 "could you take a quick look" 替代中式 "please help to check"，修正过去时与现在完成进行时。',
+      },
+      {
+        tone: 'polite',
+        text: 'Hi team, would you mind looking into the POS server issue when you have a moment? It began last night and is currently affecting Store Ops. Thanks so much!',
+        tipZh: '用 "would you mind... when you have a moment" 柔和催办语气，比 "asap" 更有协作感。',
+      },
+      {
+        tone: 'formal',
+        text: 'Hello team, please prioritize investigating the POS server issue. It has been ongoing since last evening and is currently impacting Store Ops. Any update would be appreciated.',
+        tipZh: '改为正式邮件结构，用 "has been ongoing since last evening" 替代中式 "already happened since yesterday night"。',
+      },
+      {
+        tone: 'concise',
+        text: 'Hi team — POS server issue active since last night and impacting Store Ops. Could you investigate ASAP?',
+        tipZh: '压缩冗余字词，故障状态前置，适合 Teams 紧急群或工单同步。',
+      },
+    ];
+    const matched = allSampleVariants.find((v) => v.tone === tone) || allSampleVariants[0];
     return {
       modelUsed: '体验模式（内置示例）',
       recommendedTone: inferRecommendedTone(sourceApp),
       issueTags: ['chinglish', 'grammar_tense', 'word_choice', 'tone_harsh'],
-      variants: [
-        {
-          tone: 'natural',
-          text:
-            tweak === '更短一点'
-              ? 'Hi team, could you look into the POS server issue? It started last night and is impacting Store Ops.'
-              : 'Hi team, could you take a quick look at the POS server issue? It started last night and has been impacting Store Ops.',
-          tipZh: '用 "could you take a quick look" 替代中式 "please help to check"，修正过去时与现在完成进行时。',
-        },
-        {
-          tone: 'polite',
-          text: 'Hi team, would you mind looking into the POS server issue when you have a moment? It began last night and is currently affecting Store Ops. Thanks so much!',
-          tipZh: '用 "would you mind... when you have a moment" 柔和催办语气，比 "asap" 更有协作感。',
-        },
-        {
-          tone: 'formal',
-          text: 'Hello team, please prioritize investigating the POS server issue. It has been ongoing since last evening and is currently impacting Store Ops. Any update would be appreciated.',
-          tipZh: '改为正式邮件结构，用 "has been ongoing since last evening" 替代中式 "already happened since yesterday night"。',
-        },
-        {
-          tone: 'concise',
-          text: 'Hi team — POS server issue active since last night and impacting Store Ops. Could you investigate ASAP?',
-          tipZh: '压缩冗余字词，故障状态前置，适合 Teams 紧急群或工单同步。',
-        },
-      ],
+      variants: [matched],
     };
   }
 
+  const allGenericVariants: PolishResult['variants'] = [
+    {
+      tone: 'natural',
+      text: `Hi team, could you take a look at this? ${clean}${suffix}`,
+      tipZh: '配置 DeepSeek 等任意模型 API Key 后，即可对任意输入生成真实母语级润色。',
+    },
+    {
+      tone: 'polite',
+      text: `Hi team, would you mind helping check on this when you get a chance? ${clean}${suffix}`,
+      tipZh: '柔和请求语气，适合跨团队协作与跟进。',
+    },
+    {
+      tone: 'formal',
+      text: `Hello team, I am writing to follow up on the following item: ${clean}${suffix}`,
+      tipZh: '正式邮件句式结构，适合 Outlook 跨部门或向上沟通。',
+    },
+    {
+      tone: 'concise',
+      text: `Quick update / request: ${clean}${suffix}`,
+      tipZh: '精简表达，突出重点。',
+    },
+  ];
+  const matched = allGenericVariants.find((v) => v.tone === tone) || allGenericVariants[0];
   return {
     modelUsed: '体验模式（内置示例）',
     recommendedTone: inferRecommendedTone(sourceApp),
     issueTags: ['chinglish', 'word_choice'],
-    variants: [
-      {
-        tone: 'natural',
-        text: `Hi team, could you take a look at this? ${clean}${suffix}`,
-        tipZh: '配置 DeepSeek 等任意模型 API Key 后，即可对任意输入生成真实母语级润色。',
-      },
-      {
-        tone: 'polite',
-        text: `Hi team, would you mind helping check on this when you get a chance? ${clean}`,
-        tipZh: '柔和请求语气，适合跨团队协作与跟进。',
-      },
-      {
-        tone: 'formal',
-        text: `Hello team, I am writing to follow up on the following item: ${clean}`,
-        tipZh: '正式邮件句式结构，适合 Outlook 跨部门或向上沟通。',
-      },
-      {
-        tone: 'concise',
-        text: `Quick update / request: ${clean}`,
-        tipZh: '精简表达，突出重点。',
-      },
-    ],
+    variants: [matched],
   };
 }
 
@@ -313,6 +322,7 @@ Marcus`,
 export async function runPolish(params: {
   text: string;
   sourceApp: string;
+  tone?: ToneKey;
   tweakInstruction?: string;
   provider: ProviderConfig;
   apiKey: string;
@@ -323,9 +333,10 @@ export async function runPolish(params: {
   enableMasking: boolean;
   demoMode: boolean;
 }): Promise<PolishResult> {
+  const targetTone: ToneKey = params.tone || 'natural';
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     await new Promise((r) => setTimeout(r, 380));
-    return generateDemoPolish(params.text, params.sourceApp, params.tweakInstruction);
+    return generateDemoPolish(params.text, params.sourceApp, params.tweakInstruction, targetTone);
   }
 
   const { maskedText, replacements } = maskSensitiveText(params.text, params.enableMasking);
@@ -334,10 +345,15 @@ export async function runPolish(params: {
     roleProfile: params.roleProfile,
     glossary: params.glossary,
     sourceApp: params.sourceApp,
+    tone: targetTone,
     tweakInstruction: params.tweakInstruction,
   });
 
-  const raw = await callProviderJson<{ variants: PolishResult['variants']; issueTags?: string[] }>({
+  const raw = await callProviderJson<{
+    variant?: PolishResult['variants'][number];
+    variants?: PolishResult['variants'];
+    issueTags?: string[];
+  }>({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
@@ -346,9 +362,14 @@ export async function runPolish(params: {
     temperature: params.temperature,
   });
 
+  const rawVariants = raw.variant
+    ? [{ ...raw.variant, tone: raw.variant.tone || targetTone }]
+    : raw.variants || [];
+
   return {
-    variants: (raw.variants || []).map((v) => ({
+    variants: rawVariants.map((v) => ({
       ...v,
+      tone: v.tone || targetTone,
       text: restoreSensitiveText(v.text, replacements),
     })),
     issueTags: raw.issueTags || [],
@@ -494,8 +515,11 @@ export async function runWeeklyReview(params: {
   roleProfile: string;
   demoMode: boolean;
 }): Promise<ReviewReport> {
+  const polishOnlyRecords = params.records.filter(
+    (r) => !r.recordType || r.recordType === 'polish'
+  );
   const now = new Date();
-  const periodLabel = `最近 ${params.records.length} 条语料复盘`;
+  const periodLabel = `最近 ${polishOnlyRecords.length} 条润色语料复盘`;
 
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     await new Promise((r) => setTimeout(r, 500));
@@ -503,7 +527,7 @@ export async function runWeeklyReview(params: {
       id: `report-${Date.now()}`,
       createdAt: now.toISOString(),
       periodLabel,
-      recordCount: params.records.length,
+      recordCount: polishOnlyRecords.length,
       modelUsed: '体验模式（内置示例）',
       topIssues: [
         {
@@ -554,7 +578,7 @@ export async function runWeeklyReview(params: {
   }
 
   const { system, user } = buildReviewPrompts({
-    records: params.records,
+    records: polishOnlyRecords,
     roleProfile: params.roleProfile,
   });
 
@@ -575,7 +599,7 @@ export async function runWeeklyReview(params: {
     id: `report-${Date.now()}`,
     createdAt: now.toISOString(),
     periodLabel,
-    recordCount: params.records.length,
+    recordCount: polishOnlyRecords.length,
     modelUsed: `${params.provider.name} · ${params.model}`,
     topIssues: raw.topIssues || [],
     phrasebook: raw.phrasebook || [],

@@ -263,13 +263,14 @@ function registerIpc() {
     'retouch:polish',
     async (
       _e,
-      payload: { text: string; sourceApp: string; tweakInstruction?: string }
+      payload: { text: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string }
     ) => {
       const state = loadState();
       const { route, provider, apiKey } = resolveRoute(state, 'polish_fast');
       return runPolish({
         text: payload.text,
         sourceApp: payload.sourceApp,
+        tone: payload.tone || 'natural',
         tweakInstruction: payload.tweakInstruction,
         provider,
         apiKey,
@@ -365,6 +366,9 @@ function registerIpc() {
       records: [record, ...state.records],
     };
     saveState(nextState);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('retouch:records-updated');
+    }
     return loadState();
   });
 
