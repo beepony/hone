@@ -12,6 +12,7 @@ import {
   Settings2,
   Sparkles,
   Wand2,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -615,6 +616,17 @@ export function RetouchPanel({
           >
             <Settings2 className="h-3.5 w-3.5" />
           </button>
+          {variant === 'popover' && (
+            <button
+              type="button"
+              onClick={() => void retouchBridge.hidePopover()}
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.045] text-[#6E6E73] transition hover:bg-black/[0.1] hover:text-[#1D1D1F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40"
+              title="关闭 (Esc)"
+              aria-label="关闭窗口"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -1023,47 +1035,37 @@ export function RetouchPanel({
 
       {/* Footer Action Bar */}
       <div
-        className={`flex items-center justify-between ${
+        className={`flex items-center justify-between gap-3 ${
           variant === 'popover'
             ? 'border-t border-black/[0.06] px-4 py-2.5'
             : 'px-1 pt-3'
         }`}
       >
-        <div className="flex items-center gap-2 text-[11.5px] text-[#86868B]">
-          <span>
-            {mode === 'polish'
-              ? polishResult?.modelUsed || '就绪'
-              : mode === 'summarize'
-              ? summarizeResult?.modelUsed || '就绪'
-              : translateResult?.modelUsed || '就绪'}
-          </span>
-          {toast && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-              <Check className="h-3 w-3" />
-              {toast}
+        <div className="min-w-0 flex-1">
+          {toast ? (
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+              <Check className="h-3 w-3 shrink-0" />
+              <span className="truncate">{toast}</span>
+            </span>
+          ) : (
+            <span className="block truncate text-[11.5px] text-[#86868B]">
+              {mode === 'polish'
+                ? polishResult?.modelUsed || '就绪'
+                : mode === 'summarize'
+                ? summarizeResult?.modelUsed || '就绪'
+                : translateResult?.modelUsed || '就绪'}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {variant === 'popover' && (
-            <button
-              type="button"
-              onClick={() => void retouchBridge.hidePopover()}
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.05]"
-            >
-              <span className="kbd-cap">Esc</span>
-              <span>关闭</span>
-            </button>
-          )}
-
+        <div className="flex shrink-0 items-center gap-2">
           {((mode === 'polish' && selectedVariant) ||
             (mode === 'summarize' && summarizeResult) ||
             (mode === 'translate' && translateResult)) && (
             <button
               type="button"
               onClick={() => void handleSaveToCorpus()}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition ${
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 ${
                 isCurrentSaved
                   ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
                   : variant === 'popover' && mode === 'polish'
@@ -1072,9 +1074,9 @@ export function RetouchPanel({
               }`}
             >
               {isCurrentSaved ? (
-                <BookmarkCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
               ) : (
-                <BookmarkPlus className="h-3.5 w-3.5" />
+                <BookmarkPlus className="h-3.5 w-3.5 shrink-0" />
               )}
               <span>{isCurrentSaved ? '已入语料库' : '加入语料库'}</span>
             </button>
@@ -1084,10 +1086,10 @@ export function RetouchPanel({
             <button
               type="button"
               onClick={() => void handleReplace()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] px-4 py-1.5 text-[12.5px] font-medium text-white shadow-sm transition hover:bg-black"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white shadow-sm transition hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40"
             >
               <span>替换原文</span>
-              <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10.5px]">↵</span>
+              <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] leading-none">↵</span>
             </button>
           )}
         </div>

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.8 (2026-11-29)
+
+**English**
+- **Added**: Close (`×`) button in the top-right corner of the shortcut popover window alongside `Esc` support.
+- **Fixed**: Popover footer buttons wrapping and distorting when status toasts appeared after saving to Corpus; unified single-line button height and alignment.
+
+**中文**
+- **新增**：划词快捷键浮窗右上角增加 `×` 关闭按钮，支持点击关闭或按 `Esc` 退出。
+- **修复**：修复加入语料库后浮窗底部提示挤压导致按钮换行变形与排列错乱的问题，统一按钮高度与单行对齐。
+
 ## v0.1.7 (2026-11-29)
 
 **English**

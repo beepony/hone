@@ -160,12 +160,12 @@ const webFallbackApi: RetouchDesktopApi = {
   async resizePopover() {},
   async openDashboard() {},
   async getAppVersion() {
-    return '0.1.7';
+    return '0.1.8';
   },
   async checkForUpdates(): Promise<UpdateCheckResult> {
     return {
-      currentVersion: '0.1.7',
-      latestVersion: '0.1.7',
+      currentVersion: '0.1.8',
+      latestVersion: '0.1.8',
       hasUpdate: false,
       releaseUrl: 'https://github.com/beepony/retouch-your-sentence/releases',
     };
