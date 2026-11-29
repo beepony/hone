@@ -1,56 +1,43 @@
-# Retouch 项目迭代与沟通决策记录
+# Changelog
 
-## 2026-11-29 — v0.1.3 API Key 严格只写安全模式
+## v0.1.3 (2026-11-29)
 
-### 安全加固
-- **移除明文 API Key 读取与查看**：移除 `retouch:reveal-api-key` IPC 通道与前端「查看明文」交互，确保明文密钥永远不离开 Electron 主进程；已配置密钥仅展示掩码（如 `sk-••••••••••••1234`）并提供「更换」入口。
+**English**
+- **Security**: Enforced write-only API key storage — removed plaintext reveal IPC and UI; saved keys now only display a masked hint (`sk-••••1234`) with a Replace option.
 
-## 2026-11-29 — v0.1.2 交互体验与安全细节打磨
+**中文**
+- **安全加固**：API Key 升级为严格只写模式，移除明文读取通道与查看按钮；已保存密钥仅显示掩码（`sk-••••1234`）并提供「更换」入口。
 
-### 体验优化
-- **工作台状态保留，避免重复消耗 Token**：从「语料库 / 复盘」切回「工作台」时保持工作台实例挂载，不再卸载重建或自动重新调用模型；在「润色 / 总结 / 翻译」间切换时，如原文未变化则直接复用已有结果。
-- **复制按钮内嵌到生成结果卡片**：移除底部操作栏的独立复制按钮，将「复制」按钮移入润色、总结与翻译各自的生成结果卡片内，阅读完顺手点击并带即时「已复制」状态反馈。
-- **优化「新增自定义模型」按钮布局**：将按钮从标题行移至左侧提供商列表底部，采用紧凑虚线按钮样式，避免换行挤压。
-- **API Key 掩码显示**：已保存的密钥默认显示掩码（如 `sk-••••••••••••1234`）而非空白框。
+## v0.1.2 (2026-11-29)
 
-### 问题修复
-- **修复「发送前自动脱敏」旧配置默认开启问题**：为已有本地配置增加一次性默认值迁移，确保历史版本升级后与「默认关闭」一致，同时保留用户后续手动开启的选择。
+**English**
+- **Improved**: Preserved workbench state when switching tabs (Corpus / Review / Workbench) and cached results per input to avoid unnecessary token usage.
+- **Improved**: Moved the Copy button directly inside Polish, Summarize, and Translate result cards with instant copied feedback.
+- **Improved**: Moved "+ Add Custom Model" to a compact button at the bottom of the provider list and added masked API key display.
+- **Fixed**: Migrated legacy configs so "Auto-mask before sending" defaults to Off as labeled.
 
-## 2026-11-29 — v0.1.1 真实模型体验与动态模型列表
+**中文**
+- **优化**：切换「语料库 / 复盘 / 工作台」时保留已有润色、总结与翻译结果，避免重复生成浪费 Token。
+- **优化**：将「复制」按钮移入润色、总结、翻译各自的结果卡片内，并增加即时「已复制」反馈。
+- **优化**：将「新增自定义模型」移至提供商列表底部并改为紧凑样式；已保存 API Key 默认显示掩码。
+- **修复**：修正旧版本配置升级后「发送前自动脱敏」仍默认开启的问题。
 
-### 新增功能
-- **实时拉取可用模型列表**：在模型提供商设置中新增「拉取最新模型」按钮，自动从对应厂商 API 获取最新可用模型列表。
+## v0.1.1 (2026-11-29)
 
-### 问题修复
-- **保存 API Key 自动退出体验模式**：保存真实模型 API Key（或配置本地 Ollama）后自动关闭「体验模式」，无需手动切换即可使用真实大模型。
-- **优化 DeepSeek 默认模型配置**：更新默认模型列表并修复路由同步问题。
+**English**
+- **Added**: Live model list fetching from provider APIs in Settings.
+- **Fixed**: Automatically exit Demo Mode after saving a real API key (or Ollama config) and updated default DeepSeek models.
 
-## 2026-11-28 — v0.1.0 Phase 1 MVP 规划、原型落地与体验打磨
+**中文**
+- **新增**：模型设置支持一键实时拉取各厂商最新可用模型列表。
+- **修复**：保存真实 API Key 后自动退出体验模式，并更新 DeepSeek 默认模型配置。
 
-### 1. 需求梳理与 PRD 定稿（`PRD.md`）
-- **核心定位**：面向世界五百强快时尚企业 IT / Tech / 运维场景的跨平台（Windows + macOS）英文沟通助手与个人表达成长工具。
-- **同类工具借鉴**：参考 RewriteBar / Raycast AI（极速悬浮替换）、DeepL Write / Wordtune（词级 Diff 高亮与快捷微调）、Grammarly Desktop（周期性写作洞察）、Apple Writing Tools（克制口吻）与 Bob / Easydict（剪贴板无痕保护）。
-- **功能范围扩展**：
-  - 支持**多口吻润色**（Natural / Polite / Formal / Concise）与一键替换。
-  - 增加**分层式纠错与地道表达解析**（语法与时态、用词与搭配、句式与结构、语气与得体度 + 可复用句式模板），讲清“为什么这么改才正确且地道”。
-  - 增加**长邮件总结（TL;DR + 要点 + Action Items）与一键双向翻译**，并与个人写作复盘语料库严格隔离。
-  - 支持**可扩展多模型接入与分场景路由**：内置 DeepSeek、GitHub Copilot、Kimi、MiniMax、OpenAI (ChatGPT)、Claude、Gemini、Ollama 预设，并支持自由新增自定义 Provider。
+## v0.1.0 (2026-11-28)
 
-### 2. 技术架构与 Phase 1 桌面端原型落地（`ARCHITECTURE.md`、`electron/`、`src/`）
-- 基于当前开发环境与 Windows/macOS 双端快速验证需求，采用 **Electron + React 19 + TypeScript + Tailwind CSS v4** 完成可运行桌面端原型。
-- 实现系统托盘常驻、无痕剪贴板取词与一键粘贴回填、本地持久化存储、`safeStorage` 系统钥匙串密钥加密，以及零门槛「体验模式（内置 IT/运维示例）」。
+**English**
+- **Added**: Initial cross-platform desktop release (macOS & Windows) with 4-tone English polishing, diff highlighting, grammar/idiom explanations, email summarization, and bidirectional translation.
+- **Added**: Global shortcut popover capsule bar, personal writing corpus & periodic review, customizable shortcuts, and multi-provider model routing with OS keychain encryption.
 
-### 3. 交互与视觉专项优化（基于实机体验反馈）
-- **自定义全局快捷键**：新增 `ShortcutRecorder.tsx`，支持在「模型与设置」中点击录制并实时重新注册全局快捷键，同步更新侧边栏、工作台与系统托盘菜单显示。
-- **去“AI 模板感”，升级苹果极简视觉**：
-  - 润色区从 4 张厚重堆叠卡片改为「顶部 4 档轻量分段条 + 单一留白输出主舞台」（参考 Apple Writing Tools / Raycast）。
-  - 去掉界面中生硬的 Emoji，采用浅瓷白微光背景、macOS 系统设置风分组列表、原生绿灰开关与微立体按键帽。
-- **自动脱敏默认关闭**：将 `enablePrivacyMasking` 默认值改为 `false`（保留设置开关按需开启），避免日常分享邮箱、IP 时被误替换。
-- **中文 / 东亚非母语者专项优化**：在 `electron/prompts.ts` 与标签体系中内置 6 大东亚母语负迁移（L1 Interference）专项纠偏维度（中式客套、动词搭配、BLUF 结论前置、时态延续性、祈使句生硬感、冠词/不可数名词）。
-- **极简透底悬浮胶囊条（PopClip 风格）**：
-  - 新增 `CapsuleBar.tsx`，划词触发快捷键后先浮出单行极简胶囊（`润色 ▾ ｜ 总结 ｜ 翻译 ｜ ×`），悬停/点击「润色」展开 4 口吻子菜单，点选口吻（或按 `1`–`4`）直接平滑展开对应改写结果。
-  - 移除 macOS 悬浮窗原生 `vibrancy` 外框与矩形阴影，实现完全透底、仅保留悬浮胶囊本身的极简视觉效果。
-- **主窗口重构为「Editorial Liquid Glass」单画布设计（2026 桌面端范式）**：
-  - 彻底移除传统左侧边栏、大号 Logo 与 Slogan，改为 **顶部居中液态玻璃悬浮胶囊导航**（`工作台` · `语料` · `复盘`）+ 暖瓷白（`#FAF9F7`）单画布编辑室。
-  - 设置页升级为 `⌘,` 快捷键或右上角按钮触发的毛玻璃居中浮层（Settings Sheet），主画面 90% 空间留给文字本身。
-  - 统一使用更克制的黑曜石墨黑主按钮与高级莫兰迪红绿 Diff 配色，呈现快时尚 × Tech 融合的现代极简审美。
+**中文**
+- **新增**：首个跨平台桌面版（macOS & Windows），支持 4 种职场口吻润色、词级 Diff、地道表达解析、长邮件总结与双向翻译。
+- **新增**：划词悬浮胶囊条、个人写作语料库与复盘报告、自定义全局快捷键、多模型路由及系统钥匙串加密存储。
