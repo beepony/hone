@@ -232,13 +232,6 @@ function registerIpc() {
   );
 
   ipcMain.handle(
-    'retouch:reveal-api-key',
-    (_e, { providerId }: { providerId: string }) => {
-      return { apiKey: getProviderApiKey(providerId) };
-    }
-  );
-
-  ipcMain.handle(
     'retouch:test-provider',
     async (
       _e,

@@ -93,9 +93,6 @@ const webFallbackApi: RetouchDesktopApi = {
     saveWebState(state);
     return { ok: true };
   },
-  async revealProviderApiKey() {
-    return { apiKey: '' };
-  },
   async testProvider() {
     await new Promise((r) => setTimeout(r, 300));
     return { ok: true, latencyMs: 280, message: '浏览器预览模式：请在桌面端中测试真实 API 连通性' };

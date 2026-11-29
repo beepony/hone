@@ -17,7 +17,6 @@ export interface RetouchDesktopApi {
   getState: () => Promise<PersistedState>;
   saveState: (state: PersistedState) => Promise<PersistedState>;
   setProviderApiKey: (providerId: string, apiKey: string) => Promise<{ ok: boolean }>;
-  revealProviderApiKey: (providerId: string) => Promise<{ apiKey: string }>;
   testProvider: (provider: ProviderConfig, model: string, tempApiKey?: string) => Promise<{ ok: boolean; latencyMs: number; message: string }>;
   fetchModels: (provider: ProviderConfig, tempApiKey?: string) => Promise<{ ok: boolean; models: string[]; message: string }>;
   polish: (payload: { text: string; sourceApp: string; tweakInstruction?: string }) => Promise<PolishResult>;
@@ -41,8 +40,6 @@ const api: RetouchDesktopApi = {
   saveState: (state) => ipcRenderer.invoke('retouch:save-state', state),
   setProviderApiKey: (providerId, apiKey) =>
     ipcRenderer.invoke('retouch:set-api-key', { providerId, apiKey }),
-  revealProviderApiKey: (providerId) =>
-    ipcRenderer.invoke('retouch:reveal-api-key', { providerId }),
   testProvider: (provider, model, tempApiKey) =>
     ipcRenderer.invoke('retouch:test-provider', { provider, model, tempApiKey }),
   fetchModels: (provider, tempApiKey) =>
