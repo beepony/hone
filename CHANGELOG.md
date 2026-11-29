@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.3 (2026-11-29)
+
+**English**
+- **Improved**: Updated the Hone logo across the app icon (`.icns` / `.ico` / `.png`), menu bar tray icon, favicon, in-app header, and README preview — removed the right vertical bar and optically centered the woodpecker silhouette while keeping the click/hover pecking animation.
+
+**中文**
+- **优化**：全局更新 Hone Logo（含桌面端 `.icns` / `.ico` / `.png` 图标、系统托盘图标、Favicon、应用顶部栏与 README 预览图）：移除右侧竖线，对啄木鸟轮廓进行视觉中心校准，并保留左上角点击/悬停的啄击彩蛋动效。
+
 ## v0.2.2 (2026-11-29)
 
 **English**

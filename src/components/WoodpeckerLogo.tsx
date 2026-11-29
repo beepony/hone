@@ -27,29 +27,19 @@ export function WoodpeckerLogo({ size = 26, className = '' }: WoodpeckerLogoProp
       <svg
         width={size}
         height={size}
-        viewBox="0 0 204 200"
+        viewBox="0 0 200 200"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className="overflow-visible"
       >
-        <line
-          key={`line-${peckCount}`}
-          x1="185"
-          y1="18"
-          x2="185"
-          y2="184"
-          stroke="currentColor"
-          strokeWidth="6"
-          strokeLinecap="round"
-          opacity="0.92"
-          className={peckCount > 0 ? 'woodpecker-line-tap' : ''}
-        />
         <g
           key={`bird-${peckCount}`}
           className={peckCount > 0 ? 'woodpecker-bird-peck' : ''}
-          style={{ transformOrigin: '112px 184px' }}
+          style={{ transformOrigin: '108px 176px' }}
         >
-          <path fill="currentColor" fillRule="evenodd" d={WOODPECKER_PATH} />
+          <g transform="translate(4.15, 1.26) scale(0.96045)">
+            <path fill="currentColor" fillRule="evenodd" d={WOODPECKER_PATH} />
+          </g>
         </g>
       </svg>
     </button>

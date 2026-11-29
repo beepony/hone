@@ -121,26 +121,8 @@
   }
 }
 
-@keyframes woodpecker-line-impact {
-  0%,
-  18%,
-  46%,
-  64%,
-  100% {
-    transform: translateX(0);
-  }
-  24%,
-  70% {
-    transform: translateX(2.5px);
-  }
-}
-
 .woodpecker-bird-peck {
   animation: woodpecker-peck 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.woodpecker-line-tap {
-  animation: woodpecker-line-impact 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 ::-webkit-scrollbar {
