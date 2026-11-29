@@ -79,6 +79,14 @@ const webFallbackApi: RetouchDesktopApi = {
     await new Promise((r) => setTimeout(r, 300));
     return { ok: true, latencyMs: 280, message: '浏览器预览模式：请在桌面端中测试真实 API 连通性' };
   },
+  async fetchModels(provider) {
+    await new Promise((r) => setTimeout(r, 200));
+    return {
+      ok: true,
+      models: provider.models,
+      message: '浏览器预览模式：请在桌面端中实时拉取模型列表',
+    };
+  },
   async polish({ text, sourceApp, tweakInstruction }) {
     await new Promise((r) => setTimeout(r, 320));
     const { generateDemoPolish } = await import('../../electron/llm');

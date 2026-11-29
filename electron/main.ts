@@ -19,6 +19,7 @@ import type {
   ToneKey,
 } from '../src/types';
 import {
+  fetchProviderModels,
   runExplain,
   runPolish,
   runSummarize,
@@ -242,6 +243,17 @@ function registerIpc() {
     ) => {
       const key = tempApiKey?.trim() || getProviderApiKey(provider.id);
       return testProviderConnection({ provider, apiKey: key, model });
+    }
+  );
+
+  ipcMain.handle(
+    'retouch:fetch-models',
+    async (
+      _e,
+      { provider, tempApiKey }: { provider: ProviderConfig; tempApiKey?: string }
+    ) => {
+      const key = tempApiKey?.trim() || getProviderApiKey(provider.id);
+      return fetchProviderModels({ provider, apiKey: key });
     }
   );
 

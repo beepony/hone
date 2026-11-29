@@ -81,7 +81,7 @@ export const DEFAULT_PROVIDERS: ProviderConfig[] = [
     name: 'DeepSeek',
     protocol: 'openai_compatible',
     baseUrl: 'https://api.deepseek.com/v1',
-    models: ['deepseek-chat', 'deepseek-reasoner'],
+    models: ['deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
     enabled: true,
     note: '响应快、成本低，对中式英语问题诊断精准',
   },

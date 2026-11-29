@@ -92,11 +92,23 @@ export function loadState(): PersistedState {
 
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<PersistedState>;
-    const mergedProviders = (parsed.providers || DEFAULT_PROVIDERS).map((p) => ({
-      ...p,
-      apiKey: undefined,
-      hasApiKey: Boolean(secrets[p.id]),
-    }));
+    const mergedProviders = (parsed.providers || DEFAULT_PROVIDERS).map((p) => {
+      let models = p.models;
+      if (
+        p.id === 'deepseek' &&
+        models.length === 2 &&
+        models.includes('deepseek-chat') &&
+        models.includes('deepseek-reasoner')
+      ) {
+        models = ['deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'];
+      }
+      return {
+        ...p,
+        models,
+        apiKey: undefined,
+        hasApiKey: Boolean(secrets[p.id]),
+      };
+    });
     return {
       providers: mergedProviders,
       routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },

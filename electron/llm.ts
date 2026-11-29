@@ -601,13 +601,77 @@ export async function testProviderConnection(params: {
     return {
       ok: true,
       latencyMs: Date.now() - start,
-      message: `连接成功 (${Date.now() - start}ms)`,
+      message: `连接成功 · ${params.model} (${Date.now() - start}ms)`,
     };
   } catch (err) {
     return {
       ok: false,
       latencyMs: Date.now() - start,
       message: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+export async function fetchProviderModels(params: {
+  provider: ProviderConfig;
+  apiKey: string;
+}): Promise<{ ok: boolean; models: string[]; message: string }> {
+  const { provider, apiKey } = params;
+  const baseUrl = provider.baseUrl.replace(/\/+$/, '');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(provider.customHeaders || {}),
+  };
+
+  try {
+    if (provider.protocol === 'gemini') {
+      const url = `${baseUrl}/models?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        const errBody = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+      }
+      const data = (await res.json()) as { models?: Array<{ name?: string }> };
+      const models = (data.models || [])
+        .map((m) => (m.name || '').replace(/^models\//, ''))
+        .filter(Boolean);
+      return { ok: true, models, message: `已拉取 ${models.length} 个可用模型` };
+    }
+
+    if (provider.protocol === 'anthropic') {
+      if (apiKey) headers['x-api-key'] = apiKey;
+      headers['anthropic-version'] = '2023-06-01';
+    } else if (apiKey) {
+      headers['Authorization'] = `Bearer ${apiKey}`;
+    }
+
+    const res = await fetch(`${baseUrl}/models`, { headers });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
+    }
+    const data = (await res.json()) as {
+      data?: Array<{ id?: string }>;
+      models?: Array<{ id?: string; name?: string }>;
+    };
+    const rawList = data.data || data.models || [];
+    const models: string[] = rawList
+      .map((item) => {
+        if (typeof item.id === 'string' && item.id) return item.id;
+        if ('name' in item && typeof item.name === 'string' && item.name) return item.name;
+        return '';
+      })
+      .filter((id): id is string => Boolean(id));
+
+    if (models.length === 0) {
+      return { ok: false, models: [], message: '接口未返回模型列表，请手动填写模型 ID' };
+    }
+    return { ok: true, models, message: `已拉取 ${models.length} 个可用模型` };
+  } catch (err) {
+    return {
+      ok: false,
+      models: [],
+      message: `拉取模型失败：${err instanceof Error ? err.message : String(err)}`,
     };
   }
 }

@@ -1,5 +1,5 @@
-import { Check, KeyRound, Keyboard, Loader2, Plus, ShieldCheck, Trash2, Zap } from 'lucide-react';
-import { useState } from 'react';
+import { Check, KeyRound, Keyboard, Loader2, Plus, RefreshCw, ShieldCheck, Trash2, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { DEFAULT_SETTINGS } from '../constants/presets';
 import { retouchBridge } from '../services/bridge';
 import type { PersistedState, ProtocolType, ProviderConfig, TaskType } from '../types';
@@ -22,9 +22,15 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
     state.providers[0]?.id || 'deepseek'
   );
   const [apiKeyDraft, setApiKeyDraft] = useState<string>('');
-  const [modelsDraft, setModelsDraft] = useState<string>('');
+  const initialProvider =
+    state.providers.find((p) => p.id === (state.providers[0]?.id || 'deepseek')) ||
+    state.providers[0];
+  const [modelsDraft, setModelsDraft] = useState<string>(
+    initialProvider ? initialProvider.models.join(', ') : ''
+  );
   const [testStatus, setTestStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = useState(false);
+  const [fetchingModels, setFetchingModels] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const [newTerm, setNewTerm] = useState('');
@@ -39,9 +45,15 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
   const activeProvider =
     state.providers.find((p) => p.id === selectedProviderId) || state.providers[0];
 
+  useEffect(() => {
+    if (activeProvider) {
+      setModelsDraft(activeProvider.models.join(', '));
+    }
+  }, [activeProvider?.id]);
+
   const flashSaved = (msg: string) => {
     setSavedNotice(msg);
-    setTimeout(() => setSavedNotice(null), 2000);
+    setTimeout(() => setSavedNotice(null), 3200);
   };
 
   const handleSelectProvider = (p: ProviderConfig) => {
@@ -53,26 +65,67 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
 
   const handleSaveProvider = async () => {
     if (!activeProvider) return;
-    if (apiKeyDraft.trim()) {
+    const hasNewKey = Boolean(apiKeyDraft.trim());
+    if (hasNewKey) {
       await retouchBridge.setProviderApiKey(activeProvider.id, apiKeyDraft.trim());
     }
-    const parsedModels = (modelsDraft || activeProvider.models.join(', '))
+    const parsedModels = modelsDraft
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const finalModels = parsedModels.length ? parsedModels : activeProvider.models;
 
     const nextProviders = state.providers.map((p) =>
       p.id === activeProvider.id
         ? {
             ...p,
-            models: parsedModels.length ? parsedModels : p.models,
-            hasApiKey: apiKeyDraft.trim() ? true : p.hasApiKey,
+            models: finalModels,
+            hasApiKey: hasNewKey ? true : p.hasApiKey,
           }
         : p
     );
-    await onChangeState({ ...state, providers: nextProviders });
+
+    const nextRoutes = { ...state.routes };
+    (Object.keys(nextRoutes) as TaskType[]).forEach((taskType) => {
+      const route = nextRoutes[taskType];
+      if (route.providerId === activeProvider.id && !finalModels.includes(route.modelId)) {
+        nextRoutes[taskType] = { ...route, modelId: finalModels[0] };
+      }
+    });
+
+    const shouldDisableDemo =
+      state.settings.demoMode && (hasNewKey || activeProvider.hasApiKey || activeProvider.id === 'ollama');
+    const nextSettings = shouldDisableDemo
+      ? { ...state.settings, demoMode: false }
+      : state.settings;
+
+    await onChangeState({
+      ...state,
+      providers: nextProviders,
+      routes: nextRoutes,
+      settings: nextSettings,
+    });
     setApiKeyDraft('');
-    flashSaved(`${activeProvider.name} 配置已安全保存`);
+    setModelsDraft(finalModels.join(', '));
+    flashSaved(
+      shouldDisableDemo
+        ? `${activeProvider.name} 已保存，已自动关闭体验模式并启用真实模型`
+        : `${activeProvider.name} 配置已安全保存`
+    );
+  };
+
+  const handleFetchModels = async () => {
+    if (!activeProvider) return;
+    setFetchingModels(true);
+    setTestStatus(null);
+    const res = await retouchBridge.fetchModels(activeProvider, apiKeyDraft);
+    if (res.ok && res.models.length > 0) {
+      setModelsDraft(res.models.join(', '));
+      setTestStatus({ ok: true, message: `${res.message}，点击「保存配置」即可生效` });
+    } else {
+      setTestStatus({ ok: false, message: res.message });
+    }
+    setFetchingModels(false);
   };
 
   const handleTestProvider = async () => {
@@ -80,7 +133,7 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
     setTesting(true);
     setTestStatus(null);
     const firstModel =
-      (modelsDraft || activeProvider.models.join(',')).split(',')[0]?.trim() ||
+      modelsDraft.split(',')[0]?.trim() ||
       activeProvider.models[0];
     const res = await retouchBridge.testProvider(activeProvider, firstModel, apiKeyDraft);
     setTestStatus({ ok: res.ok, message: res.message });
@@ -432,12 +485,24 @@ export function SettingsView({ state, onChangeState }: SettingsViewProps) {
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-[11.5px] font-medium text-[#6E6E73]">
-                    可用模型列表（逗号分隔）
-                  </label>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-[11.5px] font-medium text-[#6E6E73]">
+                      可用模型列表（逗号分隔，可手动编辑或自动拉取）
+                    </label>
+                    <button
+                      type="button"
+                      disabled={fetchingModels}
+                      onClick={() => void handleFetchModels()}
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#0071E3] ring-1 ring-black/[0.08] transition hover:bg-[#0071E3]/[0.06] disabled:opacity-50"
+                    >
+                      <RefreshCw className={`h-3 w-3 ${fetchingModels ? 'animate-spin' : ''}`} />
+                      <span>{fetchingModels ? '拉取中...' : '拉取最新模型'}</span>
+                    </button>
+                  </div>
                   <input
-                    value={modelsDraft || activeProvider.models.join(', ')}
+                    value={modelsDraft}
                     onChange={(e) => setModelsDraft(e.target.value)}
+                    placeholder="例如：deepseek-v4-flash, deepseek-v4-pro"
                     className="w-full rounded-lg border border-black/[0.09] bg-white px-3 py-1.5 font-mono text-[12px] focus:border-[#0071E3] focus:outline-none"
                   />
                 </div>
