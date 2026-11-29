@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.7 (2026-11-30)
+
+**English**
+- **Improved**: Refined the macOS menu bar tray icon to a livelier, fuller poised woodpecker silhouette optically centered within the `17pt` (`34px` @2x) Apple HIG live area on a `22pt` canvas, aligning cleanly with neighboring menu bar icons.
+
+**中文**
+- **优化**：将 macOS 菜单栏图标升级为更灵动、饱满的俯身轻啄剪影，并按 Apple HIG 规范收紧至 `17pt`（`@2x 34px`）视觉安全区居中对齐，解决此前图标偏低与姿态僵硬的问题。
+
 ## v0.2.6 (2026-11-30)
 
 **English**
