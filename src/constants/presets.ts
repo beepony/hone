@@ -50,9 +50,16 @@ export const ISSUE_TAG_LABELS: Record<string, string> = {
   wordiness: '表达冗余',
 };
 
+export function isMacPlatform(): boolean {
+  return typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('mac');
+}
+
+export function formatPrimaryShortcut(key: string): string {
+  return isMacPlatform() ? `⌘${key}` : `Ctrl+${key}`;
+}
+
 export function formatShortcutKeys(accelerator: string): string[] {
-  const isMac =
-    typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('mac');
+  const isMac = isMacPlatform();
   return accelerator
     .split('+')
     .filter(Boolean)

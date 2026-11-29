@@ -5,7 +5,7 @@ import { HonePanel } from './components/HonePanel';
 import { ReviewView } from './components/ReviewView';
 import { SettingsView } from './components/SettingsView';
 import { WoodpeckerLogo } from './components/WoodpeckerLogo';
-import { DEFAULT_SETTINGS, formatShortcutKeys } from './constants/presets';
+import { DEFAULT_SETTINGS, formatPrimaryShortcut, formatShortcutKeys } from './constants/presets';
 import { honeBridge } from './services/bridge';
 import type { PersistedState, ReviewReport, UpdateCheckResult, UpdateProgress } from './types';
 
@@ -142,6 +142,7 @@ export function App() {
   const polishKeys = formatShortcutKeys(
     state?.settings.polishShortcut || DEFAULT_SETTINGS.polishShortcut
   );
+  const settingsShortcutLabel = formatPrimaryShortcut(',');
 
   return (
     <div className="apple-canvas relative flex h-screen w-screen flex-col overflow-hidden">
@@ -248,7 +249,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              title="偏好与模型设置 (⌘,)"
+              title={`偏好与模型设置 (${settingsShortcutLabel})`}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[#52525B] ring-1 ring-black/[0.07] transition hover:bg-white hover:text-[#18181B]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -284,7 +285,7 @@ export function App() {
             >
               已沉淀 {state?.records.length ?? 0} 条真实写作语料
             </button>
-            <span>按 ⌘, 打开设置 · 按 1–4 瞬切口吻</span>
+              <span>按 {settingsShortcutLabel} 打开设置 · 按 1–4 瞬切口吻</span>
           </div>
         </div>
 

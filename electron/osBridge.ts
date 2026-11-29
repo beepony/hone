@@ -13,6 +13,7 @@ export interface ClipboardSnapshot {
 
 let savedClipboard: ClipboardSnapshot | null = null;
 let lastActiveApp = '';
+let lastActiveHwnd = '';
 
 export function saveClipboardSnapshot(): ClipboardSnapshot {
   savedClipboard = {
@@ -59,12 +60,22 @@ public class Win32 {
 $hwnd = [Win32]::GetForegroundWindow()
 $pidOut = 0
 [void][Win32]::GetWindowThreadProcessId($hwnd, [ref]$pidOut)
-(Get-Process -Id $pidOut -ErrorAction SilentlyContinue).ProcessName
+$proc = (Get-Process -Id $pidOut -ErrorAction SilentlyContinue).ProcessName
+Write-Output "$($hwnd.ToInt64())|$proc"
 `;
-      const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-Command', psScript]);
-      const name = stdout.trim();
-      if (name && name.toLowerCase() !== 'electron') {
+      const { stdout } = await execFileAsync(
+        'powershell.exe',
+        ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript],
+        { windowsHide: true }
+      );
+      const [hwndRaw = '', nameRaw = ''] = stdout.trim().split('|');
+      const name = nameRaw.trim();
+      const lower = name.toLowerCase();
+      if (name && lower !== 'electron' && lower !== 'hone') {
         lastActiveApp = name;
+        if (hwndRaw && /^\d+$/.test(hwndRaw.trim())) {
+          lastActiveHwnd = hwndRaw.trim();
+        }
       }
       return name || lastActiveApp || 'Workplace App';
     }
@@ -87,11 +98,18 @@ export async function captureSelectedText(): Promise<{ text: string; sourceApp: 
         'tell application "System Events" to keystroke "c" using command down',
       ]);
     } else if (process.platform === 'win32') {
-      await execFileAsync('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        '$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys("^c")',
-      ]);
+      await sleep(60);
+      await execFileAsync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-WindowStyle',
+          'Hidden',
+          '-Command',
+          '$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys("^c")',
+        ],
+        { windowsHide: true }
+      );
     }
     await sleep(110);
   } catch {
@@ -140,11 +158,26 @@ export async function replaceSelectedText(
     }
 
     if (process.platform === 'win32') {
-      await execFileAsync('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        '$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys("^v")',
-      ]);
+      const pasteScript = lastActiveHwnd
+        ? `
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class Win32Focus {
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+"@
+[void][Win32Focus]::SetForegroundWindow([IntPtr]${lastActiveHwnd})
+Start-Sleep -Milliseconds 60
+$ws = New-Object -ComObject WScript.Shell
+$ws.SendKeys("^v")
+`
+        : '$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys("^v")';
+      await execFileAsync(
+        'powershell.exe',
+        ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', pasteScript],
+        { windowsHide: true }
+      );
       await sleep(220);
       restoreClipboardSnapshot();
       return { replaced: true, fallbackCopied: false };

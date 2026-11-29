@@ -1,6 +1,6 @@
 {
   "name": "hone",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Hone your English, one sentence at a time. Polish, translate and summarize anywhere on macOS and Windows.",
   "author": "Hone",
   "main": "dist-electron/main.cjs",
@@ -28,6 +28,9 @@
       "dist/**/*",
       "dist-electron/**/*",
       "build/icon.png",
+      "build/icon.ico",
+      "build/trayTemplate.png",
+      "build/trayTemplate@2x.png",
       "package.json"
     ],
     "mac": {
@@ -61,6 +64,10 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
       "shortcutName": "Hone"
     }
   },

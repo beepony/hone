@@ -21,6 +21,7 @@ import {
   SAMPLE_POLISH_INPUT,
   ISSUE_TAG_LABELS,
   TONE_META,
+  formatPrimaryShortcut,
 } from '../constants/presets';
 import { honeBridge } from '../services/bridge';
 import type {
@@ -463,7 +464,7 @@ export function HonePanel({
     if (variant === 'popover') {
       const res = await honeBridge.replaceText(selectedVariant.text);
       if (res.fallbackCopied) {
-        showToast('已复制到剪贴板，按 ⌘/Ctrl+V 粘贴');
+        showToast(`已复制到剪贴板，按 ${formatPrimaryShortcut('V')} 粘贴`);
       }
     } else {
       await honeBridge.copyText(selectedVariant.text);
@@ -705,6 +706,8 @@ export function HonePanel({
             </div>
           </div>
           <textarea
+            id="hone-draft-input"
+            name="draft"
             ref={textareaRef}
             value={inputText}
             onChange={(e) => {

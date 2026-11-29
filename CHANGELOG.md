@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.4 (2026-11-29)
+
+**English**
+- **Windows 11**: Fixed invisible tray icon by switching to native `.ico` on Windows and `@2x` PNG template icon on macOS, added left-click tray toggle, hid the default Electron menu bar, set AppUserModelId (`com.hone.desktop`), and added single-instance lock.
+- **Windows 11**: Prevented PowerShell console flashes (`windowsHide: true`), filtered out `Hone` from active app capture, and restored the previous window `HWND` via `SetForegroundWindow` before in-place paste.
+- **Improved**: Platform-aware shortcut labels (`Ctrl` on Windows, `⌘` on macOS) across the tray menu, workbench footer, settings tooltip, and copy toast; added Windows 11 native font stack (`Segoe UI Variable Text` / `Microsoft YaHei UI`) and NSIS installer icons while preserving user data on upgrade.
+- **Docs**: Added full QA & Windows 11 compatibility report (`docs/TEST_REPORT.md`).
+
+**中文**
+- **Windows 11 适配**：修复 Windows 托盘图标不显示问题（Windows 改用多尺寸 `icon.ico`，macOS 改用 `trayTemplate@2x.png`），支持左键点击托盘唤起窗口，隐藏默认 Electron 菜单栏，配置 `AppUserModelId` 与单实例防多开。
+- **Windows 11 划词优化**：隐藏 PowerShell 后台调用窗口消除黑框闪烁，过滤 `Hone` 自身进程，并在原地回填前通过 `SetForegroundWindow` 恢复原窗口焦点。
+- **体验优化**：托盘菜单、设置提示、底部栏与粘贴提示全面按系统显示 `Ctrl` / `⌘`；补充 Windows 11 原生字体栈与 NSIS 安装包新版图标，升级卸载不清理本地语料。
+- **文档**：新增完整功能、界面与性能测试报告（`docs/TEST_REPORT.md`）。
+
 ## v0.2.3 (2026-11-29)
 
 **English**
