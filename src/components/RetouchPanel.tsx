@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  SAMPLE_LONG_EMAIL,
   SAMPLE_POLISH_INPUT,
   ISSUE_TAG_LABELS,
   TONE_META,
@@ -59,7 +58,6 @@ export function RetouchPanel({
   const [popoverStage, setPopoverStage] = useState<'capsule' | 'expanded'>(
     variant === 'popover' ? 'capsule' : 'expanded'
   );
-  const [showPlaygroundCapsule, setShowPlaygroundCapsule] = useState(false);
   const [inputText, setInputText] = useState<string>(
     initialText || (variant === 'playground' ? SAMPLE_POLISH_INPUT : '')
   );
@@ -498,7 +496,6 @@ export function RetouchPanel({
   const handleCapsuleSelectTone = (tone: ToneKey) => {
     setMode('polish');
     setSelectedTone(tone);
-    setShowPlaygroundCapsule(false);
     if (variant === 'popover') {
       setPopoverStage('expanded');
       void retouchBridge.resizePopover(584, 556);
@@ -510,7 +507,6 @@ export function RetouchPanel({
 
   const handleCapsuleSelectMode = (nextMode: 'summarize' | 'translate') => {
     setMode(nextMode);
-    setShowPlaygroundCapsule(false);
     if (variant === 'popover') {
       setPopoverStage('expanded');
       void retouchBridge.resizePopover(584, 556);
@@ -641,45 +637,6 @@ export function RetouchPanel({
               {mode === 'polish' ? '原始英文草稿' : '选中文本 / 长邮件内容'}
             </span>
             <div className="flex items-center gap-1.5">
-              {variant === 'playground' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('polish');
-                      setSourceApp('Microsoft Teams');
-                      setInputText(SAMPLE_POLISH_INPUT);
-                      void executePolish(SAMPLE_POLISH_INPUT, 'Microsoft Teams', undefined, 'natural', false);
-                    }}
-                    className="rounded-full bg-black/[0.04] px-2.5 py-0.5 text-[11px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
-                  >
-                    Teams 示例
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode('summarize');
-                      setSourceApp('Microsoft Outlook');
-                      setInputText(SAMPLE_LONG_EMAIL);
-                      void executeSummarize(SAMPLE_LONG_EMAIL);
-                    }}
-                    className="rounded-full bg-black/[0.04] px-2.5 py-0.5 text-[11px] text-[#6E6E73] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
-                  >
-                    长邮件示例
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowPlaygroundCapsule((v) => !v)}
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
-                      showPlaygroundCapsule
-                        ? 'bg-[#0071E3] text-white'
-                        : 'bg-[#0071E3]/10 text-[#0071E3] hover:bg-[#0071E3]/15'
-                    }`}
-                  >
-                    预览胶囊条
-                  </button>
-                </>
-              )}
               <button
                 type="button"
                 disabled={isLoading || !inputText.trim()}
@@ -711,18 +668,6 @@ export function RetouchPanel({
             }`}
           />
         </div>
-
-        {variant === 'playground' && showPlaygroundCapsule && (
-          <div className="flex justify-center py-1">
-            <CapsuleBar
-              recommendedTone={sourceApp.toLowerCase().includes('outlook') ? 'formal' : 'natural'}
-              onSelectTone={handleCapsuleSelectTone}
-              onSelectSummarize={() => handleCapsuleSelectMode('summarize')}
-              onSelectTranslate={() => handleCapsuleSelectMode('translate')}
-              onClose={() => setShowPlaygroundCapsule(false)}
-            />
-          </div>
-        )}
 
         {errorMsg && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] text-rose-700">

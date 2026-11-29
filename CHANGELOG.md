@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.6 (2026-11-29)
+
+**English**
+- **Improved**: Removed prototype demo buttons ("Teams Sample", "Long Email Sample", and "Preview Capsule Bar") from the workbench input header for a cleaner workspace.
+
+**中文**
+- **优化**：移除工作台输入框顶部的演示按钮（`Teams 示例`、`长邮件示例`、`预览胶囊条`），界面更简洁，避免误触消耗 Token。
+
 ## v0.1.5 (2026-11-29)
 
 **English**
