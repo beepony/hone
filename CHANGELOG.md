@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.16 (2026-11-30)
+
+**English**
+- **Added**: Automatic multi-provider fallback routing — when the primary model fails or is unreachable, Hone automatically prioritizes healthy providers and falls back to the next configured available model.
+- **Improved**: Provider status indicators now reflect real connectivity: green for verified reachable, red for unreachable/failed, and amber for configured but untested. Passing a connection test also automatically promotes the working provider over broken/unconfigured default routes.
+
+**中文**
+- **新增**：多模型自动降级兜底机制——当首选模型不可用或请求失败时，自动优先选择已连通的模型并按序降级尝试其余已配置模型。
+- **优化**：模型列表状态点真实反映连通性（绿色=连通正常、红色=无法连通、黄色=已配密钥待测试）；测试连通成功或保存可用密钥时，若默认路由指向不可用模型将自动切换至当前可用模型。
+
 ## v0.2.15 (2026-11-30)
 
 **English**

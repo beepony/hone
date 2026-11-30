@@ -31,7 +31,13 @@ import {
   testProviderConnection,
 } from './llm';
 import { captureSelectedText, replaceSelectedText } from './osBridge';
-import { getProviderApiKey, loadState, saveState, setProviderApiKey } from './storage';
+import {
+  getProviderApiKey,
+  loadState,
+  saveState,
+  setProviderApiKey,
+  updateProviderConnectionStatus,
+} from './storage';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 
 const isDev = !app.isPackaged;
@@ -338,6 +344,107 @@ function resolveRoute(state: PersistedState, task: TaskType) {
   return { route, provider, apiKey };
 }
 
+interface ProviderCandidate {
+  provider: ProviderConfig;
+  apiKey: string;
+  model: string;
+  temperature: number;
+}
+
+function buildProviderCandidates(state: PersistedState, task: TaskType): ProviderCandidate[] {
+  const route = state.routes[task];
+  const primaryId = route.providerId;
+
+  const runnable: Array<{ candidate: ProviderCandidate; tier: number }> = [];
+
+  for (const provider of state.providers) {
+    if (provider.enabled === false) continue;
+    const apiKey = getProviderApiKey(provider.id);
+    const isKeylessLocal =
+      provider.id === 'ollama' || provider.protocol === 'github_copilot';
+    const isPrimary = provider.id === primaryId;
+
+    const canRun =
+      Boolean(apiKey) ||
+      (isKeylessLocal && (isPrimary || provider.connectionStatus === 'ok'));
+    if (!canRun) continue;
+
+    const model =
+      isPrimary && route.modelId
+        ? route.modelId
+        : provider.models[0] || route.modelId;
+    if (!model) continue;
+
+    let tier: number;
+    if (isPrimary && provider.connectionStatus !== 'error') {
+      tier = 0;
+    } else if (provider.connectionStatus === 'ok') {
+      tier = 1;
+    } else if (provider.connectionStatus !== 'error') {
+      tier = 2;
+    } else if (isPrimary) {
+      tier = 3;
+    } else {
+      tier = 4;
+    }
+
+    runnable.push({
+      candidate: {
+        provider,
+        apiKey,
+        model,
+        temperature: route.temperature,
+      },
+      tier,
+    });
+  }
+
+  runnable.sort((a, b) => a.tier - b.tier);
+  return runnable.map((item) => item.candidate);
+}
+
+function notifyStateChanged() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('hone:records-updated');
+  }
+}
+
+async function executeWithProviderFallback<T>(
+  state: PersistedState,
+  task: TaskType,
+  runner: (candidate: ProviderCandidate) => Promise<T>
+): Promise<T> {
+  const candidates = buildProviderCandidates(state, task);
+  if (state.settings.demoMode || candidates.length === 0) {
+    const { route, provider, apiKey } = resolveRoute(state, task);
+    return runner({
+      provider,
+      apiKey,
+      model: route.modelId || provider.models[0] || '',
+      temperature: route.temperature,
+    });
+  }
+
+  const errors: string[] = [];
+  for (const candidate of candidates) {
+    try {
+      const result = await runner(candidate);
+      if (candidate.provider.connectionStatus !== 'ok') {
+        updateProviderConnectionStatus(candidate.provider.id, 'ok');
+        notifyStateChanged();
+      }
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      errors.push(`${candidate.provider.name}: ${message}`);
+      updateProviderConnectionStatus(candidate.provider.id, 'error', message);
+      notifyStateChanged();
+    }
+  }
+
+  throw new Error(`所有已配置模型均调用失败（${errors.join('；')}）`);
+}
+
 function registerIpc() {
   ipcMain.handle('hone:get-state', () => loadState());
 
@@ -388,21 +495,22 @@ function registerIpc() {
       payload: { text: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string }
     ) => {
       const state = loadState();
-      const { route, provider, apiKey } = resolveRoute(state, 'polish_fast');
-      return runPolish({
-        text: payload.text,
-        sourceApp: payload.sourceApp,
-        tone: payload.tone || 'natural',
-        tweakInstruction: payload.tweakInstruction,
-        provider,
-        apiKey,
-        model: route.modelId,
-        temperature: route.temperature,
-        roleProfile: state.settings.roleProfile,
-        glossary: state.glossary,
-        enableMasking: state.settings.enablePrivacyMasking,
-        demoMode: state.settings.demoMode,
-      });
+      return executeWithProviderFallback(state, 'polish_fast', (candidate) =>
+        runPolish({
+          text: payload.text,
+          sourceApp: payload.sourceApp,
+          tone: payload.tone || 'natural',
+          tweakInstruction: payload.tweakInstruction,
+          provider: candidate.provider,
+          apiKey: candidate.apiKey,
+          model: candidate.model,
+          temperature: candidate.temperature,
+          roleProfile: state.settings.roleProfile,
+          glossary: state.glossary,
+          enableMasking: state.settings.enablePrivacyMasking,
+          demoMode: state.settings.demoMode,
+        })
+      );
     }
   );
 
@@ -413,66 +521,70 @@ function registerIpc() {
       payload: { originalText: string; adoptedText: string; adoptedTone: ToneKey }
     ) => {
       const state = loadState();
-      const { route, provider, apiKey } = resolveRoute(state, 'polish_explain');
-      return runExplain({
-        originalText: payload.originalText,
-        adoptedText: payload.adoptedText,
-        adoptedTone: payload.adoptedTone,
-        provider,
-        apiKey,
-        model: route.modelId,
-        temperature: route.temperature,
-        roleProfile: state.settings.roleProfile,
-        enableMasking: state.settings.enablePrivacyMasking,
-        demoMode: state.settings.demoMode,
-      });
+      return executeWithProviderFallback(state, 'polish_explain', (candidate) =>
+        runExplain({
+          originalText: payload.originalText,
+          adoptedText: payload.adoptedText,
+          adoptedTone: payload.adoptedTone,
+          provider: candidate.provider,
+          apiKey: candidate.apiKey,
+          model: candidate.model,
+          temperature: candidate.temperature,
+          roleProfile: state.settings.roleProfile,
+          enableMasking: state.settings.enablePrivacyMasking,
+          demoMode: state.settings.demoMode,
+        })
+      );
     }
   );
 
   ipcMain.handle('hone:summarize', async (_e, payload: { text: string }) => {
     const state = loadState();
-    const { route, provider, apiKey } = resolveRoute(state, 'summarize_translate');
-    return runSummarize({
-      text: payload.text,
-      provider,
-      apiKey,
-      model: route.modelId,
-      temperature: route.temperature,
-      roleProfile: state.settings.roleProfile,
-      glossary: state.glossary,
-      enableMasking: state.settings.enablePrivacyMasking,
-      demoMode: state.settings.demoMode,
-    });
+    return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
+      runSummarize({
+        text: payload.text,
+        provider: candidate.provider,
+        apiKey: candidate.apiKey,
+        model: candidate.model,
+        temperature: candidate.temperature,
+        roleProfile: state.settings.roleProfile,
+        glossary: state.glossary,
+        enableMasking: state.settings.enablePrivacyMasking,
+        demoMode: state.settings.demoMode,
+      })
+    );
   });
 
   ipcMain.handle('hone:translate', async (_e, payload: { text: string }) => {
     const state = loadState();
-    const { route, provider, apiKey } = resolveRoute(state, 'summarize_translate');
-    return runTranslate({
-      text: payload.text,
-      provider,
-      apiKey,
-      model: route.modelId,
-      temperature: route.temperature,
-      roleProfile: state.settings.roleProfile,
-      glossary: state.glossary,
-      enableMasking: state.settings.enablePrivacyMasking,
-      demoMode: state.settings.demoMode,
-    });
+    return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
+      runTranslate({
+        text: payload.text,
+        provider: candidate.provider,
+        apiKey: candidate.apiKey,
+        model: candidate.model,
+        temperature: candidate.temperature,
+        roleProfile: state.settings.roleProfile,
+        glossary: state.glossary,
+        enableMasking: state.settings.enablePrivacyMasking,
+        demoMode: state.settings.demoMode,
+      })
+    );
   });
 
   ipcMain.handle('hone:generate-review', async () => {
     const state = loadState();
-    const { route, provider, apiKey } = resolveRoute(state, 'weekly_review');
-    const report = await runWeeklyReview({
-      records: state.records,
-      provider,
-      apiKey,
-      model: route.modelId,
-      temperature: route.temperature,
-      roleProfile: state.settings.roleProfile,
-      demoMode: state.settings.demoMode,
-    });
+    const report = await executeWithProviderFallback(state, 'weekly_review', (candidate) =>
+      runWeeklyReview({
+        records: state.records,
+        provider: candidate.provider,
+        apiKey: candidate.apiKey,
+        model: candidate.model,
+        temperature: candidate.temperature,
+        roleProfile: state.settings.roleProfile,
+        demoMode: state.settings.demoMode,
+      })
+    );
     const nextState: PersistedState = {
       ...state,
       reports: [report, ...state.reports],

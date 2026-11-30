@@ -220,3 +220,25 @@ export function saveState(state: PersistedState): void {
   };
   fs.writeFileSync(file, JSON.stringify(sanitized, null, 2), 'utf-8');
 }
+
+export function updateProviderConnectionStatus(
+  providerId: string,
+  status: 'ok' | 'error' | 'untested',
+  lastTestError?: string
+): PersistedState {
+  const state = loadState();
+  const nextState: PersistedState = {
+    ...state,
+    providers: state.providers.map((p) =>
+      p.id === providerId
+        ? {
+            ...p,
+            connectionStatus: status,
+            lastTestError: status === 'error' ? lastTestError : undefined,
+          }
+        : p
+    ),
+  };
+  saveState(nextState);
+  return nextState;
+}

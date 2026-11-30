@@ -26,6 +26,8 @@ export interface ProviderConfig {
   customHeaders?: Record<string, string>;
   enabled: boolean;
   note?: string;
+  connectionStatus?: 'ok' | 'error' | 'untested';
+  lastTestError?: string;
 }
 
 export interface ModelRoute {

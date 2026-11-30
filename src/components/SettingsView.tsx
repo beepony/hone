@@ -131,15 +131,33 @@ export function SettingsView({
             ...p,
             models: finalModels,
             hasApiKey: hasNewKey ? true : p.hasApiKey,
+            connectionStatus: hasNewKey ? ('untested' as const) : p.connectionStatus,
+            lastTestError: hasNewKey ? undefined : p.lastTestError,
           }
         : p
     );
 
     const nextRoutes = { ...state.routes };
+    const savedHasKey = hasNewKey || Boolean(activeProvider.hasApiKey) || activeProvider.id === 'ollama';
     (Object.keys(nextRoutes) as TaskType[]).forEach((taskType) => {
       const route = nextRoutes[taskType];
       if (route.providerId === activeProvider.id && !finalModels.includes(route.modelId)) {
         nextRoutes[taskType] = { ...route, modelId: finalModels[0] };
+      } else if (savedHasKey && route.providerId !== activeProvider.id) {
+        const currentRouteProvider = nextProviders.find((p) => p.id === route.providerId);
+        const currentUnusable =
+          !currentRouteProvider ||
+          currentRouteProvider.connectionStatus === 'error' ||
+          (!currentRouteProvider.hasApiKey &&
+            currentRouteProvider.id !== 'ollama' &&
+            currentRouteProvider.protocol !== 'github_copilot');
+        if (currentUnusable && finalModels[0]) {
+          nextRoutes[taskType] = {
+            ...route,
+            providerId: activeProvider.id,
+            modelId: finalModels[0],
+          };
+        }
       }
     });
 
@@ -173,8 +191,24 @@ export function SettingsView({
     if (res.ok && res.models.length > 0) {
       setModelsDraft(res.models.join(', '));
       setTestStatus({ ok: true, message: `${res.message}，点击「保存配置」即可生效` });
+      await onChangeState({
+        ...state,
+        providers: state.providers.map((p) =>
+          p.id === activeProvider.id
+            ? { ...p, connectionStatus: 'ok', lastTestError: undefined }
+            : p
+        ),
+      });
     } else {
       setTestStatus({ ok: false, message: res.message });
+      await onChangeState({
+        ...state,
+        providers: state.providers.map((p) =>
+          p.id === activeProvider.id
+            ? { ...p, connectionStatus: 'error', lastTestError: res.message }
+            : p
+        ),
+      });
     }
     setFetchingModels(false);
   };
@@ -188,6 +222,43 @@ export function SettingsView({
       activeProvider.models[0];
     const res = await honeBridge.testProvider(activeProvider, firstModel, apiKeyDraft);
     setTestStatus({ ok: res.ok, message: res.message });
+
+    const nextProviders = state.providers.map((p) =>
+      p.id === activeProvider.id
+        ? {
+            ...p,
+            connectionStatus: res.ok ? ('ok' as const) : ('error' as const),
+            lastTestError: res.ok ? undefined : res.message,
+          }
+        : p
+    );
+
+    const nextRoutes = { ...state.routes };
+    if (res.ok && firstModel) {
+      (Object.keys(nextRoutes) as TaskType[]).forEach((taskType) => {
+        const route = nextRoutes[taskType];
+        const currentRouteProvider = nextProviders.find((p) => p.id === route.providerId);
+        const currentUnusable =
+          !currentRouteProvider ||
+          currentRouteProvider.connectionStatus === 'error' ||
+          (!currentRouteProvider.hasApiKey &&
+            currentRouteProvider.id !== 'ollama' &&
+            currentRouteProvider.protocol !== 'github_copilot');
+        if (currentUnusable) {
+          nextRoutes[taskType] = {
+            ...route,
+            providerId: activeProvider.id,
+            modelId: firstModel,
+          };
+        }
+      });
+    }
+
+    await onChangeState({
+      ...state,
+      providers: nextProviders,
+      routes: nextRoutes,
+    });
     setTesting(false);
   };
 
@@ -480,9 +551,22 @@ export function SettingsView({
                   }`}
                 >
                   <span className="truncate">{p.name}</span>
-                  {p.hasApiKey && (
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" title="已配置密钥" />
-                  )}
+                  {p.connectionStatus === 'error' ? (
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-rose-500"
+                      title={p.lastTestError ? `无法连通：${p.lastTestError}` : '无法连通'}
+                    />
+                  ) : p.connectionStatus === 'ok' ? (
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                      title="连通正常"
+                    />
+                  ) : p.hasApiKey ? (
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
+                      title="已配置密钥，尚未测试连通性"
+                    />
+                  ) : null}
                 </button>
               );
             })}
@@ -675,7 +759,12 @@ export function SettingsView({
 
       {/* Task-based Model Routing */}
       <div className="apple-card space-y-3 rounded-2xl bg-white p-5">
-        <h3 className="text-[15px] font-semibold text-[#1D1D1F]">分场景模型路由</h3>
+        <div>
+          <h3 className="text-[15px] font-semibold text-[#1D1D1F]">分场景模型路由</h3>
+          <p className="mt-0.5 text-[12px] text-[#6E6E73]">
+            当首选模型不可用或被拦截时，将自动降级切换到其他已配置且可用的模型。
+          </p>
+        </div>
         <div className="space-y-2.5">
           {(Object.keys(TASK_LABELS) as TaskType[]).map((taskType) => {
             const route = state.routes[taskType];
