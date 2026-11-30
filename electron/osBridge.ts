@@ -1,5 +1,6 @@
 import { clipboard } from 'electron';
-import { execFile } from 'node:child_process';
+import { execFile, spawn, type ChildProcessByStdio } from 'node:child_process';
+import type { Readable, Writable } from 'node:stream';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -14,6 +15,221 @@ export interface ClipboardSnapshot {
 let savedClipboard: ClipboardSnapshot | null = null;
 let lastActiveApp = '';
 let lastActiveHwnd = '';
+
+interface WinWorkerPending {
+  resolve: (line: string) => void;
+  reject: (err: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+let winWorker: ChildProcessByStdio<Writable, Readable, null> | null = null;
+let winWorkerReadyPromise: Promise<void> | null = null;
+let winWorkerStdoutBuf = '';
+let winWorkerQueue: WinWorkerPending[] = [];
+
+const WIN_HELPER_SCRIPT = `
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class HoneWin32 {
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+  private const uint KEYEVENTF_KEYUP = 0x0002;
+  public static void SendCtrlKey(byte vk) {
+    keybd_event(0xA0, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(0xA1, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(0x10, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(0xA4, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(0xA5, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(0x12, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(0x11, 0, 0, UIntPtr.Zero);
+    keybd_event(vk, 0, 0, UIntPtr.Zero);
+    keybd_event(vk, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+    keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+  }
+}
+"@
+[Console]::WriteLine("READY")
+[Console]::Out.Flush()
+while (($line = [Console]::In.ReadLine()) -ne $null) {
+  if ($line -eq "CAPTURE") {
+    $hwnd = [HoneWin32]::GetForegroundWindow()
+    $pidOut = 0
+    [void][HoneWin32]::GetWindowThreadProcessId($hwnd, [ref]$pidOut)
+    $proc = ""
+    if ($pidOut -gt 0) {
+      $p = Get-Process -Id $pidOut -ErrorAction SilentlyContinue
+      if ($p) { $proc = $p.ProcessName }
+    }
+    [HoneWin32]::SendCtrlKey(0x43)
+    [Console]::WriteLine("OK|$($hwnd.ToInt64())|$proc")
+    [Console]::Out.Flush()
+  } elseif ($line -eq "FRONTMOST") {
+    $hwnd = [HoneWin32]::GetForegroundWindow()
+    $pidOut = 0
+    [void][HoneWin32]::GetWindowThreadProcessId($hwnd, [ref]$pidOut)
+    $proc = ""
+    if ($pidOut -gt 0) {
+      $p = Get-Process -Id $pidOut -ErrorAction SilentlyContinue
+      if ($p) { $proc = $p.ProcessName }
+    }
+    [Console]::WriteLine("OK|$($hwnd.ToInt64())|$proc")
+    [Console]::Out.Flush()
+  } elseif ($line.StartsWith("PASTE|")) {
+    $hwndStr = $line.Substring(6).Trim()
+    if ($hwndStr -match '^\\d+$') {
+      [void][HoneWin32]::SetForegroundWindow([IntPtr]([Int64]$hwndStr))
+      Start-Sleep -Milliseconds 35
+    }
+    [HoneWin32]::SendCtrlKey(0x56)
+    [Console]::WriteLine("OK")
+    [Console]::Out.Flush()
+  } elseif ($line -eq "EXIT") {
+    break
+  }
+}
+`;
+
+function resetWinWorker(reason: string) {
+  if (winWorker) {
+    try {
+      winWorker.kill();
+    } catch {
+      // ignore
+    }
+    winWorker = null;
+  }
+  winWorkerReadyPromise = null;
+  winWorkerStdoutBuf = '';
+  while (winWorkerQueue.length > 0) {
+    const pending = winWorkerQueue.shift();
+    if (pending) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error(reason));
+    }
+  }
+}
+
+function ensureWinWorker(): Promise<void> {
+  if (process.platform !== 'win32') return Promise.resolve();
+  if (winWorker && !winWorker.killed && winWorkerReadyPromise) {
+    return winWorkerReadyPromise;
+  }
+
+  const encoded = Buffer.from(WIN_HELPER_SCRIPT, 'utf16le').toString('base64');
+  const child = spawn(
+    'powershell.exe',
+    ['-NoProfile', '-NoLogo', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded],
+    { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }
+  );
+  winWorker = child;
+  winWorkerStdoutBuf = '';
+
+  winWorkerReadyPromise = new Promise<void>((resolveReady, rejectReady) => {
+    let settledReady = false;
+    const readyTimer = setTimeout(() => {
+      if (!settledReady) {
+        settledReady = true;
+        resetWinWorker('Windows helper startup timed out');
+        rejectReady(new Error('Windows helper startup timed out'));
+      }
+    }, 10000);
+
+    child.stdout.on('data', (chunk: Buffer) => {
+      winWorkerStdoutBuf += chunk.toString('utf8');
+      let nlIndex = winWorkerStdoutBuf.indexOf('\n');
+      while (nlIndex !== -1) {
+        const line = winWorkerStdoutBuf.slice(0, nlIndex).trim();
+        winWorkerStdoutBuf = winWorkerStdoutBuf.slice(nlIndex + 1);
+        if (line) {
+          if (!settledReady && line === 'READY') {
+            settledReady = true;
+            clearTimeout(readyTimer);
+            resolveReady();
+          } else if (winWorkerQueue.length > 0) {
+            const pending = winWorkerQueue.shift()!;
+            clearTimeout(pending.timer);
+            pending.resolve(line);
+          }
+        }
+        nlIndex = winWorkerStdoutBuf.indexOf('\n');
+      }
+    });
+
+    child.on('exit', () => {
+      clearTimeout(readyTimer);
+      if (!settledReady) {
+        settledReady = true;
+        rejectReady(new Error('Windows helper exited prematurely'));
+      }
+      resetWinWorker('Windows helper exited');
+    });
+
+    child.on('error', (err) => {
+      clearTimeout(readyTimer);
+      if (!settledReady) {
+        settledReady = true;
+        rejectReady(err);
+      }
+      resetWinWorker(err.message);
+    });
+  });
+
+  return winWorkerReadyPromise;
+}
+
+async function sendWinWorkerCommand(command: string, timeoutMs = 2000): Promise<string> {
+  await ensureWinWorker();
+  if (!winWorker || winWorker.killed) {
+    throw new Error('Windows helper unavailable');
+  }
+  return new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const idx = winWorkerQueue.findIndex((p) => p.timer === timer);
+      if (idx !== -1) winWorkerQueue.splice(idx, 1);
+      reject(new Error(`Windows helper command timed out: ${command}`));
+    }, timeoutMs);
+
+    winWorkerQueue.push({ resolve, reject, timer });
+    winWorker!.stdin.write(`${command}\n`);
+  });
+}
+
+function parseWinFrontmostLine(line: string): string {
+  const parts = line.split('|');
+  const hwndRaw = (parts[1] || '').trim();
+  const name = (parts[2] || '').trim();
+  const lower = name.toLowerCase();
+  if (name && lower !== 'electron' && lower !== 'hone') {
+    lastActiveApp = name;
+    if (hwndRaw && /^\d+$/.test(hwndRaw)) {
+      lastActiveHwnd = hwndRaw;
+    }
+  }
+  return name || lastActiveApp || 'Workplace App';
+}
+
+export function warmOsBridge(): void {
+  if (process.platform === 'win32') {
+    void ensureWinWorker().catch(() => {
+      // Will retry lazily on next shortcut trigger
+    });
+  }
+}
+
+export function disposeOsBridge(): void {
+  if (winWorker && !winWorker.killed) {
+    try {
+      winWorker.stdin.write('EXIT\n');
+    } catch {
+      // ignore
+    }
+  }
+  resetWinWorker('Disposed');
+}
 
 export function saveClipboardSnapshot(): ClipboardSnapshot {
   savedClipboard = {
@@ -48,36 +264,8 @@ export async function getFrontmostAppName(): Promise<string> {
     }
 
     if (process.platform === 'win32') {
-      const psScript = `
-Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class Win32 {
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-}
-"@
-$hwnd = [Win32]::GetForegroundWindow()
-$pidOut = 0
-[void][Win32]::GetWindowThreadProcessId($hwnd, [ref]$pidOut)
-$proc = (Get-Process -Id $pidOut -ErrorAction SilentlyContinue).ProcessName
-Write-Output "$($hwnd.ToInt64())|$proc"
-`;
-      const { stdout } = await execFileAsync(
-        'powershell.exe',
-        ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript],
-        { windowsHide: true }
-      );
-      const [hwndRaw = '', nameRaw = ''] = stdout.trim().split('|');
-      const name = nameRaw.trim();
-      const lower = name.toLowerCase();
-      if (name && lower !== 'electron' && lower !== 'hone') {
-        lastActiveApp = name;
-        if (hwndRaw && /^\d+$/.test(hwndRaw.trim())) {
-          lastActiveHwnd = hwndRaw.trim();
-        }
-      }
-      return name || lastActiveApp || 'Workplace App';
+      const line = await sendWinWorkerCommand('FRONTMOST');
+      return parseWinFrontmostLine(line);
     }
   } catch {
     // Fall back gracefully if accessibility permission isn't granted yet
@@ -85,38 +273,40 @@ Write-Output "$($hwnd.ToInt64())|$proc"
   return lastActiveApp || 'Workplace App';
 }
 
+async function waitForClipboardChange(marker: string, maxWaitMs = 180): Promise<string> {
+  const deadline = Date.now() + maxWaitMs;
+  while (Date.now() < deadline) {
+    const current = clipboard.readText();
+    if (current && current !== marker) {
+      return current;
+    }
+    await sleep(15);
+  }
+  return clipboard.readText();
+}
+
 export async function captureSelectedText(): Promise<{ text: string; sourceApp: string }> {
-  const sourceApp = await getFrontmostAppName();
   const previous = saveClipboardSnapshot();
   const marker = `__HONE_EMPTY_${Date.now()}__`;
   clipboard.writeText(marker);
+  let sourceApp = lastActiveApp || 'Workplace App';
 
   try {
     if (process.platform === 'darwin') {
+      sourceApp = await getFrontmostAppName();
       await execFileAsync('osascript', [
         '-e',
         'tell application "System Events" to keystroke "c" using command down',
       ]);
     } else if (process.platform === 'win32') {
-      await sleep(60);
-      await execFileAsync(
-        'powershell.exe',
-        [
-          '-NoProfile',
-          '-WindowStyle',
-          'Hidden',
-          '-Command',
-          '$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys("^c")',
-        ],
-        { windowsHide: true }
-      );
+      const line = await sendWinWorkerCommand('CAPTURE');
+      sourceApp = parseWinFrontmostLine(line);
     }
-    await sleep(110);
   } catch {
     // Accessibility permission might be missing; gracefully fall back
   }
 
-  const captured = clipboard.readText();
+  const captured = await waitForClipboardChange(marker, 180);
   restoreClipboardSnapshot();
 
   if (!captured || captured === marker) {
@@ -158,27 +348,8 @@ export async function replaceSelectedText(
     }
 
     if (process.platform === 'win32') {
-      const pasteScript = lastActiveHwnd
-        ? `
-Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class Win32Focus {
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-}
-"@
-[void][Win32Focus]::SetForegroundWindow([IntPtr]${lastActiveHwnd})
-Start-Sleep -Milliseconds 60
-$ws = New-Object -ComObject WScript.Shell
-$ws.SendKeys("^v")
-`
-        : '$ws = New-Object -ComObject WScript.Shell; $ws.SendKeys("^v")';
-      await execFileAsync(
-        'powershell.exe',
-        ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', pasteScript],
-        { windowsHide: true }
-      );
-      await sleep(220);
+      await sendWinWorkerCommand(`PASTE|${lastActiveHwnd || ''}`);
+      await sleep(150);
       restoreClipboardSnapshot();
       return { replaced: true, fallbackCopied: false };
     }

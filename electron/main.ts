@@ -30,7 +30,12 @@ import {
   setLlmFetch,
   testProviderConnection,
 } from './llm';
-import { captureSelectedText, replaceSelectedText } from './osBridge';
+import {
+  captureSelectedText,
+  disposeOsBridge,
+  replaceSelectedText,
+  warmOsBridge,
+} from './osBridge';
 import {
   getProviderApiKey,
   loadState,
@@ -711,6 +716,9 @@ if (!gotSingleInstanceLock) {
         if (!isQuitting && (!popoverWindow || popoverWindow.isDestroyed())) {
           popoverWindow = createPopoverWindow();
         }
+        if (!isQuitting) {
+          warmOsBridge();
+        }
       }, 1500);
     });
 
@@ -723,6 +731,7 @@ if (!gotSingleInstanceLock) {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  disposeOsBridge();
   if (popoverWindow && !popoverWindow.isDestroyed()) {
     popoverWindow.destroy();
     popoverWindow = null;

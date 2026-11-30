@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.19 (2026-11-30)
+
+**English**
+- **Improved**: Dramatically accelerated Windows shortcut capsule popup & text replacement (from 3–5s down to ~50–100ms) by pre-warming a single persistent Win32 helper process instead of spawning PowerShell and compiling `Add-Type` on every shortcut press, plus early-exit clipboard polling.
+
+**中文**
+- **优化**：大幅提升 Windows 快捷键呼出胶囊条与替换原文的响应速度（从 3–5 秒降至约 50–100 毫秒）：改为后台常驻预热单个 Win32 辅助进程并直接调用 `keybd_event`，彻底消除每次按快捷键重复冷启动 PowerShell 与编译 `Add-Type` 的开销，并改为剪贴板变更即刻返回。
+
 ## v0.2.18 (2026-11-30)
 
 **English**
