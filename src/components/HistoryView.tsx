@@ -1,4 +1,4 @@
-import { BookOpen, Clock, FileText, Languages, Search, Sparkles, Star, Trash2 } from 'lucide-react';
+import { BookOpen, Clock, FileText, Languages, Reply, Search, Sparkles, Star, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ISSUE_TAG_LABELS, TONE_META } from '../constants/presets';
 import type { PolishRecord, PopoverMode } from '../types';
@@ -22,6 +22,11 @@ const RECORD_TYPE_META: Record<
     label: '润色',
     badgeClass: 'bg-[#0071E3]/10 text-[#0071E3]',
     icon: Sparkles,
+  },
+  reply: {
+    label: '快回',
+    badgeClass: 'bg-emerald-50 text-emerald-700',
+    icon: Reply,
   },
   translate: {
     label: '翻译',
@@ -66,7 +71,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const counts = useMemo(() => {
-    const res = { all: records.length, polish: 0, translate: 0, summarize: 0 };
+    const res = { all: records.length, polish: 0, reply: 0, translate: 0, summarize: 0 };
     for (const rec of records) {
       const type: PopoverMode = rec.recordType || 'polish';
       res[type] += 1;
@@ -153,6 +158,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
           [
             { key: 'all', label: '全部' },
             { key: 'polish', label: '润色' },
+            { key: 'reply', label: '快回' },
             { key: 'translate', label: '翻译' },
             { key: 'summarize', label: '总结' },
           ] as Array<{ key: TypeFilter; label: string }>
@@ -213,7 +219,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                             <TypeIcon className="h-3 w-3" />
                             <span>{typeMeta.label}</span>
                           </span>
-                          {recType === 'polish' && TONE_META[rec.adoptedTone] && (
+                          {(recType === 'polish' || recType === 'reply') && TONE_META[rec.adoptedTone] && (
                             <span className="rounded-full bg-black/[0.045] px-2 py-0.5 text-[11px] text-[#52525B]">
                               {TONE_META[rec.adoptedTone].label}
                             </span>
@@ -293,7 +299,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                           <div className="whitespace-pre-wrap text-[13.5px] leading-[1.68] text-[#1D1D1F]">
                             {rec.adoptedText}
                           </div>
-                          {rec.oneLineTip && recType === 'translate' && (
+                          {rec.oneLineTip && (recType === 'translate' || recType === 'reply') && (
                             <div className="text-[11.5px] text-[#86868B]">{rec.oneLineTip}</div>
                           )}
                         </div>

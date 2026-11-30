@@ -4,6 +4,7 @@ import type {
   PolishRecord,
   PolishResult,
   ProviderConfig,
+  QuickReplyResult,
   ReviewReport,
   SummarizeResult,
   ToneKey,
@@ -12,10 +13,11 @@ import type {
 import { maskSensitiveText, restoreSensitiveText } from './privacy';
 import {
   buildExplanationPrompts,
-  buildPolishPrompts,
+  buildPolishStreamPrompts,
+  buildQuickReplyStreamPrompts,
   buildReviewPrompts,
-  buildSummarizePrompts,
-  buildTranslatePrompts,
+  buildSummarizeStreamPrompts,
+  buildTranslateStreamPrompts,
 } from './prompts';
 
 interface LlmCallParams {
@@ -139,6 +141,336 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
 
   const jsonStr = extractJsonString(responseText);
   return JSON.parse(jsonStr) as T;
+}
+
+const META_DELIMITER = '---META---';
+
+function extractVisibleBeforeMeta(raw: string): string {
+  const idx = raw.indexOf(META_DELIMITER);
+  if (idx !== -1) {
+    return raw.slice(0, idx).trimEnd();
+  }
+  // Hold back a trailing partial prefix of `---META---` so it never flickers in UI
+  const maxPrefix = Math.min(raw.length, META_DELIMITER.length - 1);
+  for (let len = maxPrefix; len >= 1; len -= 1) {
+    if (raw.endsWith(META_DELIMITER.slice(0, len))) {
+      return raw.slice(0, raw.length - len);
+    }
+  }
+  return raw;
+}
+
+function parseDelimitedMetaResponse(raw: string): {
+  body: string;
+  meta: { tipZh?: string; issueTags?: string[] };
+} {
+  const trimmed = raw.trim();
+  const idx = trimmed.indexOf(META_DELIMITER);
+  if (idx !== -1) {
+    const body = trimmed.slice(0, idx).trim();
+    const metaRaw = trimmed.slice(idx + META_DELIMITER.length).trim();
+    try {
+      const parsed = JSON.parse(extractJsonString(metaRaw)) as {
+        tipZh?: string;
+        issueTags?: string[];
+      };
+      return { body, meta: parsed };
+    } catch {
+      return { body, meta: {} };
+    }
+  }
+  // Fallback if model returned pure JSON
+  if (trimmed.startsWith('{') || trimmed.startsWith('```')) {
+    try {
+      const parsed = JSON.parse(extractJsonString(trimmed)) as {
+        variant?: { text?: string; tipZh?: string };
+        variants?: Array<{ text?: string; tipZh?: string }>;
+        text?: string;
+        tipZh?: string;
+        issueTags?: string[];
+      };
+      const body =
+        parsed.variant?.text ||
+        parsed.variants?.[0]?.text ||
+        parsed.text ||
+        trimmed;
+      const tipZh =
+        parsed.variant?.tipZh ||
+        parsed.variants?.[0]?.tipZh ||
+        parsed.tipZh ||
+        '';
+      return { body, meta: { tipZh, issueTags: parsed.issueTags } };
+    } catch {
+      // ignore and treat as plain text
+    }
+  }
+  return { body: trimmed, meta: {} };
+}
+
+function parseSummarizeStreamSections(raw: string): {
+  tldr: string;
+  keyPoints: string[];
+  actionItems: string[];
+} {
+  const lines = raw.replace(/\r\n/g, '\n').split('\n');
+  let section: 'none' | 'tldr' | 'keyPoints' | 'actionItems' = 'none';
+  const tldrLines: string[] = [];
+  const keyPoints: string[] = [];
+  const actionItems: string[] = [];
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    const cleanHeader = line.replace(/^\*+|\*+$/g, '').trim();
+    if (/^TLDR\s*[:：]?/i.test(cleanHeader)) {
+      section = 'tldr';
+      const rest = cleanHeader.replace(/^TLDR\s*[:：]?\s*/i, '').trim();
+      if (rest) tldrLines.push(rest);
+      continue;
+    }
+    if (/^KEY[_\s-]*POINTS\s*[:：]?/i.test(cleanHeader)) {
+      section = 'keyPoints';
+      const rest = cleanHeader.replace(/^KEY[_\s-]*POINTS\s*[:：]?\s*/i, '').trim();
+      if (rest) keyPoints.push(rest.replace(/^[-•*\d.]+\s*/, ''));
+      continue;
+    }
+    if (/^ACTION[_\s-]*ITEMS\s*[:：]?/i.test(cleanHeader)) {
+      section = 'actionItems';
+      const rest = cleanHeader.replace(/^ACTION[_\s-]*ITEMS\s*[:：]?\s*/i, '').trim();
+      if (rest) actionItems.push(rest.replace(/^[-•*\d.]+\s*/, ''));
+      continue;
+    }
+    if (!line) continue;
+    if (section === 'tldr') {
+      tldrLines.push(line);
+    } else if (section === 'keyPoints') {
+      const bullet = line.replace(/^[-•*]\s*/, '').replace(/^\d+[.)]\s*/, '').trim();
+      if (bullet) keyPoints.push(bullet);
+    } else if (section === 'actionItems') {
+      const bullet = line.replace(/^[-•*]\s*/, '').replace(/^\d+[.)]\s*/, '').trim();
+      if (bullet) actionItems.push(bullet);
+    } else {
+      tldrLines.push(line);
+    }
+  }
+
+  return {
+    tldr: tldrLines.join(' ').trim(),
+    keyPoints,
+    actionItems,
+  };
+}
+
+function parseTranslateStreamText(
+  raw: string,
+  fallbackDirection: 'en_to_zh' | 'zh_to_en'
+): {
+  detectedDirection: 'en_to_zh' | 'zh_to_en';
+  translatedText: string;
+} {
+  const normalized = raw.replace(/\r\n/g, '\n');
+  const firstNewline = normalized.indexOf('\n');
+  const firstLine = (firstNewline === -1 ? normalized : normalized.slice(0, firstNewline)).trim();
+
+  if (/^DIR\s*:\s*(en_to_zh|zh_to_en)$/i.test(firstLine)) {
+    const dir = firstLine.toLowerCase().includes('zh_to_en') ? 'zh_to_en' : 'en_to_zh';
+    const body = firstNewline === -1 ? '' : normalized.slice(firstNewline + 1).replace(/^\n+/, '');
+    return { detectedDirection: dir, translatedText: body };
+  }
+
+  // If we're still receiving the `DIR:...` first line, wait before showing it
+  if (firstNewline === -1 && /^D(I(R(\s*:\s*(e(n(_(t(o(_(z(h)?)?)?)?)?)?)?|z(h(_(t(o(_(e(n)?)?)?)?)?)?)?)?)?)?)?$/i.test(firstLine)) {
+    return { detectedDirection: fallbackDirection, translatedText: '' };
+  }
+
+  return {
+    detectedDirection: fallbackDirection,
+    translatedText: normalized.replace(/^\n+/, ''),
+  };
+}
+
+async function readSseStream(
+  res: Response,
+  extractDelta: (jsonPayload: unknown) => string,
+  onDelta: (delta: string) => void
+): Promise<string> {
+  const contentType = (res.headers.get('content-type') || '').toLowerCase();
+  if (!res.body || (contentType.includes('application/json') && !contentType.includes('event-stream'))) {
+    const rawText = await res.text();
+    try {
+      const parsed = JSON.parse(rawText) as {
+        choices?: Array<{ message?: { content?: string } }>;
+        content?: Array<{ text?: string }>;
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const full =
+        parsed.choices?.[0]?.message?.content ||
+        parsed.content?.map((c) => c.text || '').join('') ||
+        parsed.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') ||
+        '';
+      if (full) onDelta(full);
+      return full;
+    } catch {
+      if (rawText) onDelta(rawText);
+      return rawText;
+    }
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let fullText = '';
+
+  const processLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('data:')) return;
+    const dataStr = trimmed.slice(5).trim();
+    if (!dataStr || dataStr === '[DONE]') return;
+    try {
+      const parsed = JSON.parse(dataStr);
+      const delta = extractDelta(parsed);
+      if (delta) {
+        fullText += delta;
+        onDelta(delta);
+      }
+    } catch {
+      // ignore malformed SSE event chunk
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    for (const line of lines) {
+      processLine(line);
+    }
+  }
+  if (buffer.trim()) {
+    processLine(buffer);
+  }
+  return fullText;
+}
+
+async function callProviderStream(
+  params: LlmCallParams & { onDelta: (delta: string) => void }
+): Promise<string> {
+  const { provider, apiKey, model, system, user, temperature = 0.3, onDelta } = params;
+  const baseUrl = provider.baseUrl.replace(/\/+$/, '');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(provider.customHeaders || {}),
+  };
+
+  if (provider.protocol === 'anthropic') {
+    headers['x-api-key'] = apiKey;
+    headers['anthropic-version'] = '2023-06-01';
+    const res = await activeFetch(`${baseUrl}/messages`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        max_tokens: 2400,
+        temperature,
+        stream: true,
+        system,
+        messages: [{ role: 'user', content: user }],
+      }),
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Anthropic API (${res.status}): ${errBody.slice(0, 240)}`);
+    }
+    return readSseStream(
+      res,
+      (payload) => {
+        const p = payload as { type?: string; delta?: { type?: string; text?: string } };
+        if (p.type === 'content_block_delta' && p.delta?.type === 'text_delta') {
+          return p.delta.text || '';
+        }
+        return '';
+      },
+      onDelta
+    );
+  }
+
+  if (provider.protocol === 'gemini') {
+    const url = `${baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
+    const res = await activeFetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: {
+          temperature,
+        },
+      }),
+    });
+    if (!res.ok) {
+      const errBody = await res.text();
+      throw new Error(`Gemini API (${res.status}): ${errBody.slice(0, 240)}`);
+    }
+    return readSseStream(
+      res,
+      (payload) => {
+        const p = payload as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        return p.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
+      },
+      onDelta
+    );
+  }
+
+  if (apiKey) {
+    headers['Authorization'] = `Bearer ${apiKey}`;
+  }
+  const res = await activeFetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model,
+      temperature,
+      stream: true,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const errBody = await res.text();
+    throw new Error(`${provider.name} API (${res.status}): ${errBody.slice(0, 240)}`);
+  }
+  return readSseStream(
+    res,
+    (payload) => {
+      const p = payload as {
+        choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+      };
+      return p.choices?.[0]?.delta?.content || p.choices?.[0]?.message?.content || '';
+    },
+    onDelta
+  );
+}
+
+async function simulateStream(
+  fullText: string,
+  onPartial: (partial: string) => void,
+  chunkSize = 10,
+  delayMs = 16
+): Promise<void> {
+  if (!fullText) return;
+  let cursor = 0;
+  while (cursor < fullText.length) {
+    cursor = Math.min(fullText.length, cursor + chunkSize);
+    onPartial(fullText.slice(0, cursor));
+    if (cursor < fullText.length) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
 }
 
 export function inferRecommendedTone(sourceApp: string): ToneKey {
@@ -337,6 +669,63 @@ Marcus`,
   };
 }
 
+export function generateDemoQuickReply(
+  receivedMessage: string,
+  replyIntent: string,
+  sourceApp: string,
+  tweak?: string,
+  tone: ToneKey = 'natural'
+): QuickReplyResult {
+  const intent = replyIntent.trim() || '收到并跟进';
+  const isEmail =
+    (sourceApp || '').toLowerCase().includes('outlook') ||
+    (sourceApp || '').toLowerCase().includes('mail') ||
+    receivedMessage.includes('Subject:');
+  const shorter = tweak === '更短一点';
+
+  const variantsByTone: Record<ToneKey, { text: string; tipZh: string }> = {
+    natural: {
+      text: shorter
+        ? `Got it, thanks for the heads-up! I'll follow up on "${intent}" and keep you posted.`
+        : isEmail
+        ? `Hi team,\n\nThanks for the update! That works for me—I'll follow up on this (${intent}) and circle back as soon as I have an update.\n\nBest,`
+        : `Thanks for sharing! Sounds good—I'll take it from here (${intent}) and keep you posted.`,
+      tipZh: '自然平等的母语同事口吻，直接回应并给出明确跟进预期。',
+    },
+    polite: {
+      text: shorter
+        ? `Thanks so much for flagging this! Would it be alright if we align on "${intent}"?`
+        : isEmail
+        ? `Hi team,\n\nThank you for the detailed context. I really appreciate you flagging this early. Regarding "${intent}", would it work if we align on the next steps together?\n\nBest regards,`
+        : `Thanks so much for letting me know! Would you mind if we go with "${intent}"? Happy to adjust if needed.`,
+      tipZh: '先致谢再提出诉求，用 "Would it work if..." 缓冲语气，减少摩擦。',
+    },
+    formal: {
+      text: isEmail
+        ? `Hello team,\n\nThank you for the update. We have reviewed the details and would like to proceed with the following plan: ${intent}. Please let us know if there are any concerns or blockers.\n\nBest regards,`
+        : `Thank you for the update. We will proceed accordingly (${intent}) and share a confirmation once complete.`,
+      tipZh: '结构清晰、用词克制，适合 Outlook 正式邮件或跨部门对齐。',
+    },
+    concise: {
+      text: `Ack'd—will proceed with: ${intent}. Will update once done.`,
+      tipZh: '极简高效，结论先行，适合工单、群聊和紧急同步。',
+    },
+  };
+
+  const picked = variantsByTone[tone] || variantsByTone.natural;
+  return {
+    modelUsed: '体验模式（内置示例）',
+    recommendedTone: inferRecommendedTone(sourceApp),
+    variants: [
+      {
+        tone,
+        text: picked.text,
+        tipZh: picked.tipZh,
+      },
+    ],
+  };
+}
+
 export async function runPolish(params: {
   text: string;
   sourceApp: string;
@@ -350,15 +739,21 @@ export async function runPolish(params: {
   glossary: GlossaryTerm[];
   enableMasking: boolean;
   demoMode: boolean;
+  onStream?: (text: string) => void;
 }): Promise<PolishResult> {
   const targetTone: ToneKey = params.tone || 'natural';
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
-    await new Promise((r) => setTimeout(r, 380));
-    return generateDemoPolish(params.text, params.sourceApp, params.tweakInstruction, targetTone);
+    const demo = generateDemoPolish(params.text, params.sourceApp, params.tweakInstruction, targetTone);
+    if (params.onStream && demo.variants[0]?.text) {
+      await simulateStream(demo.variants[0].text, params.onStream, 8, 14);
+    } else {
+      await new Promise((r) => setTimeout(r, 260));
+    }
+    return demo;
   }
 
   const { maskedText, replacements } = maskSensitiveText(params.text, params.enableMasking);
-  const { system, user } = buildPolishPrompts({
+  const { system, user } = buildPolishStreamPrompts({
     text: maskedText,
     roleProfile: params.roleProfile,
     glossary: params.glossary,
@@ -367,30 +762,120 @@ export async function runPolish(params: {
     tweakInstruction: params.tweakInstruction,
   });
 
-  const raw = await callProviderJson<{
-    variant?: PolishResult['variants'][number];
-    variants?: PolishResult['variants'];
-    issueTags?: string[];
-  }>({
+  let accumulated = '';
+  const rawFull = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    onDelta: (delta) => {
+      accumulated += delta;
+      if (params.onStream) {
+        const visible = extractVisibleBeforeMeta(accumulated);
+        if (visible && !visible.trimStart().startsWith('{') && !visible.trimStart().startsWith('```')) {
+          params.onStream(restoreSensitiveText(visible, replacements));
+        }
+      }
+    },
   });
 
-  const rawVariants = raw.variant
-    ? [{ ...raw.variant, tone: raw.variant.tone || targetTone }]
-    : raw.variants || [];
+  const { body, meta } = parseDelimitedMetaResponse(rawFull);
+  const restoredText = restoreSensitiveText(body, replacements);
 
   return {
-    variants: rawVariants.map((v) => ({
-      ...v,
-      tone: v.tone || targetTone,
-      text: restoreSensitiveText(v.text, replacements),
-    })),
-    issueTags: raw.issueTags || [],
+    variants: [
+      {
+        tone: targetTone,
+        text: restoredText,
+        tipZh: restoreSensitiveText(meta.tipZh || '已按目标口吻优化表达自然度与清晰度。', replacements),
+      },
+    ],
+    issueTags: Array.isArray(meta.issueTags) ? meta.issueTags : [],
+    modelUsed: `${params.provider.name} · ${params.model}`,
+    recommendedTone: inferRecommendedTone(params.sourceApp),
+  };
+}
+
+export async function runQuickReply(params: {
+  receivedMessage: string;
+  replyIntent: string;
+  sourceApp: string;
+  tone?: ToneKey;
+  tweakInstruction?: string;
+  provider: ProviderConfig;
+  apiKey: string;
+  model: string;
+  temperature: number;
+  roleProfile: string;
+  glossary: GlossaryTerm[];
+  enableMasking: boolean;
+  demoMode: boolean;
+  onStream?: (text: string) => void;
+}): Promise<QuickReplyResult> {
+  const targetTone: ToneKey = params.tone || inferRecommendedTone(params.sourceApp);
+  if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
+    const demo = generateDemoQuickReply(
+      params.receivedMessage,
+      params.replyIntent,
+      params.sourceApp,
+      params.tweakInstruction,
+      targetTone
+    );
+    if (params.onStream && demo.variants[0]?.text) {
+      await simulateStream(demo.variants[0].text, params.onStream, 10, 14);
+    } else {
+      await new Promise((r) => setTimeout(r, 260));
+    }
+    return demo;
+  }
+
+  const msgMask = maskSensitiveText(params.receivedMessage, params.enableMasking);
+  const intentMask = maskSensitiveText(params.replyIntent, params.enableMasking);
+  const allReplacements = [...msgMask.replacements, ...intentMask.replacements];
+
+  const { system, user } = buildQuickReplyStreamPrompts({
+    receivedMessage: msgMask.maskedText,
+    replyIntent: intentMask.maskedText,
+    roleProfile: params.roleProfile,
+    glossary: params.glossary,
+    sourceApp: params.sourceApp,
+    tone: targetTone,
+    tweakInstruction: params.tweakInstruction,
+  });
+
+  let accumulated = '';
+  const rawFull = await callProviderStream({
+    provider: params.provider,
+    apiKey: params.apiKey,
+    model: params.model,
+    system,
+    user,
+    temperature: params.temperature,
+    onDelta: (delta) => {
+      accumulated += delta;
+      if (params.onStream) {
+        const visible = extractVisibleBeforeMeta(accumulated);
+        if (visible && !visible.trimStart().startsWith('{') && !visible.trimStart().startsWith('```')) {
+          params.onStream(restoreSensitiveText(visible, allReplacements));
+        }
+      }
+    },
+  });
+
+  const { body, meta } = parseDelimitedMetaResponse(rawFull);
+  return {
+    variants: [
+      {
+        tone: targetTone,
+        text: restoreSensitiveText(body, allReplacements),
+        tipZh: restoreSensitiveText(
+          meta.tipZh || '结合对方上下文与你的回复意图，采用地道自然的职场回复方式。',
+          allReplacements
+        ),
+      },
+    ],
     modelUsed: `${params.provider.name} · ${params.model}`,
     recommendedTone: inferRecommendedTone(params.sourceApp),
   };
@@ -455,32 +940,66 @@ export async function runSummarize(params: {
   glossary: GlossaryTerm[];
   enableMasking: boolean;
   demoMode: boolean;
+  onStream?: (partial: { tldr: string; keyPoints: string[]; actionItems: string[] }) => void;
 }): Promise<SummarizeResult> {
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
-    await new Promise((r) => setTimeout(r, 420));
-    return generateDemoSummarize(params.text);
+    const demo = generateDemoSummarize(params.text);
+    if (params.onStream) {
+      await simulateStream(
+        demo.tldr,
+        (partialTldr) => params.onStream?.({ tldr: partialTldr, keyPoints: [], actionItems: [] }),
+        12,
+        14
+      );
+      params.onStream({ tldr: demo.tldr, keyPoints: demo.keyPoints, actionItems: [] });
+      await new Promise((r) => setTimeout(r, 90));
+      params.onStream({
+        tldr: demo.tldr,
+        keyPoints: demo.keyPoints,
+        actionItems: demo.actionItems,
+      });
+    } else {
+      await new Promise((r) => setTimeout(r, 320));
+    }
+    return demo;
   }
 
   const { maskedText, replacements } = maskSensitiveText(params.text, params.enableMasking);
-  const { system, user } = buildSummarizePrompts({
+  const { system, user } = buildSummarizeStreamPrompts({
     text: maskedText,
     glossary: params.glossary,
     roleProfile: params.roleProfile,
   });
 
-  const raw = await callProviderJson<Omit<SummarizeResult, 'modelUsed'>>({
+  let accumulated = '';
+  const rawFull = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    onDelta: (delta) => {
+      accumulated += delta;
+      if (params.onStream) {
+        const parsed = parseSummarizeStreamSections(accumulated);
+        params.onStream({
+          tldr: restoreSensitiveText(parsed.tldr, replacements),
+          keyPoints: parsed.keyPoints.map((p) => restoreSensitiveText(p, replacements)),
+          actionItems: parsed.actionItems.map((a) => restoreSensitiveText(a, replacements)),
+        });
+      }
+    },
   });
 
+  const parsed = parseSummarizeStreamSections(rawFull);
   return {
-    tldr: restoreSensitiveText(raw.tldr || '', replacements),
-    keyPoints: (raw.keyPoints || []).map((p) => restoreSensitiveText(p, replacements)),
-    actionItems: (raw.actionItems || []).map((a) => restoreSensitiveText(a, replacements)),
+    tldr: restoreSensitiveText(parsed.tldr || '', replacements),
+    keyPoints: parsed.keyPoints.map((p) => restoreSensitiveText(p, replacements)),
+    actionItems:
+      parsed.actionItems.length > 0
+        ? parsed.actionItems.map((a) => restoreSensitiveText(a, replacements))
+        : ['暂无需你方直接跟进的明确待办'],
     modelUsed: `${params.provider.name} · ${params.model}`,
   };
 }
@@ -495,31 +1014,64 @@ export async function runTranslate(params: {
   glossary: GlossaryTerm[];
   enableMasking: boolean;
   demoMode: boolean;
+  onStream?: (partial: { detectedDirection: 'en_to_zh' | 'zh_to_en'; translatedText: string }) => void;
 }): Promise<TranslateResult> {
+  const fallbackDirection: 'en_to_zh' | 'zh_to_en' = /[\u4e00-\u9fa5]/.test(params.text)
+    ? 'zh_to_en'
+    : 'en_to_zh';
+
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
-    await new Promise((r) => setTimeout(r, 380));
-    return generateDemoTranslate(params.text);
+    const demo = generateDemoTranslate(params.text);
+    if (params.onStream) {
+      await simulateStream(
+        demo.translatedText,
+        (partialText) =>
+          params.onStream?.({
+            detectedDirection: demo.detectedDirection,
+            translatedText: partialText,
+          }),
+        18,
+        14
+      );
+    } else {
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    return demo;
   }
 
   const { maskedText, replacements } = maskSensitiveText(params.text, params.enableMasking);
-  const { system, user } = buildTranslatePrompts({
+  const { system, user } = buildTranslateStreamPrompts({
     text: maskedText,
     glossary: params.glossary,
     roleProfile: params.roleProfile,
   });
 
-  const raw = await callProviderJson<Omit<TranslateResult, 'modelUsed'>>({
+  let accumulated = '';
+  const rawFull = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    onDelta: (delta) => {
+      accumulated += delta;
+      if (params.onStream) {
+        const parsed = parseTranslateStreamText(accumulated, fallbackDirection);
+        if (parsed.translatedText) {
+          params.onStream({
+            detectedDirection: parsed.detectedDirection,
+            translatedText: restoreSensitiveText(parsed.translatedText, replacements),
+          });
+        }
+      }
+    },
   });
 
+  const parsed = parseTranslateStreamText(rawFull, fallbackDirection);
   return {
-    detectedDirection: raw.detectedDirection || 'en_to_zh',
-    translatedText: restoreSensitiveText(raw.translatedText || '', replacements),
+    detectedDirection: parsed.detectedDirection,
+    translatedText: restoreSensitiveText(parsed.translatedText || '', replacements),
     modelUsed: `${params.provider.name} · ${params.model}`,
   };
 }

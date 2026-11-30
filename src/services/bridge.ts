@@ -13,7 +13,9 @@ import type {
   PolishRecord,
   PolishResult,
   ProviderConfig,
+  QuickReplyResult,
   ReviewReport,
+  StreamChunkEvent,
   SummarizeResult,
   ToneKey,
   TranslateResult,
@@ -29,6 +31,29 @@ declare global {
 
 const STORAGE_KEY = 'hone_web_state_v1';
 const LEGACY_STORAGE_KEY = 'retouch_web_state_v1';
+const webStreamListeners = new Set<(chunk: StreamChunkEvent) => void>();
+
+function emitWebStreamChunk(chunk: StreamChunkEvent) {
+  for (const listener of webStreamListeners) {
+    listener(chunk);
+  }
+}
+
+async function simulateWebStreamText(
+  fullText: string,
+  emit: (partial: string) => void,
+  chunkSize = 10,
+  delayMs = 15
+) {
+  let cursor = 0;
+  while (cursor < fullText.length) {
+    cursor = Math.min(fullText.length, cursor + chunkSize);
+    emit(fullText.slice(0, cursor));
+    if (cursor < fullText.length) {
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+}
 
 function loadWebState(): PersistedState {
   try {
@@ -108,25 +133,89 @@ const webFallbackApi: HoneDesktopApi = {
       message: '浏览器预览模式：请在桌面端中实时拉取模型列表',
     };
   },
-  async polish({ text, sourceApp, tone, tweakInstruction }) {
-    await new Promise((r) => setTimeout(r, 320));
+  async polish({ text, sourceApp, tone, tweakInstruction, requestId }) {
     const { generateDemoPolish } = await import('../../electron/llm');
-    return generateDemoPolish(text, sourceApp, tweakInstruction, tone || 'natural');
+    const targetTone = tone || 'natural';
+    const res = generateDemoPolish(text, sourceApp, tweakInstruction, targetTone);
+    if (requestId && res.variants[0]?.text) {
+      await simulateWebStreamText(res.variants[0].text, (partial) => {
+        emitWebStreamChunk({ requestId, mode: 'polish', tone: targetTone, text: partial });
+      });
+    } else {
+      await new Promise((r) => setTimeout(r, 240));
+    }
+    return res;
+  },
+  async quickReply({ receivedMessage, replyIntent, sourceApp, tone, tweakInstruction, requestId }) {
+    const { generateDemoQuickReply } = await import('../../electron/llm');
+    const targetTone = tone || 'natural';
+    const res = generateDemoQuickReply(
+      receivedMessage,
+      replyIntent,
+      sourceApp,
+      tweakInstruction,
+      targetTone
+    );
+    if (requestId && res.variants[0]?.text) {
+      await simulateWebStreamText(res.variants[0].text, (partial) => {
+        emitWebStreamChunk({ requestId, mode: 'reply', tone: targetTone, text: partial });
+      });
+    } else {
+      await new Promise((r) => setTimeout(r, 240));
+    }
+    return res;
   },
   async explain({ originalText, adoptedText, adoptedTone }) {
     await new Promise((r) => setTimeout(r, 260));
     const { generateDemoExplanation } = await import('../../electron/llm');
     return generateDemoExplanation(originalText, adoptedText, adoptedTone);
   },
-  async summarize({ text }) {
-    await new Promise((r) => setTimeout(r, 340));
+  async summarize({ text, requestId }) {
     const { generateDemoSummarize } = await import('../../electron/llm');
-    return generateDemoSummarize(text);
+    const res = generateDemoSummarize(text);
+    if (requestId) {
+      await simulateWebStreamText(res.tldr, (partialTldr) => {
+        emitWebStreamChunk({
+          requestId,
+          mode: 'summarize',
+          tldr: partialTldr,
+          keyPoints: [],
+          actionItems: [],
+        });
+      });
+      emitWebStreamChunk({
+        requestId,
+        mode: 'summarize',
+        tldr: res.tldr,
+        keyPoints: res.keyPoints,
+        actionItems: res.actionItems,
+      });
+    } else {
+      await new Promise((r) => setTimeout(r, 260));
+    }
+    return res;
   },
-  async translate({ text }) {
-    await new Promise((r) => setTimeout(r, 320));
+  async translate({ text, requestId }) {
     const { generateDemoTranslate } = await import('../../electron/llm');
-    return generateDemoTranslate(text);
+    const res = generateDemoTranslate(text);
+    if (requestId) {
+      await simulateWebStreamText(
+        res.translatedText,
+        (partialText) => {
+          emitWebStreamChunk({
+            requestId,
+            mode: 'translate',
+            detectedDirection: res.detectedDirection,
+            translatedText: partialText,
+          });
+        },
+        18,
+        14
+      );
+    } else {
+      await new Promise((r) => setTimeout(r, 240));
+    }
+    return res;
   },
   async generateReview() {
     const state = loadWebState();
@@ -189,6 +278,12 @@ const webFallbackApi: HoneDesktopApi = {
   onRecordsUpdated(_cb: () => void) {
     return () => {};
   },
+  onStreamChunk(cb: (chunk: StreamChunkEvent) => void) {
+    webStreamListeners.add(cb);
+    return () => {
+      webStreamListeners.delete(cb);
+    };
+  },
 };
 
 export const honeBridge: HoneDesktopApi = window.honeApi || webFallbackApi;
@@ -198,7 +293,9 @@ export type {
   PersistedState,
   PolishResult,
   ProviderConfig,
+  QuickReplyResult,
   ReviewReport,
+  StreamChunkEvent,
   SummarizeResult,
   ToneKey,
   TranslateResult,

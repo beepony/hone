@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.0 (2026-11-30)
+
+**English**
+- **Added**: Real-time SSE streaming output across Polish, Quick Reply, Summarize, and Translate for OpenAI-compatible (DeepSeek, OpenAI, Kimi, MiniMax, Ollama, Copilot), Anthropic, and Gemini providers—plus simulated streaming in Demo Mode—so results appear immediately from the first token.
+- **Added**: **Quick Reply** mode (`快回`) accessible from the floating capsule bar (`R`), top segmented control, and Summarize action bar. Paste or capture an incoming message, type a short reply intent in Chinese or English (or tap one of 5 quick-intent presets), and stream a context-aware English reply across 4 tones (`1`–`4`) with one-click refinements and Corpus archiving.
+
+**中文**
+- **新增**：全模式实时流式输出（Streaming），支持润色、快回、总结、翻译四大场景，兼容 OpenAI 协议（DeepSeek / OpenAI / Kimi / MiniMax / Ollama / Copilot）、Anthropic 与 Gemini SSE 流式接口（体验模式亦同步支持），大幅降低首字等待感。
+- **新增**：**语境快回（Quick Reply）** 模式，支持从划词胶囊条（快捷键 `R`）、顶部模式栏及长邮件总结底部一键进入；输入简短中文/英文回复意图或点选 5 个高频快捷意图，即可结合对方上下文实时生成 4 种口吻（`1`–`4`）的地道英文回复，支持二次微调、原地粘贴及存入语料库。
+
 ## v0.2.21 (2026-11-30)
 
 **English**

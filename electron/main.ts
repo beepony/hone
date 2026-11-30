@@ -24,6 +24,7 @@ import {
   fetchProviderModels,
   runExplain,
   runPolish,
+  runQuickReply,
   runSummarize,
   runTranslate,
   runWeeklyReview,
@@ -134,7 +135,7 @@ function createDashboardWindow(): BrowserWindow {
 
 function createPopoverWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 344,
+    width: 418,
     height: 68,
     show: false,
     frame: false,
@@ -190,7 +191,7 @@ async function triggerPopover(mode: PopoverMode) {
   const isCapsule = mode === 'polish';
   positionPopoverNearCursor(
     popoverWindow,
-    isCapsule ? 344 : 584,
+    isCapsule ? 418 : 584,
     isCapsule ? 68 : 556
   );
   popoverWindow.show();
@@ -496,15 +497,22 @@ function registerIpc() {
   ipcMain.handle(
     'hone:polish',
     async (
-      _e,
-      payload: { text: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string }
+      event,
+      payload: {
+        text: string;
+        sourceApp: string;
+        tone?: ToneKey;
+        tweakInstruction?: string;
+        requestId?: string;
+      }
     ) => {
       const state = loadState();
+      const targetTone: ToneKey = payload.tone || 'natural';
       return executeWithProviderFallback(state, 'polish_fast', (candidate) =>
         runPolish({
           text: payload.text,
           sourceApp: payload.sourceApp,
-          tone: payload.tone || 'natural',
+          tone: targetTone,
           tweakInstruction: payload.tweakInstruction,
           provider: candidate.provider,
           apiKey: candidate.apiKey,
@@ -514,6 +522,65 @@ function registerIpc() {
           glossary: state.glossary,
           enableMasking: state.settings.enablePrivacyMasking,
           demoMode: state.settings.demoMode,
+          onStream: payload.requestId
+            ? (text) => {
+                if (!event.sender.isDestroyed()) {
+                  event.sender.send('hone:stream-chunk', {
+                    requestId: payload.requestId,
+                    mode: 'polish',
+                    tone: targetTone,
+                    text,
+                  });
+                }
+              }
+            : undefined,
+        })
+      );
+    }
+  );
+
+  ipcMain.handle(
+    'hone:quick-reply',
+    async (
+      event,
+      payload: {
+        receivedMessage: string;
+        replyIntent: string;
+        sourceApp: string;
+        tone?: ToneKey;
+        tweakInstruction?: string;
+        requestId?: string;
+      }
+    ) => {
+      const state = loadState();
+      const targetTone: ToneKey = payload.tone || 'natural';
+      return executeWithProviderFallback(state, 'polish_fast', (candidate) =>
+        runQuickReply({
+          receivedMessage: payload.receivedMessage,
+          replyIntent: payload.replyIntent,
+          sourceApp: payload.sourceApp,
+          tone: targetTone,
+          tweakInstruction: payload.tweakInstruction,
+          provider: candidate.provider,
+          apiKey: candidate.apiKey,
+          model: candidate.model,
+          temperature: candidate.temperature,
+          roleProfile: state.settings.roleProfile,
+          glossary: state.glossary,
+          enableMasking: state.settings.enablePrivacyMasking,
+          demoMode: state.settings.demoMode,
+          onStream: payload.requestId
+            ? (text) => {
+                if (!event.sender.isDestroyed()) {
+                  event.sender.send('hone:stream-chunk', {
+                    requestId: payload.requestId,
+                    mode: 'reply',
+                    tone: targetTone,
+                    text,
+                  });
+                }
+              }
+            : undefined,
         })
       );
     }
@@ -543,39 +610,70 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle('hone:summarize', async (_e, payload: { text: string }) => {
-    const state = loadState();
-    return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
-      runSummarize({
-        text: payload.text,
-        provider: candidate.provider,
-        apiKey: candidate.apiKey,
-        model: candidate.model,
-        temperature: candidate.temperature,
-        roleProfile: state.settings.roleProfile,
-        glossary: state.glossary,
-        enableMasking: state.settings.enablePrivacyMasking,
-        demoMode: state.settings.demoMode,
-      })
-    );
-  });
+  ipcMain.handle(
+    'hone:summarize',
+    async (event, payload: { text: string; requestId?: string }) => {
+      const state = loadState();
+      return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
+        runSummarize({
+          text: payload.text,
+          provider: candidate.provider,
+          apiKey: candidate.apiKey,
+          model: candidate.model,
+          temperature: candidate.temperature,
+          roleProfile: state.settings.roleProfile,
+          glossary: state.glossary,
+          enableMasking: state.settings.enablePrivacyMasking,
+          demoMode: state.settings.demoMode,
+          onStream: payload.requestId
+            ? (partial) => {
+                if (!event.sender.isDestroyed()) {
+                  event.sender.send('hone:stream-chunk', {
+                    requestId: payload.requestId,
+                    mode: 'summarize',
+                    tldr: partial.tldr,
+                    keyPoints: partial.keyPoints,
+                    actionItems: partial.actionItems,
+                  });
+                }
+              }
+            : undefined,
+        })
+      );
+    }
+  );
 
-  ipcMain.handle('hone:translate', async (_e, payload: { text: string }) => {
-    const state = loadState();
-    return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
-      runTranslate({
-        text: payload.text,
-        provider: candidate.provider,
-        apiKey: candidate.apiKey,
-        model: candidate.model,
-        temperature: candidate.temperature,
-        roleProfile: state.settings.roleProfile,
-        glossary: state.glossary,
-        enableMasking: state.settings.enablePrivacyMasking,
-        demoMode: state.settings.demoMode,
-      })
-    );
-  });
+  ipcMain.handle(
+    'hone:translate',
+    async (event, payload: { text: string; requestId?: string }) => {
+      const state = loadState();
+      return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
+        runTranslate({
+          text: payload.text,
+          provider: candidate.provider,
+          apiKey: candidate.apiKey,
+          model: candidate.model,
+          temperature: candidate.temperature,
+          roleProfile: state.settings.roleProfile,
+          glossary: state.glossary,
+          enableMasking: state.settings.enablePrivacyMasking,
+          demoMode: state.settings.demoMode,
+          onStream: payload.requestId
+            ? (partial) => {
+                if (!event.sender.isDestroyed()) {
+                  event.sender.send('hone:stream-chunk', {
+                    requestId: payload.requestId,
+                    mode: 'translate',
+                    detectedDirection: partial.detectedDirection,
+                    translatedText: partial.translatedText,
+                  });
+                }
+              }
+            : undefined,
+        })
+      );
+    }
+  );
 
   ipcMain.handle('hone:generate-review', async () => {
     const state = loadState();

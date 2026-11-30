@@ -6,7 +6,9 @@ import type {
   PolishRecord,
   PolishResult,
   ProviderConfig,
+  QuickReplyResult,
   ReviewReport,
+  StreamChunkEvent,
   SummarizeResult,
   ToneKey,
   TranslateResult,
@@ -21,10 +23,11 @@ export interface HoneDesktopApi {
   setProviderApiKey: (providerId: string, apiKey: string) => Promise<{ ok: boolean }>;
   testProvider: (provider: ProviderConfig, model: string, tempApiKey?: string) => Promise<{ ok: boolean; latencyMs: number; message: string }>;
   fetchModels: (provider: ProviderConfig, tempApiKey?: string) => Promise<{ ok: boolean; models: string[]; message: string }>;
-  polish: (payload: { text: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string }) => Promise<PolishResult>;
+  polish: (payload: { text: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string; requestId?: string }) => Promise<PolishResult>;
+  quickReply: (payload: { receivedMessage: string; replyIntent: string; sourceApp: string; tone?: ToneKey; tweakInstruction?: string; requestId?: string }) => Promise<QuickReplyResult>;
   explain: (payload: { originalText: string; adoptedText: string; adoptedTone: ToneKey }) => Promise<ExplanationResult>;
-  summarize: (payload: { text: string }) => Promise<SummarizeResult>;
-  translate: (payload: { text: string }) => Promise<TranslateResult>;
+  summarize: (payload: { text: string; requestId?: string }) => Promise<SummarizeResult>;
+  translate: (payload: { text: string; requestId?: string }) => Promise<TranslateResult>;
   generateReview: () => Promise<ReviewReport>;
   saveRecord: (record: PolishRecord) => Promise<PersistedState>;
   replaceText: (text: string) => Promise<{ replaced: boolean; fallbackCopied: boolean }>;
@@ -40,6 +43,7 @@ export interface HoneDesktopApi {
   onNavigateTab: (cb: (tab: string) => void) => () => void;
   onUpdateProgress: (cb: (progress: UpdateProgress) => void) => () => void;
   onRecordsUpdated: (cb: () => void) => () => void;
+  onStreamChunk: (cb: (chunk: StreamChunkEvent) => void) => () => void;
 }
 
 const api: HoneDesktopApi = {
@@ -53,6 +57,7 @@ const api: HoneDesktopApi = {
   fetchModels: (provider, tempApiKey) =>
     ipcRenderer.invoke('hone:fetch-models', { provider, tempApiKey }),
   polish: (payload) => ipcRenderer.invoke('hone:polish', payload),
+  quickReply: (payload) => ipcRenderer.invoke('hone:quick-reply', payload),
   explain: (payload) => ipcRenderer.invoke('hone:explain', payload),
   summarize: (payload) => ipcRenderer.invoke('hone:summarize', payload),
   translate: (payload) => ipcRenderer.invoke('hone:translate', payload),
@@ -87,6 +92,11 @@ const api: HoneDesktopApi = {
     const handler = () => cb();
     ipcRenderer.on('hone:records-updated', handler);
     return () => ipcRenderer.removeListener('hone:records-updated', handler);
+  },
+  onStreamChunk: (cb) => {
+    const handler = (_event: Electron.IpcRendererEvent, chunk: StreamChunkEvent) => cb(chunk);
+    ipcRenderer.on('hone:stream-chunk', handler);
+    return () => ipcRenderer.removeListener('hone:stream-chunk', handler);
   },
 };
 

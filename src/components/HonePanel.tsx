@@ -9,7 +9,9 @@ import {
   FileText,
   Languages,
   Loader2,
+  Reply,
   RotateCcw,
+  SendHorizontal,
   Settings2,
   Sparkles,
   Trash2,
@@ -20,6 +22,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SAMPLE_POLISH_INPUT,
   ISSUE_TAG_LABELS,
+  QUICK_REPLY_INTENT_PRESETS,
   TONE_META,
   formatPrimaryShortcut,
 } from '../constants/presets';
@@ -29,6 +32,7 @@ import type {
   PolishRecord,
   PolishResult,
   PopoverMode,
+  QuickReplyResult,
   SummarizeResult,
   ToneKey,
   TranslateResult,
@@ -36,6 +40,7 @@ import type {
 import { DiffView } from './DiffView';
 import { CapsuleBar } from './CapsuleBar';
 import { ExplanationCard } from './ExplanationCard';
+import { ClearInputButton } from './ClearInputButton';
 
 interface HonePanelProps {
   variant: 'popover' | 'playground';
@@ -73,6 +78,14 @@ export function HonePanel({
   const [loadingTone, setLoadingTone] = useState<ToneKey | null>(null);
   const [polishResult, setPolishResult] = useState<PolishResult | null>(null);
   const [selectedTone, setSelectedTone] = useState<ToneKey>('natural');
+  const [polishStreamText, setPolishStreamText] = useState<string>('');
+
+  const [replyIntent, setReplyIntent] = useState<string>('');
+  const [replyLoading, setReplyLoading] = useState(false);
+  const [replyLoadingTone, setReplyLoadingTone] = useState<ToneKey | null>(null);
+  const [replyResult, setReplyResult] = useState<QuickReplyResult | null>(null);
+  const [selectedReplyTone, setSelectedReplyTone] = useState<ToneKey>('natural');
+  const [replyStreamText, setReplyStreamText] = useState<string>('');
 
   const [explainOpen, setExplainOpen] = useState(false);
   const [explainLoading, setExplainLoading] = useState(false);
@@ -80,9 +93,18 @@ export function HonePanel({
 
   const [summarizeLoading, setSummarizeLoading] = useState(false);
   const [summarizeResult, setSummarizeResult] = useState<SummarizeResult | null>(null);
+  const [summarizeStream, setSummarizeStream] = useState<{
+    tldr: string;
+    keyPoints: string[];
+    actionItems: string[];
+  } | null>(null);
 
   const [translateLoading, setTranslateLoading] = useState(false);
   const [translateResult, setTranslateResult] = useState<TranslateResult | null>(null);
+  const [translateStream, setTranslateStream] = useState<{
+    detectedDirection?: 'en_to_zh' | 'zh_to_en';
+    translatedText: string;
+  } | null>(null);
 
   const [copiedMode, setCopiedMode] = useState<PopoverMode | null>(null);
   const [savedSignatures, setSavedSignatures] = useState<Record<string, boolean>>({});
@@ -92,10 +114,52 @@ export function HonePanel({
 
   const didInitPlaygroundRef = useRef(false);
   const lastPolishedTextRef = useRef<string>('');
+  const lastReplyKeyRef = useRef<string>('');
   const lastSummarizedTextRef = useRef<string>('');
   const lastTranslatedTextRef = useRef<string>('');
   const clearUndoTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const replyIntentRef = useRef<HTMLInputElement | null>(null);
+  const activeRequestIdsRef = useRef<Record<PopoverMode, string>>({
+    polish: '',
+    reply: '',
+    summarize: '',
+    translate: '',
+  });
+
+  const nextRequestId = (targetMode: PopoverMode) => {
+    const id = `${targetMode}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    activeRequestIdsRef.current[targetMode] = id;
+    return id;
+  };
+
+  useEffect(() => {
+    const unsubscribe = honeBridge.onStreamChunk((chunk) => {
+      if (chunk.mode === 'polish' && chunk.requestId === activeRequestIdsRef.current.polish) {
+        setPolishStreamText(chunk.text);
+      } else if (chunk.mode === 'reply' && chunk.requestId === activeRequestIdsRef.current.reply) {
+        setReplyStreamText(chunk.text);
+      } else if (
+        chunk.mode === 'summarize' &&
+        chunk.requestId === activeRequestIdsRef.current.summarize
+      ) {
+        setSummarizeStream({
+          tldr: chunk.tldr,
+          keyPoints: chunk.keyPoints,
+          actionItems: chunk.actionItems,
+        });
+      } else if (
+        chunk.mode === 'translate' &&
+        chunk.requestId === activeRequestIdsRef.current.translate
+      ) {
+        setTranslateStream({
+          detectedDirection: chunk.detectedDirection,
+          translatedText: chunk.translatedText,
+        });
+      }
+    });
+    return unsubscribe;
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -145,6 +209,11 @@ export function HonePanel({
     return polishResult.variants.find((v) => v.tone === selectedTone) || null;
   }, [polishResult, selectedTone]);
 
+  const selectedReplyVariant = useMemo(() => {
+    if (!replyResult) return null;
+    return replyResult.variants.find((v) => v.tone === selectedReplyTone) || null;
+  }, [replyResult, selectedReplyTone]);
+
   const formatSummarizeText = useCallback((res: SummarizeResult) => {
     return `【核心结论】\n${res.tldr}\n\n【关键要点】\n${res.keyPoints
       .map((p) => `- ${p}`)
@@ -157,6 +226,9 @@ export function HonePanel({
     if (mode === 'polish' && selectedVariant) {
       return `polish|${trimmed}|${selectedVariant.tone}|${selectedVariant.text}`;
     }
+    if (mode === 'reply' && selectedReplyVariant) {
+      return `reply|${trimmed}|${replyIntent.trim()}|${selectedReplyVariant.tone}|${selectedReplyVariant.text}`;
+    }
     if (mode === 'summarize' && summarizeResult) {
       return `summarize|${trimmed}|${summarizeResult.tldr}`;
     }
@@ -164,7 +236,7 @@ export function HonePanel({
       return `translate|${trimmed}|${translateResult.translatedText}`;
     }
     return '';
-  }, [inputText, mode, selectedVariant, summarizeResult, translateResult]);
+  }, [inputText, mode, replyIntent, selectedReplyVariant, selectedVariant, summarizeResult, translateResult]);
 
   const isCurrentSaved = Boolean(currentRecordSignature && savedSignatures[currentRecordSignature]);
 
@@ -178,9 +250,11 @@ export function HonePanel({
     ) => {
       const trimmed = textToRun.trim();
       if (!trimmed) return;
+      const requestId = nextRequestId('polish');
       setErrorMsg(null);
       setPolishLoading(true);
       setLoadingTone(preferredTone);
+      setPolishStreamText('');
       setExplainOpen(false);
       if (!keepExistingVariants) {
         setExplanationMap({});
@@ -199,7 +273,9 @@ export function HonePanel({
           sourceApp: appName,
           tone: preferredTone,
           tweakInstruction,
+          requestId,
         });
+        if (activeRequestIdsRef.current.polish !== requestId) return;
         setPolishResult((prev) => {
           if (!keepExistingVariants || !prev || lastPolishedTextRef.current !== trimmed) {
             return res;
@@ -219,10 +295,84 @@ export function HonePanel({
         lastPolishedTextRef.current = trimmed;
         setSelectedTone(preferredTone);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : String(err));
+        if (activeRequestIdsRef.current.polish === requestId) {
+          setErrorMsg(err instanceof Error ? err.message : String(err));
+        }
       } finally {
-        setPolishLoading(false);
-        setLoadingTone(null);
+        if (activeRequestIdsRef.current.polish === requestId) {
+          setPolishLoading(false);
+          setLoadingTone(null);
+          setPolishStreamText('');
+        }
+      }
+    },
+    []
+  );
+
+  const executeQuickReply = useCallback(
+    async (
+      receivedText: string,
+      intentText: string,
+      appName: string,
+      tweakInstruction?: string,
+      preferredTone?: ToneKey,
+      keepExistingVariants = false
+    ) => {
+      const trimmedMsg = receivedText.trim();
+      const trimmedIntent = intentText.trim();
+      if (!trimmedMsg && !trimmedIntent) return;
+      const targetTone: ToneKey =
+        preferredTone ||
+        ((appName || '').toLowerCase().includes('outlook') ||
+        (appName || '').toLowerCase().includes('mail')
+          ? 'formal'
+          : 'natural');
+      const requestId = nextRequestId('reply');
+      const replyKey = `${trimmedMsg}|||${trimmedIntent}`;
+      setErrorMsg(null);
+      setReplyLoading(true);
+      setReplyLoadingTone(targetTone);
+      setReplyStreamText('');
+      if (!keepExistingVariants) {
+        setReplyResult(null);
+      }
+      setSelectedReplyTone(targetTone);
+      try {
+        const res = await honeBridge.quickReply({
+          receivedMessage: trimmedMsg || '(No prior message provided)',
+          replyIntent: trimmedIntent || 'Acknowledge and confirm receipt',
+          sourceApp: appName,
+          tone: targetTone,
+          tweakInstruction,
+          requestId,
+        });
+        if (activeRequestIdsRef.current.reply !== requestId) return;
+        setReplyResult((prev) => {
+          if (!keepExistingVariants || !prev || lastReplyKeyRef.current !== replyKey) {
+            return res;
+          }
+          const incoming = res.variants[0];
+          const mergedVariants = incoming
+            ? [...prev.variants.filter((v) => v.tone !== incoming.tone), incoming]
+            : prev.variants;
+          return {
+            ...prev,
+            variants: mergedVariants,
+            modelUsed: res.modelUsed,
+          };
+        });
+        lastReplyKeyRef.current = replyKey;
+        setSelectedReplyTone(targetTone);
+      } catch (err) {
+        if (activeRequestIdsRef.current.reply === requestId) {
+          setErrorMsg(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        if (activeRequestIdsRef.current.reply === requestId) {
+          setReplyLoading(false);
+          setReplyLoadingTone(null);
+          setReplyStreamText('');
+        }
       }
     },
     []
@@ -231,32 +381,48 @@ export function HonePanel({
   const executeSummarize = useCallback(async (textToRun: string) => {
     const trimmed = textToRun.trim();
     if (!trimmed) return;
+    const requestId = nextRequestId('summarize');
     setErrorMsg(null);
     setSummarizeLoading(true);
+    setSummarizeStream(null);
     try {
-      const res = await honeBridge.summarize({ text: trimmed });
+      const res = await honeBridge.summarize({ text: trimmed, requestId });
+      if (activeRequestIdsRef.current.summarize !== requestId) return;
       setSummarizeResult(res);
       lastSummarizedTextRef.current = trimmed;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      if (activeRequestIdsRef.current.summarize === requestId) {
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      }
     } finally {
-      setSummarizeLoading(false);
+      if (activeRequestIdsRef.current.summarize === requestId) {
+        setSummarizeLoading(false);
+        setSummarizeStream(null);
+      }
     }
   }, []);
 
   const executeTranslate = useCallback(async (textToRun: string) => {
     const trimmed = textToRun.trim();
     if (!trimmed) return;
+    const requestId = nextRequestId('translate');
     setErrorMsg(null);
     setTranslateLoading(true);
+    setTranslateStream(null);
     try {
-      const res = await honeBridge.translate({ text: trimmed });
+      const res = await honeBridge.translate({ text: trimmed, requestId });
+      if (activeRequestIdsRef.current.translate !== requestId) return;
       setTranslateResult(res);
       lastTranslatedTextRef.current = trimmed;
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      if (activeRequestIdsRef.current.translate === requestId) {
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      }
     } finally {
-      setTranslateLoading(false);
+      if (activeRequestIdsRef.current.translate === requestId) {
+        setTranslateLoading(false);
+        setTranslateStream(null);
+      }
     }
   }, []);
 
@@ -264,16 +430,30 @@ export function HonePanel({
     (targetMode: PopoverMode, textOverride?: string, appOverride?: string) => {
       const targetText = textOverride ?? inputText;
       const targetApp = appOverride ?? sourceApp;
-      if (!targetText.trim()) return;
       if (targetMode === 'polish') {
+        if (!targetText.trim()) return;
         void executePolish(targetText, targetApp, undefined, 'natural', false);
+      } else if (targetMode === 'reply') {
+        if (!targetText.trim() && !replyIntent.trim()) return;
+        void executeQuickReply(targetText, replyIntent, targetApp, undefined, selectedReplyTone, false);
       } else if (targetMode === 'summarize') {
+        if (!targetText.trim()) return;
         void executeSummarize(targetText);
       } else {
+        if (!targetText.trim()) return;
         void executeTranslate(targetText);
       }
     },
-    [executePolish, executeSummarize, executeTranslate, inputText, sourceApp]
+    [
+      executePolish,
+      executeQuickReply,
+      executeSummarize,
+      executeTranslate,
+      inputText,
+      replyIntent,
+      selectedReplyTone,
+      sourceApp,
+    ]
   );
 
   useEffect(() => {
@@ -292,14 +472,17 @@ export function HonePanel({
       setPopoverStage(nextStage);
       setMode(payload.mode);
       setPolishResult(null);
+      setReplyResult(null);
+      setReplyIntent('');
       setSummarizeResult(null);
       setTranslateResult(null);
       lastPolishedTextRef.current = '';
+      lastReplyKeyRef.current = '';
       lastSummarizedTextRef.current = '';
       lastTranslatedTextRef.current = '';
       setExplainOpen(false);
       setExplanationMap({});
-      if (nextStage === 'expanded' && payload.text.trim()) {
+      if (nextStage === 'expanded' && payload.mode !== 'reply' && payload.text.trim()) {
         runCurrentMode(payload.mode, payload.text, payload.sourceApp);
       }
     });
@@ -386,6 +569,22 @@ export function HonePanel({
         modelUsed: polishResult.modelUsed,
         isStarred: false,
       };
+    } else if (mode === 'reply' && selectedReplyVariant && replyResult) {
+      record = {
+        id: `rec-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        sourceApp,
+        recordType: 'reply',
+        originalText: replyIntent.trim()
+          ? `回复意图：${replyIntent.trim()}\n---\n${trimmed}`
+          : trimmed,
+        adoptedText: selectedReplyVariant.text,
+        adoptedTone: selectedReplyVariant.tone,
+        oneLineTip: selectedReplyVariant.tipZh,
+        issueTags: [],
+        modelUsed: replyResult.modelUsed,
+        isStarred: false,
+      };
     } else if (mode === 'summarize' && summarizeResult) {
       record = {
         id: `rec-${Date.now()}`,
@@ -434,6 +633,9 @@ export function HonePanel({
     mode,
     selectedVariant,
     polishResult,
+    selectedReplyVariant,
+    replyResult,
+    replyIntent,
     sourceApp,
     explanationMap,
     summarizeResult,
@@ -458,19 +660,45 @@ export function HonePanel({
     [executePolish, inputText, polishResult, sourceApp]
   );
 
-  const handleReplace = useCallback(async () => {
-    if (!selectedVariant) return;
-    await persistAdoptedRecord();
-    if (variant === 'popover') {
-      const res = await honeBridge.replaceText(selectedVariant.text);
-      if (res.fallbackCopied) {
-        showToast(`已复制到剪贴板，按 ${formatPrimaryShortcut('V')} 粘贴`);
+  const handleSelectReplyTone = useCallback(
+    (tone: ToneKey) => {
+      setSelectedReplyTone(tone);
+      const replyKey = `${inputText.trim()}|||${replyIntent.trim()}`;
+      if (!inputText.trim() && !replyIntent.trim()) return;
+      const hasCached =
+        lastReplyKeyRef.current === replyKey &&
+        Boolean(replyResult?.variants.some((v) => v.tone === tone));
+      if (!hasCached) {
+        void executeQuickReply(inputText, replyIntent, sourceApp, undefined, tone, true);
       }
-    } else {
-      await honeBridge.copyText(selectedVariant.text);
-      showToast('已复制润色结果，并存入历史语料库');
+    },
+    [executeQuickReply, inputText, replyIntent, replyResult, sourceApp]
+  );
+
+  const handleReplace = useCallback(async () => {
+    if (mode === 'polish' && selectedVariant) {
+      await persistAdoptedRecord();
+      if (variant === 'popover') {
+        const res = await honeBridge.replaceText(selectedVariant.text);
+        if (res.fallbackCopied) {
+          showToast(`已复制到剪贴板，按 ${formatPrimaryShortcut('V')} 粘贴`);
+        }
+      } else {
+        await honeBridge.copyText(selectedVariant.text);
+        showToast('已复制润色结果，并存入历史语料库');
+      }
+    } else if (mode === 'reply' && selectedReplyVariant) {
+      if (variant === 'popover') {
+        const res = await honeBridge.replaceText(selectedReplyVariant.text);
+        if (res.fallbackCopied) {
+          showToast(`已复制回复，按 ${formatPrimaryShortcut('V')} 粘贴`);
+        }
+      } else {
+        await honeBridge.copyText(selectedReplyVariant.text);
+        showToast('已复制回复内容');
+      }
     }
-  }, [persistAdoptedRecord, selectedVariant, showToast, variant]);
+  }, [mode, persistAdoptedRecord, selectedReplyVariant, selectedVariant, showToast, variant]);
 
   const handleCopyOnly = useCallback(async () => {
     if (mode === 'polish' && selectedVariant) {
@@ -478,6 +706,10 @@ export function HonePanel({
       await honeBridge.copyText(selectedVariant.text);
       flashCopied('polish');
       showToast('已复制润色结果');
+    } else if (mode === 'reply' && selectedReplyVariant) {
+      await honeBridge.copyText(selectedReplyVariant.text);
+      flashCopied('reply');
+      showToast('已复制回复内容');
     } else if (mode === 'summarize' && summarizeResult) {
       const text = formatSummarizeText(summarizeResult);
       await honeBridge.copyText(text);
@@ -488,7 +720,7 @@ export function HonePanel({
       flashCopied('translate');
       showToast('已复制译文');
     }
-  }, [flashCopied, formatSummarizeText, mode, persistAdoptedRecord, selectedVariant, showToast, summarizeResult, translateResult]);
+  }, [flashCopied, formatSummarizeText, mode, persistAdoptedRecord, selectedReplyVariant, selectedVariant, showToast, summarizeResult, translateResult]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -513,16 +745,34 @@ export function HonePanel({
           e.preventDefault();
           void handleReplace();
         }
+      } else if (mode === 'reply' && replyResult) {
+        if (['1', '2', '3', '4'].includes(e.key)) {
+          e.preventDefault();
+          const tone = TONE_ORDER[Number(e.key) - 1];
+          handleSelectReplyTone(tone);
+        } else if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          void handleReplace();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleReplace, handleSelectTone, isActive, mode, polishResult, variant]);
+  }, [handleReplace, handleSelectReplyTone, handleSelectTone, isActive, mode, polishResult, replyResult, variant]);
 
   const handleSwitchMode = (nextMode: PopoverMode) => {
     setMode(nextMode);
     setErrorMsg(null);
     const trimmed = inputText.trim();
+    if (nextMode === 'reply') {
+      const recTone: ToneKey =
+        sourceApp.toLowerCase().includes('outlook') || sourceApp.toLowerCase().includes('mail')
+          ? 'formal'
+          : 'natural';
+      if (!replyResult) setSelectedReplyTone(recTone);
+      window.setTimeout(() => replyIntentRef.current?.focus(), 60);
+      return;
+    }
     if (!trimmed) return;
     if (nextMode === 'polish' && (!polishResult || lastPolishedTextRef.current !== trimmed)) {
       void executePolish(inputText, sourceApp, undefined, 'natural', false);
@@ -545,11 +795,20 @@ export function HonePanel({
     }
   };
 
-  const handleCapsuleSelectMode = (nextMode: 'summarize' | 'translate') => {
+  const handleCapsuleSelectMode = (nextMode: 'reply' | 'summarize' | 'translate') => {
     setMode(nextMode);
     if (variant === 'popover') {
       setPopoverStage('expanded');
       void honeBridge.resizePopover(584, 556);
+    }
+    if (nextMode === 'reply') {
+      const recTone: ToneKey =
+        sourceApp.toLowerCase().includes('outlook') || sourceApp.toLowerCase().includes('mail')
+          ? 'formal'
+          : 'natural';
+      setSelectedReplyTone(recTone);
+      window.setTimeout(() => replyIntentRef.current?.focus(), 80);
+      return;
     }
     if (inputText.trim()) {
       if (nextMode === 'summarize') void executeSummarize(inputText);
@@ -566,18 +825,21 @@ export function HonePanel({
         <CapsuleBar
           recommendedTone={recTone}
           onSelectTone={handleCapsuleSelectTone}
+          onSelectReply={() => handleCapsuleSelectMode('reply')}
           onSelectSummarize={() => handleCapsuleSelectMode('summarize')}
           onSelectTranslate={() => handleCapsuleSelectMode('translate')}
           onClose={() => void honeBridge.hidePopover()}
           onMenuOpenChange={(open) =>
-            void honeBridge.resizePopover(344, open ? 298 : 68)
+            void honeBridge.resizePopover(418, open ? 298 : 68)
           }
         />
       </div>
     );
   }
 
-  const isLoading = polishLoading || summarizeLoading || translateLoading;
+  const isLoading = polishLoading || replyLoading || summarizeLoading || translateLoading;
+  const activeSummarize = summarizeLoading && summarizeStream ? summarizeStream : summarizeResult;
+  const activeTranslate = translateLoading && translateStream ? translateStream : translateResult;
 
   return (
     <div
@@ -600,6 +862,7 @@ export function HonePanel({
           {(
             [
               { key: 'polish', label: '润色', icon: Sparkles },
+              { key: 'reply', label: '快回', icon: Reply },
               { key: 'summarize', label: '总结', icon: FileText },
               { key: 'translate', label: '翻译', icon: Languages },
             ] as const
@@ -685,24 +948,30 @@ export function HonePanel({
         >
           <div className="mb-1.5 flex items-center justify-between">
             <span className="text-[11px] font-medium tracking-wide text-[#86868B] uppercase">
-              {mode === 'polish' ? '原文草稿' : '原文内容'}
+              {mode === 'polish'
+                ? '原文草稿'
+                : mode === 'reply'
+                ? '对方消息 / 语境'
+                : '原文内容'}
             </span>
             <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={isLoading || !inputText.trim()}
-                onClick={() => runCurrentMode(mode)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#1D1D1F] px-3 py-1 text-[11.5px] font-medium text-white transition hover:bg-black disabled:opacity-40"
-              >
-                {isLoading ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Wand2 className="h-3 w-3" />
-                )}
-                <span>
-                  {mode === 'polish' ? '润色' : mode === 'summarize' ? '总结' : '翻译'}
-                </span>
-              </button>
+              {mode !== 'reply' && (
+                <button
+                  type="button"
+                  disabled={isLoading || !inputText.trim()}
+                  onClick={() => runCurrentMode(mode)}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#1D1D1F] px-3 py-1 text-[11.5px] font-medium text-white transition hover:bg-black disabled:opacity-40"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Wand2 className="h-3 w-3" />
+                  )}
+                  <span>
+                    {mode === 'polish' ? '润色' : mode === 'summarize' ? '总结' : '翻译'}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
           <textarea
@@ -718,6 +987,8 @@ export function HonePanel({
             placeholder={
               mode === 'polish'
                 ? '输入或粘贴需要润色的原文…'
+                : mode === 'reply'
+                ? '粘贴对方发来的英文邮件或消息（可留空，仅填下方回复意图）…'
                 : '输入或粘贴需要总结或翻译的原文…'
             }
             className={`w-full resize-none bg-transparent leading-[1.65] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none ${
@@ -764,10 +1035,39 @@ export function HonePanel({
         {mode === 'polish' && (
           <div className="space-y-3">
             {polishLoading && !polishResult && (
-              <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
-                <span>正在生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
-              </div>
+              polishStreamText ? (
+                <div
+                  className={`apple-card rounded-2xl bg-white ${
+                    variant === 'popover' ? 'p-4' : 'p-6'
+                  }`}
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F]">
+                      <Loader2 className="h-3 w-3 animate-spin text-[#0071E3]" />
+                      <span>
+                        {TONE_META[loadingTone || selectedTone].label} ·{' '}
+                        {TONE_META[loadingTone || selectedTone].zh}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-[#0071E3]">流式生成中…</span>
+                  </div>
+                  <p
+                    className={`whitespace-pre-wrap text-[#18181B] ${
+                      variant === 'popover'
+                        ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
+                        : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
+                    }`}
+                  >
+                    {polishStreamText}
+                    <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                  <span>正在生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
+                </div>
+              )
             )}
 
             {polishResult && (
@@ -815,10 +1115,39 @@ export function HonePanel({
                 </div>
 
                 {polishLoading && (
-                  <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
-                    <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
-                    <span>正在实时生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
-                  </div>
+                  polishStreamText ? (
+                    <div
+                      className={`apple-card rounded-2xl bg-white ${
+                        variant === 'popover' ? 'p-4' : 'p-6'
+                      }`}
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F]">
+                          <Loader2 className="h-3 w-3 animate-spin text-[#0071E3]" />
+                          <span>
+                            {TONE_META[loadingTone || selectedTone].label} ·{' '}
+                            {TONE_META[loadingTone || selectedTone].zh}
+                          </span>
+                        </span>
+                        <span className="text-[11px] text-[#0071E3]">流式生成中…</span>
+                      </div>
+                      <p
+                        className={`whitespace-pre-wrap text-[#18181B] ${
+                          variant === 'popover'
+                            ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
+                            : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
+                        }`}
+                      >
+                        {polishStreamText}
+                        <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
+                      <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                      <span>正在实时生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
+                    </div>
+                  )
                 )}
 
                 {/* Hero Editorial Output Stage */}
@@ -981,79 +1310,371 @@ export function HonePanel({
           </div>
         )}
 
+        {/* QUICK REPLY VIEW */}
+        {mode === 'reply' && (
+          <div className="space-y-3">
+            {/* Reply Intent Input Card */}
+            <div
+              className={`transition ${
+                variant === 'popover'
+                  ? 'rounded-2xl border border-[#0071E3]/25 bg-white/95 px-3.5 py-3 focus-within:border-[#0071E3]/50'
+                  : 'rounded-2xl border border-[#0071E3]/20 bg-white/90 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-[#0071E3]/45 focus-within:bg-white'
+              }`}
+            >
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#0071E3] uppercase">
+                  <Reply className="h-3 w-3" />
+                  <span>你的回复意图</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={replyLoading || (!inputText.trim() && !replyIntent.trim())}
+                  onClick={() =>
+                    void executeQuickReply(
+                      inputText,
+                      replyIntent,
+                      sourceApp,
+                      undefined,
+                      selectedReplyTone,
+                      false
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3 py-1 text-[11.5px] font-medium text-white shadow-sm transition hover:bg-[#0062C4] disabled:opacity-40"
+                >
+                  {replyLoading ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <SendHorizontal className="h-3 w-3" />
+                  )}
+                  <span>生成回复</span>
+                </button>
+              </div>
+
+              <div className="relative">
+                <input
+                  ref={replyIntentRef}
+                  type="text"
+                  value={replyIntent}
+                  onChange={(e) => setReplyIntent(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
+                      e.preventDefault();
+                      if (!replyLoading && (inputText.trim() || replyIntent.trim())) {
+                        void executeQuickReply(
+                          inputText,
+                          replyIntent,
+                          sourceApp,
+                          undefined,
+                          selectedReplyTone,
+                          false
+                        );
+                      }
+                    }
+                  }}
+                  placeholder="用中文或关键词写下想回的意思，例如：同意方案，但希望推迟到周五上线…（回车生成）"
+                  className={`w-full rounded-xl bg-[#F5F5F7]/85 py-2 pr-8 pl-3 text-[#18181B] placeholder:text-[#9CA3AF] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/20 focus:outline-none ${
+                    variant === 'popover' ? 'text-[13px]' : 'text-[14px]'
+                  }`}
+                />
+                <ClearInputButton
+                  visible={Boolean(replyIntent)}
+                  onClick={() => {
+                    setReplyIntent('');
+                    replyIntentRef.current?.focus();
+                  }}
+                />
+              </div>
+
+              {/* Quick Intent Presets */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {QUICK_REPLY_INTENT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setReplyIntent(preset.intent);
+                      void executeQuickReply(
+                        inputText,
+                        preset.intent,
+                        sourceApp,
+                        undefined,
+                        selectedReplyTone,
+                        false
+                      );
+                    }}
+                    className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11.5px] font-medium text-[#52525B] transition hover:bg-[#0071E3]/10 hover:text-[#0071E3]"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 4-Tone Segmented Control for Quick Reply */}
+            {(replyResult || replyLoading) && (
+              <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1">
+                {TONE_ORDER.map((toneKey) => {
+                  const meta = TONE_META[toneKey];
+                  const active = selectedReplyTone === toneKey;
+                  const isGenerated = Boolean(
+                    replyResult?.variants.some((v) => v.tone === toneKey)
+                  );
+                  const isRecommended = replyResult?.recommendedTone === toneKey;
+                  return (
+                    <button
+                      key={toneKey}
+                      type="button"
+                      onClick={() => handleSelectReplyTone(toneKey)}
+                      className={`flex items-center justify-between rounded-[10px] px-3.5 py-2 text-[12.5px] font-medium transition-all ${
+                        active
+                          ? 'bg-white text-[#18181B] shadow-sm'
+                          : isGenerated
+                          ? 'text-[#3F3F46] hover:bg-white/55 hover:text-[#18181B]'
+                          : 'text-[#71717A] hover:bg-white/45 hover:text-[#18181B]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5 truncate">
+                        <span className="font-semibold tracking-tight">{meta.label}</span>
+                        <span
+                          className={`text-[11.5px] font-normal ${
+                            active ? 'text-[#71717A]' : 'text-[#A1A1AA]'
+                          }`}
+                        >
+                          {meta.zh.slice(0, 2)}
+                        </span>
+                        {isRecommended && (
+                          <span
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]"
+                            title="当前应用推荐口吻"
+                          />
+                        )}
+                      </span>
+                      <span className="kbd-cap shrink-0">{meta.shortcut}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {replyLoading && (
+              replyStreamText ? (
+                <div
+                  className={`apple-card rounded-2xl bg-white ${
+                    variant === 'popover' ? 'p-4' : 'p-6'
+                  }`}
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F]">
+                      <Loader2 className="h-3 w-3 animate-spin text-[#0071E3]" />
+                      <span>
+                        {TONE_META[replyLoadingTone || selectedReplyTone].label} ·{' '}
+                        {TONE_META[replyLoadingTone || selectedReplyTone].zh}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-[#0071E3]">流式生成中…</span>
+                  </div>
+                  <p
+                    className={`whitespace-pre-wrap text-[#18181B] ${
+                      variant === 'popover'
+                        ? 'text-[14.5px] leading-[1.68]'
+                        : 'text-[16px] leading-[1.75]'
+                    }`}
+                  >
+                    {replyStreamText}
+                    <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-10 text-[13px] text-[#6E6E73]">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                  <span>
+                    正在结合语境生成「{TONE_META[replyLoadingTone || selectedReplyTone].zh}」回复…
+                  </span>
+                </div>
+              )
+            )}
+
+            {!replyLoading && selectedReplyVariant && (
+              <div
+                className={`apple-card rounded-2xl bg-white ${
+                  variant === 'popover' ? 'p-4' : 'p-6'
+                }`}
+              >
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-[#1D1D1F]">
+                    {TONE_META[selectedReplyVariant.tone].label} ·{' '}
+                    {TONE_META[selectedReplyVariant.tone].zh}
+                  </span>
+                  <span className="text-[11px] text-[#86868B]">{replyResult?.modelUsed}</span>
+                </div>
+
+                <div
+                  className={`whitespace-pre-wrap py-1 text-[#18181B] ${
+                    variant === 'popover'
+                      ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
+                      : 'text-[16px] leading-[1.75] tracking-[-0.01em]'
+                  }`}
+                >
+                  {selectedReplyVariant.text}
+                </div>
+
+                {selectedReplyVariant.tipZh && (
+                  <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#F5F5F7]/80 px-3 py-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
+                    <p className="text-[12px] leading-[1.6] text-[#52525B]">
+                      {selectedReplyVariant.tipZh}
+                    </p>
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-0.5 text-[11px] font-medium text-[#A1A1AA]">
+                      二次微调
+                    </span>
+                    {[
+                      { label: '更短一点', instruction: '更短一点' },
+                      { label: '更委婉一点', instruction: '语气再委婉柔和一点' },
+                      { label: '更直接明确', instruction: '结论先行、更直接明确' },
+                    ].map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() =>
+                          void executeQuickReply(
+                            inputText,
+                            replyIntent,
+                            sourceApp,
+                            item.instruction,
+                            selectedReplyTone,
+                            true
+                          )
+                        }
+                        className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyOnly()}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                      copiedMode === 'reply'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                        : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                    }`}
+                  >
+                    {copiedMode === 'reply' ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedMode === 'reply' ? '已复制' : '复制'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* SUMMARIZE VIEW */}
         {mode === 'summarize' && (
           <div className="space-y-3">
-            {summarizeLoading && (
+            {summarizeLoading && !activeSummarize && (
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                 <span>正在提炼长邮件结论、要点与待办事项…</span>
               </div>
             )}
 
-            {!summarizeLoading && summarizeResult && (
+            {activeSummarize && (
               <div className="apple-card space-y-3 rounded-2xl bg-white p-4">
                 <div className="rounded-2xl border border-[#0071E3]/20 bg-[#0071E3]/[0.04] p-3.5">
-                  <div className="mb-1 text-[11.5px] font-semibold text-[#0071E3]">
-                    一句话结论（TL;DR）
+                  <div className="mb-1 flex items-center justify-between text-[11.5px] font-semibold text-[#0071E3]">
+                    <span>一句话结论（TL;DR）</span>
+                    {summarizeLoading && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium">
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                        流式提炼中…
+                      </span>
+                    )}
                   </div>
                   <p className="text-[13.5px] leading-[1.65] text-[#1D1D1F]">
-                    {summarizeResult.tldr}
+                    {activeSummarize.tldr}
+                    {summarizeLoading && activeSummarize.keyPoints.length === 0 && (
+                      <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />
+                    )}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-black/[0.06] bg-white p-3.5">
-                  <div className="mb-2 text-[12px] font-semibold text-[#1D1D1F]">关键信息要点</div>
-                  <ul className="space-y-1.5 text-[13px] leading-[1.6] text-[#424245]">
-                    {summarizeResult.keyPoints.map((pt, i) => (
-                      <li key={i} className="flex gap-2">
-                        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
-                        <span>{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="rounded-2xl border border-amber-200/70 bg-amber-50/50 p-3.5">
-                  <div className="mb-2 text-[12px] font-semibold text-amber-900">
-                    行动项与时间点（Action Items）
+                {activeSummarize.keyPoints.length > 0 && (
+                  <div className="rounded-2xl border border-black/[0.06] bg-white p-3.5">
+                    <div className="mb-2 text-[12px] font-semibold text-[#1D1D1F]">关键信息要点</div>
+                    <ul className="space-y-1.5 text-[13px] leading-[1.6] text-[#424245]">
+                      {activeSummarize.keyPoints.map((pt, i) => (
+                        <li key={i} className="flex gap-2">
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <ul className="space-y-1.5 text-[13px] leading-[1.6] text-amber-950/90">
-                    {summarizeResult.actionItems.map((act, i) => (
-                      <li key={i} className="flex gap-2">
-                        <span className="font-semibold text-amber-700">{i + 1}.</span>
-                        <span>{act}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                )}
 
-                <div className="flex items-center justify-end gap-2 border-t border-black/[0.055] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => handleSwitchMode('translate')}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09]"
-                  >
-                    <Languages className="h-3.5 w-3.5 text-[#0071E3]" />
-                    <span>展开全文翻译</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyOnly()}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
-                      copiedMode === 'summarize'
-                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                        : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
-                    }`}
-                  >
-                    {copiedMode === 'summarize' ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    <span>{copiedMode === 'summarize' ? '已复制' : '复制'}</span>
-                  </button>
-                </div>
+                {activeSummarize.actionItems.length > 0 && (
+                  <div className="rounded-2xl border border-amber-200/70 bg-amber-50/50 p-3.5">
+                    <div className="mb-2 text-[12px] font-semibold text-amber-900">
+                      行动项与时间点（Action Items）
+                    </div>
+                    <ul className="space-y-1.5 text-[13px] leading-[1.6] text-amber-950/90">
+                      {activeSummarize.actionItems.map((act, i) => (
+                        <li key={i} className="flex gap-2">
+                          <span className="font-semibold text-amber-700">{i + 1}.</span>
+                          <span>{act}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {!summarizeLoading && summarizeResult && (
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-black/[0.055] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchMode('reply')}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3]/10 px-3 py-1.5 text-[12px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/15"
+                    >
+                      <Reply className="h-3.5 w-3.5" />
+                      <span>快捷回复</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchMode('translate')}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09]"
+                    >
+                      <Languages className="h-3.5 w-3.5 text-[#0071E3]" />
+                      <span>展开全文翻译</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyOnly()}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                        copiedMode === 'summarize'
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                      }`}
+                    >
+                      {copiedMode === 'summarize' ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copiedMode === 'summarize' ? '已复制' : '复制'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1062,44 +1683,51 @@ export function HonePanel({
         {/* TRANSLATE VIEW */}
         {mode === 'translate' && (
           <div className="space-y-3">
-            {translateLoading && (
+            {translateLoading && !activeTranslate?.translatedText && (
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                 <span>正在生成保留专业术语的流畅译文…</span>
               </div>
             )}
 
-            {!translateLoading && translateResult && (
+            {activeTranslate && activeTranslate.translatedText && (
               <div className="apple-card rounded-2xl bg-white p-4">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[11.5px] font-medium text-[#6E6E73]">
-                    {translateResult.detectedDirection === 'en_to_zh'
-                      ? '英文 → 职场中文（已保留 IT/运维术语）'
+                    {activeTranslate.detectedDirection === 'en_to_zh'
+                      ? '英文 → 职场中文（已保留专业术语）'
                       : '中文 → 地道职场英文'}
                   </span>
-                  <span className="text-[11px] text-[#86868B]">{translateResult.modelUsed}</span>
+                  <span className="text-[11px] text-[#86868B]">
+                    {translateLoading ? '流式翻译中…' : translateResult?.modelUsed}
+                  </span>
                 </div>
                 <div className="whitespace-pre-wrap text-[13.5px] leading-[1.7] text-[#1D1D1F]">
-                  {translateResult.translatedText}
+                  {activeTranslate.translatedText}
+                  {translateLoading && (
+                    <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />
+                  )}
                 </div>
-                <div className="mt-3.5 flex items-center justify-end border-t border-black/[0.055] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyOnly()}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
-                      copiedMode === 'translate'
-                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                        : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
-                    }`}
-                  >
-                    {copiedMode === 'translate' ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    <span>{copiedMode === 'translate' ? '已复制' : '复制'}</span>
-                  </button>
-                </div>
+                {!translateLoading && translateResult && (
+                  <div className="mt-3.5 flex items-center justify-end border-t border-black/[0.055] pt-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyOnly()}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+                        copiedMode === 'translate'
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                      }`}
+                    >
+                      {copiedMode === 'translate' ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copiedMode === 'translate' ? '已复制' : '复制'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1124,6 +1752,8 @@ export function HonePanel({
             <span className="block truncate text-[11.5px] text-[#86868B]">
               {mode === 'polish'
                 ? polishResult?.modelUsed || '就绪'
+                : mode === 'reply'
+                ? replyResult?.modelUsed || '就绪'
                 : mode === 'summarize'
                 ? summarizeResult?.modelUsed || '就绪'
                 : translateResult?.modelUsed || '就绪'}
@@ -1133,6 +1763,7 @@ export function HonePanel({
 
         <div className="flex shrink-0 items-center gap-2">
           {((mode === 'polish' && selectedVariant) ||
+            (mode === 'reply' && selectedReplyVariant) ||
             (mode === 'summarize' && summarizeResult) ||
             (mode === 'translate' && translateResult)) && (
             <button
@@ -1141,7 +1772,7 @@ export function HonePanel({
               className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 ${
                 isCurrentSaved
                   ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                  : variant === 'popover' && mode === 'polish'
+                  : variant === 'popover' && (mode === 'polish' || mode === 'reply')
                   ? 'bg-black/[0.055] text-[#1D1D1F] hover:bg-black/[0.095]'
                   : 'bg-[#18181B] text-white shadow-sm hover:bg-black'
               }`}
@@ -1155,13 +1786,15 @@ export function HonePanel({
             </button>
           )}
 
-          {variant === 'popover' && mode === 'polish' && selectedVariant && (
+          {variant === 'popover' &&
+            ((mode === 'polish' && selectedVariant) ||
+              (mode === 'reply' && selectedReplyVariant)) && (
             <button
               type="button"
               onClick={() => void handleReplace()}
               className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white shadow-sm transition hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40"
             >
-              <span>替换原文</span>
+              <span>{mode === 'reply' ? '粘贴回复' : '替换原文'}</span>
               <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] leading-none">↵</span>
             </button>
           )}

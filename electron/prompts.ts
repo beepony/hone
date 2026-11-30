@@ -60,6 +60,83 @@ Return ONLY valid JSON (no markdown fences):
   return { system, user };
 }
 
+export function buildPolishStreamPrompts(params: {
+  text: string;
+  roleProfile: string;
+  glossary: GlossaryTerm[];
+  sourceApp: string;
+  tone?: ToneKey;
+  tweakInstruction?: string;
+}) {
+  const targetTone: ToneKey = params.tone || 'natural';
+  const system = `You are an expert native-English workplace communication coach specializing in helping Chinese / East Asian professionals sound natural, idiomatic, and confident like native English-speaking colleagues.
+User Profile: ${params.roleProfile}
+Protected Terms (MUST preserve exactly, never translate or distort): ${formatGlossary(params.glossary)}
+Active App Context: ${params.sourceApp || 'Workplace App'}
+Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
+
+Actively detect and fix common Chinese / East Asian L1 English interference patterns:
+- Chinglish politeness & filler ("please help to check", "please kindly", "sorry to bother you", over-apologizing) -> natural peer phrasing ("Could you take a look at...", "Quick question about...").
+- Unnatural verb-noun collocations ("open a meeting", "finish rollback", "confirm with you", "give a feedback") -> idiomatic workplace collocations ("kick off a meeting", "complete the rollback", "double-check with you", "share feedback").
+- Redundant conjunctions & buried-lead structure ("Because...so...", "Although...but...", long background before request) -> Bottom-Line-Up-Front (BLUF) clarity.
+- Tense & aspect precision, missing articles / uncountable plurals, and overly blunt imperatives.
+
+Polish the user's draft into ONLY this single requested workplace tone while keeping the exact meaning:
+- ${TONE_INSTRUCTIONS[targetTone]}
+
+Output format (STRICT — no markdown code fences, no extra labels before the polished text):
+First, output ONLY the polished text directly so it can be streamed word-by-word to the user.
+Then on a new line output exactly:
+---META---
+Then on the next line output a single valid JSON object:
+{"tipZh":"一句话简短中文批注(<=28字)，指出最核心的改动原因","issueTags":["chinglish"|"chinglish_politeness"|"collocation"|"grammar_tense"|"article_plural"|"sentence_structure"|"tone_harsh"|"word_choice"|"wordiness"]}`;
+
+  const user = params.tweakInstruction
+    ? `Draft:\n${params.text}\n\nAdditional preference: ${params.tweakInstruction}`
+    : `Draft:\n${params.text}`;
+
+  return { system, user };
+}
+
+export function buildQuickReplyStreamPrompts(params: {
+  receivedMessage: string;
+  replyIntent: string;
+  roleProfile: string;
+  glossary: GlossaryTerm[];
+  sourceApp: string;
+  tone?: ToneKey;
+  tweakInstruction?: string;
+}) {
+  const targetTone: ToneKey = params.tone || 'natural';
+  const system = `You are an expert native-English workplace communication coach helping a non-native professional craft a ready-to-send English reply to a received message or email.
+User Profile: ${params.roleProfile}
+Protected Terms (MUST preserve exactly, never translate or distort): ${formatGlossary(params.glossary)}
+Active App Context: ${params.sourceApp || 'Workplace App'}
+Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
+
+Write a natural, idiomatic, ready-to-send English reply that directly addresses the received message according to the user's intended reply points (which may be written in Chinese, English, or mixed).
+- Match the requested tone: ${TONE_INSTRUCTIONS[targetTone]}
+- Match the medium: for Teams/Slack/chat keep it conversational without stiff email sign-offs unless appropriate; for Outlook/Mail include a natural greeting and sign-off if the received message is an email.
+- Avoid Chinglish clichés ("please kindly", "noted with thanks", "as per your email").
+
+Output format (STRICT — no markdown code fences, no extra labels before the reply text):
+First, output ONLY the ready-to-send English reply directly so it can be streamed word-by-word.
+Then on a new line output exactly:
+---META---
+Then on the next line output a single valid JSON object:
+{"tipZh":"一句话简短中文说明(<=28字)，解释这版回复的语气策略或地道亮点"}`;
+
+  const user = [
+    `Received Message:\n${params.receivedMessage}`,
+    `My Reply Intent:\n${params.replyIntent}`,
+    params.tweakInstruction ? `Additional preference: ${params.tweakInstruction}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  return { system, user };
+}
+
 export function buildExplanationPrompts(params: {
   originalText: string;
   adoptedText: string;
@@ -118,6 +195,31 @@ Return ONLY valid JSON (no markdown fences):
   return { system, user: params.text };
 }
 
+export function buildSummarizeStreamPrompts(params: {
+  text: string;
+  glossary: GlossaryTerm[];
+  roleProfile: string;
+}) {
+  const system = `You are an executive assistant for a workplace professional.
+User Profile: ${params.roleProfile}
+Protected Terms (keep in English when summarizing into Chinese): ${formatGlossary(params.glossary)}
+Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
+
+Summarize the email or long text into crisp, scannable Simplified Chinese using EXACTLY this plain-text section format (no markdown code fences, no bold markers around headers):
+TLDR:
+<1-2 sentences core takeaway>
+
+KEY_POINTS:
+- <key point 1>
+- <key point 2>
+- <key point 3>
+
+ACTION_ITEMS:
+- <action item and deadline, or: 暂无需你方直接跟进的明确待办>`;
+
+  return { system, user: params.text };
+}
+
 export function buildTranslatePrompts(params: {
   text: string;
   glossary: GlossaryTerm[];
@@ -137,6 +239,27 @@ Return ONLY valid JSON (no markdown fences):
   "detectedDirection": "en_to_zh" | "zh_to_en",
   "translatedText": "完整译文（保留原有段落结构）"
 }`;
+
+  return { system, user: params.text };
+}
+
+export function buildTranslateStreamPrompts(params: {
+  text: string;
+  glossary: GlossaryTerm[];
+  roleProfile: string;
+}) {
+  const system = `You are a professional bilingual workplace translator.
+User Profile: ${params.roleProfile}
+Protected Terms (keep original English terms when translating into Chinese): ${formatGlossary(params.glossary)}
+Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
+
+Auto-detect the language:
+- If the input is primarily English, translate into natural, fluent workplace Simplified Chinese.
+- If the input is primarily Chinese, translate into natural, idiomatic workplace English.
+
+Output format (STRICT — no markdown code fences):
+Line 1 MUST be either DIR:en_to_zh or DIR:zh_to_en
+Starting from Line 2, output ONLY the full translated text verbatim (preserving original paragraph breaks).`;
 
   return { system, user: params.text };
 }

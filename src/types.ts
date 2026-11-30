@@ -12,7 +12,7 @@ export type TaskType =
 
 export type ToneKey = 'natural' | 'polite' | 'formal' | 'concise';
 
-export type PopoverMode = 'polish' | 'summarize' | 'translate';
+export type PopoverMode = 'polish' | 'reply' | 'summarize' | 'translate';
 
 export interface ProviderConfig {
   id: string;
@@ -56,6 +56,45 @@ export interface PolishResult {
   modelUsed: string;
   recommendedTone?: ToneKey;
 }
+
+export interface QuickReplyVariant {
+  tone: ToneKey;
+  text: string;
+  tipZh: string;
+}
+
+export interface QuickReplyResult {
+  variants: QuickReplyVariant[];
+  modelUsed: string;
+  recommendedTone?: ToneKey;
+}
+
+export type StreamChunkEvent =
+  | {
+      requestId: string;
+      mode: 'polish';
+      tone: ToneKey;
+      text: string;
+    }
+  | {
+      requestId: string;
+      mode: 'reply';
+      tone: ToneKey;
+      text: string;
+    }
+  | {
+      requestId: string;
+      mode: 'translate';
+      detectedDirection?: 'en_to_zh' | 'zh_to_en';
+      translatedText: string;
+    }
+  | {
+      requestId: string;
+      mode: 'summarize';
+      tldr: string;
+      keyPoints: string[];
+      actionItems: string[];
+    };
 
 export interface ExplanationItem {
   category: 'grammar_tense' | 'word_choice' | 'sentence_structure' | 'tone_pragmatics';

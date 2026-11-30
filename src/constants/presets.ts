@@ -50,6 +50,14 @@ export const ISSUE_TAG_LABELS: Record<string, string> = {
   wordiness: '表达冗余',
 };
 
+export const QUICK_REPLY_INTENT_PRESETS: Array<{ label: string; intent: string }> = [
+  { label: '收到确认', intent: '收到，我会跟进并在有进展后同步' },
+  { label: '同意并推进', intent: '同意这个方案，可以按计划推进' },
+  { label: '委婉推迟', intent: '当前排期较紧，建议推迟到下周再处理' },
+  { label: '询问进展', intent: '礼貌跟进一下目前进展和预计完成时间' },
+  { label: '请求补充信息', intent: '需要更多上下文或报错细节以便继续排查' },
+];
+
 export function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('mac');
 }

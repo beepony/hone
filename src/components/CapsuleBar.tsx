@@ -1,4 +1,4 @@
-import { ChevronDown, FileText, Languages, Sparkles, X } from 'lucide-react';
+import { ChevronDown, FileText, Languages, Reply, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { TONE_META } from '../constants/presets';
 import type { ToneKey } from '../types';
@@ -8,6 +8,7 @@ const TONE_ORDER: ToneKey[] = ['natural', 'polite', 'formal', 'concise'];
 interface CapsuleBarProps {
   recommendedTone?: ToneKey;
   onSelectTone: (tone: ToneKey) => void;
+  onSelectReply: () => void;
   onSelectSummarize: () => void;
   onSelectTranslate: () => void;
   onClose: () => void;
@@ -17,6 +18,7 @@ interface CapsuleBarProps {
 export function CapsuleBar({
   recommendedTone = 'natural',
   onSelectTone,
+  onSelectReply,
   onSelectSummarize,
   onSelectTranslate,
   onClose,
@@ -37,6 +39,9 @@ export function CapsuleBar({
       } else if (['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         onSelectTone(TONE_ORDER[Number(e.key) - 1]);
+      } else if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        onSelectReply();
       } else if (e.key.toLowerCase() === 's') {
         e.preventDefault();
         onSelectSummarize();
@@ -47,7 +52,7 @@ export function CapsuleBar({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, onSelectSummarize, onSelectTone, onSelectTranslate]);
+  }, [onClose, onSelectReply, onSelectSummarize, onSelectTone, onSelectTranslate]);
 
   return (
     <div className="flex flex-col items-center">
@@ -70,6 +75,19 @@ export function CapsuleBar({
               toneMenuOpen ? 'rotate-180' : ''
             }`}
           />
+        </button>
+
+        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
+
+        <button
+          type="button"
+          onMouseEnter={() => setOpen(false)}
+          onClick={onSelectReply}
+          title="语境快回 (R)"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
+        >
+          <Reply className="h-3.5 w-3.5 text-[#0071E3]" />
+          <span>快回</span>
         </button>
 
         <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
