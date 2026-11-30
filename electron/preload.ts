@@ -32,6 +32,8 @@ export interface HoneDesktopApi {
   saveRecord: (record: PolishRecord) => Promise<PersistedState>;
   replaceText: (text: string) => Promise<{ replaced: boolean; fallbackCopied: boolean }>;
   copyText: (text: string) => Promise<{ ok: boolean }>;
+  readClipboard: () => Promise<string>;
+  openAccessibilitySettings: () => Promise<{ ok: boolean }>;
   hidePopover: () => Promise<void>;
   resizePopover: (width: number, height: number) => Promise<void>;
   openDashboard: (tab?: string) => Promise<void>;
@@ -65,6 +67,8 @@ const api: HoneDesktopApi = {
   saveRecord: (record) => ipcRenderer.invoke('hone:save-record', record),
   replaceText: (text) => ipcRenderer.invoke('hone:replace-text', text),
   copyText: (text) => ipcRenderer.invoke('hone:copy-text', text),
+  readClipboard: () => ipcRenderer.invoke('hone:read-clipboard'),
+  openAccessibilitySettings: () => ipcRenderer.invoke('hone:open-accessibility-settings'),
   hidePopover: () => ipcRenderer.invoke('hone:hide-popover'),
   resizePopover: (width, height) =>
     ipcRenderer.invoke('hone:resize-popover', { width, height }),

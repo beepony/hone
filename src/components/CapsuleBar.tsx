@@ -60,7 +60,7 @@ export function CapsuleBar({
       <div className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white/95 px-1.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] backdrop-blur-xl">
         <button
           type="button"
-          onClick={() => setOpen(!toneMenuOpen)}
+          onClick={() => onSelectTone(recommendedTone)}
           onMouseEnter={() => setOpen(true)}
           className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all ${
             toneMenuOpen

@@ -4,6 +4,7 @@ import {
   BookmarkPlus,
   BookOpen,
   Check,
+  ClipboardPaste,
   Copy,
   EyeOff,
   FileText,
@@ -13,6 +14,7 @@ import {
   RotateCcw,
   SendHorizontal,
   Settings2,
+  ShieldAlert,
   Sparkles,
   Trash2,
   Wand2,
@@ -109,6 +111,7 @@ export function HonePanel({
   const [copiedMode, setCopiedMode] = useState<PopoverMode | null>(null);
   const [savedSignatures, setSavedSignatures] = useState<Record<string, boolean>>({});
   const [clearedDraft, setClearedDraft] = useState<string | null>(null);
+  const [captureError, setCaptureError] = useState<'accessibility' | 'empty' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -468,6 +471,7 @@ export function HonePanel({
     const unsubscribe = honeBridge.onCapturedText((payload) => {
       setInputText(payload.text);
       setSourceApp(payload.sourceApp || 'Workplace App');
+      setCaptureError(payload.text.trim() ? null : payload.captureError || null);
       const nextStage = payload.stage || (payload.mode === 'polish' ? 'capsule' : 'expanded');
       setPopoverStage(nextStage);
       setMode(payload.mode);
@@ -816,6 +820,21 @@ export function HonePanel({
     }
   };
 
+  const handlePasteFromClipboard = async () => {
+    const text = (await honeBridge.readClipboard()).trim();
+    if (!text) {
+      setToast('剪贴板暂无文本');
+      window.setTimeout(() => setToast(null), 1800);
+      return;
+    }
+    setInputText(text);
+    setCaptureError(null);
+    setErrorMsg(null);
+    if (mode !== 'reply') {
+      runCurrentMode(mode, text, sourceApp);
+    }
+  };
+
   if (variant === 'popover' && popoverStage === 'capsule') {
     const recTone: ToneKey = sourceApp.toLowerCase().includes('outlook')
       ? 'formal'
@@ -982,6 +1001,7 @@ export function HonePanel({
             onChange={(e) => {
               setInputText(e.target.value);
               if (clearedDraft) setClearedDraft(null);
+              if (captureError && e.target.value.trim()) setCaptureError(null);
             }}
             rows={variant === 'popover' ? 2 : 3}
             placeholder={
@@ -1024,6 +1044,48 @@ export function HonePanel({
             </div>
           )}
         </div>
+
+        {variant === 'popover' && captureError && !inputText.trim() && (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-[12px] ${
+              captureError === 'accessibility'
+                ? 'border-amber-200 bg-amber-50/90 text-amber-900'
+                : 'border-black/[0.06] bg-black/[0.025] text-[#52525B]'
+            }`}
+          >
+            <div className="flex min-w-0 flex-1 items-start gap-2">
+              <ShieldAlert
+                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                  captureError === 'accessibility' ? 'text-amber-600' : 'text-[#86868B]'
+                }`}
+              />
+              <span className="leading-relaxed">
+                {captureError === 'accessibility'
+                  ? '未能自动读取选中文本：macOS「辅助功能」权限未生效（更新版本后请在系统设置中先取消再重新勾选 Hone）。'
+                  : '未读取到选中文本，可先复制后再粘贴，或直接在上方输入。'}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {captureError === 'accessibility' && (
+                <button
+                  type="button"
+                  onClick={() => void honeBridge.openAccessibilitySettings()}
+                  className="rounded-full bg-amber-600 px-2.5 py-1 text-[11.5px] font-medium text-white transition hover:bg-amber-700"
+                >
+                  打开辅助功能设置
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void handlePasteFromClipboard()}
+                className="inline-flex items-center gap-1 rounded-full border border-black/[0.1] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.04]"
+              >
+                <ClipboardPaste className="h-3 w-3" />
+                <span>粘贴剪贴板</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {errorMsg && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] text-rose-700">

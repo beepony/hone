@@ -9,6 +9,7 @@ import {
   net,
   screen,
   shell,
+  systemPreferences,
   Tray,
 } from 'electron';
 import path from 'node:path';
@@ -271,6 +272,7 @@ async function triggerPopover(mode: PopoverMode) {
     sourceApp: captured.sourceApp,
     mode,
     stage: isCapsule ? 'capsule' : 'expanded',
+    captureError: captured.captureError,
   });
 }
 
@@ -799,6 +801,25 @@ function registerIpc() {
     return { ok: true };
   });
 
+  handleTrustedIpc('hone:read-clipboard', async () => {
+    return clipboard.readText();
+  });
+
+  handleTrustedIpc('hone:open-accessibility-settings', async () => {
+    if (process.platform === 'darwin') {
+      try {
+        systemPreferences.isTrustedAccessibilityClient(true);
+      } catch {
+        // ignore
+      }
+      await shell.openExternal(
+        'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility'
+      );
+      return { ok: true };
+    }
+    return { ok: false };
+  });
+
   handleTrustedIpc('hone:hide-popover', () => {
     popoverWindow?.hide();
   });
@@ -884,6 +905,38 @@ if (!gotSingleInstanceLock) {
     if (process.platform === 'win32') {
       app.setAppUserModelId('com.hone.desktop');
       Menu.setApplicationMenu(null);
+    }
+    if (process.platform === 'darwin') {
+      const macMenu = Menu.buildFromTemplate([
+        {
+          label: app.name,
+          submenu: [
+            { role: 'about' },
+            { type: 'separator' },
+            {
+              label: '偏好与模型设置…',
+              accelerator: 'CommandOrControl+,',
+              click: () => {
+                if (!mainWindow || mainWindow.isDestroyed()) {
+                  mainWindow = createDashboardWindow();
+                }
+                mainWindow.show();
+                mainWindow.focus();
+                mainWindow.webContents.send('hone:navigate-tab', 'settings');
+              },
+            },
+            { type: 'separator' },
+            { role: 'hide' },
+            { role: 'hideOthers' },
+            { role: 'unhide' },
+            { type: 'separator' },
+            { role: 'quit' },
+          ],
+        },
+        { role: 'editMenu' },
+        { role: 'windowMenu' },
+      ]);
+      Menu.setApplicationMenu(macMenu);
     }
     if (process.platform === 'darwin' && app.dock) {
       const dockImg = nativeImage.createFromPath(getAppIconPath());

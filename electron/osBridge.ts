@@ -1,4 +1,4 @@
-import { clipboard, ClipboardItem as ElectronClipboardItem } from 'electron';
+import { clipboard, ClipboardItem as ElectronClipboardItem, systemPreferences } from 'electron';
 import { execFile, spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { promisify } from 'node:util';
@@ -324,33 +324,68 @@ async function waitForClipboardChange(marker: string, maxWaitMs = 180): Promise<
   return clipboard.readText();
 }
 
-export async function captureSelectedText(): Promise<{ text: string; sourceApp: string }> {
+export async function captureSelectedText(): Promise<{
+  text: string;
+  sourceApp: string;
+  captureError?: 'accessibility' | 'empty';
+}> {
   return enqueueClipboardOp(async () => {
+    let sourceApp = lastActiveApp || 'Workplace App';
+
+    if (process.platform === 'darwin') {
+      sourceApp = await getFrontmostAppName();
+      if (!systemPreferences.isTrustedAccessibilityClient(false)) {
+        return { text: '', sourceApp, captureError: 'accessibility' };
+      }
+    }
+
     const previous = await saveClipboardSnapshot();
     const marker = `__HONE_EMPTY_${Date.now()}__`;
     await clipboard.writeText(marker);
-    let sourceApp = lastActiveApp || 'Workplace App';
+    let captureError: 'accessibility' | 'empty' | undefined;
 
     try {
       if (process.platform === 'darwin') {
-        sourceApp = await getFrontmostAppName();
+        // Wait briefly so physically held Shift/Cmd from the global shortcut releases
+        // before synthesizing Cmd+C (physical ANSI keycode 8 = 'c', IME-independent).
+        await sleep(80);
         await execFileAsync('osascript', [
           '-e',
-          'tell application "System Events" to keystroke "c" using command down',
+          'tell application "System Events" to key code 8 using {command down}',
         ]);
       } else if (process.platform === 'win32') {
         const line = await sendWinWorkerCommand('CAPTURE');
         sourceApp = parseWinFrontmostLine(line);
       }
-    } catch {
-      // Accessibility permission might be missing; gracefully fall back
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (process.platform === 'darwin' && (msg.includes('1002') || msg.includes('not allowed'))) {
+        captureError = 'accessibility';
+      }
     }
 
-    const captured = await waitForClipboardChange(marker, 180);
+    let captured = await waitForClipboardChange(marker, process.platform === 'darwin' ? 280 : 180);
+
+    if (process.platform === 'darwin' && (!captured || captured === marker) && !captureError) {
+      try {
+        await sleep(100);
+        await execFileAsync('osascript', [
+          '-e',
+          'tell application "System Events" to key code 8 using {command down}',
+        ]);
+        captured = await waitForClipboardChange(marker, 260);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('1002') || msg.includes('not allowed')) {
+          captureError = 'accessibility';
+        }
+      }
+    }
+
     await restoreClipboardSnapshot(previous);
 
     if (!captured || captured === marker) {
-      return { text: '', sourceApp };
+      return { text: '', sourceApp, captureError: captureError || 'empty' };
     }
 
     return { text: captured, sourceApp };
@@ -376,12 +411,12 @@ export async function replaceSelectedText(
             '-e',
             'delay 0.08',
             '-e',
-            'tell application "System Events" to keystroke "v" using command down',
+            'tell application "System Events" to key code 9 using {command down}',
           ]);
         } else {
           await execFileAsync('osascript', [
             '-e',
-            'tell application "System Events" to keystroke "v" using command down',
+            'tell application "System Events" to key code 9 using {command down}',
           ]);
         }
         await sleep(220);

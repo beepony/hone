@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.5 (2026-11-30)
+
+**English**
+- **Fixed**: Fixed macOS global-shortcut text capture failing silently on Chrome / Chinese IME (`key code 8` with modifier-release settle delay and retry, plus `key code 9` for paste).
+- **Fixed**: Detected missing/stale macOS Accessibility permission after app updates and displayed an actionable banner in the popover with one-click **Open Accessibility Settings** and **Paste Clipboard** recovery buttons.
+- **Fixed**: Fixed capsule bar `Polish` button click race (clicking now immediately runs the recommended tone instead of collapsing the hover submenu) and removed Electron's default macOS `Cmd+Shift+R` Force Reload menu binding that conflicted with Hone's global shortcut.
+
+**中文**
+- **修复**：修复 macOS 全局快捷键划词后原文为空、功能按钮置灰的问题：改用物理键码 `key code 8/9`（兼容中文输入法）、增加修饰键释放等待与自动重试，避免与 Chrome `Cmd+Shift+C` 冲突。
+- **修复**：自动检测 macOS「辅助功能」权限未开启或更新后失效，在浮窗内明确提示并提供一键**打开辅助功能设置**与**粘贴剪贴板**恢复按钮。
+- **修复**：修复胶囊条点击「润色」与悬停展开菜单冲突导致点击无反应的问题，并移除 macOS 默认菜单中与全局快捷键冲突的 `Cmd+Shift+R` 强制刷新绑定。
+
 ## v0.3.4 (2026-11-30)
 
 **English**

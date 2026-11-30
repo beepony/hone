@@ -186,6 +186,7 @@ export interface CapturePayload {
   sourceApp: string;
   mode: PopoverMode;
   stage?: 'capsule' | 'expanded';
+  captureError?: 'accessibility' | 'empty';
 }
 
 export interface UpdateCheckResult {

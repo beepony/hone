@@ -246,6 +246,12 @@ const webFallbackApi: HoneDesktopApi = {
     await navigator.clipboard?.writeText(text).catch(() => {});
     return { ok: true };
   },
+  async readClipboard() {
+    return (await navigator.clipboard?.readText().catch(() => '')) || '';
+  },
+  async openAccessibilitySettings() {
+    return { ok: false };
+  },
   async hidePopover() {},
   async resizePopover() {},
   async openDashboard() {},
