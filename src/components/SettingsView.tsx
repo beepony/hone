@@ -333,7 +333,7 @@ export function SettingsView({
         <div>
           <h2 className="text-[20px] font-semibold tracking-tight text-[#1D1D1F]">模型与偏好设置</h2>
           <p className="mt-0.5 text-[13px] text-[#6E6E73]">
-            API Key 通过系统钥匙串加密存储，所有语料仅保存在本机
+            API Key 仅保存在本机受限目录（仅当前用户可读），所有语料仅保存在本机
           </p>
         </div>
         {savedNotice && (
@@ -662,7 +662,7 @@ export function SettingsView({
                               ? '本地 Ollama 无需填写 Key'
                               : activeProvider.hasApiKey
                               ? '输入新的 API Key（保存后替换原密钥）'
-                              : '输入 API Key（将通过系统钥匙串加密保存）'
+                              : '输入 API Key（仅保存在本机，只写不回显）'
                           }
                           className="w-full rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 text-[12.5px] focus:border-[#0071E3] focus:outline-none"
                         />

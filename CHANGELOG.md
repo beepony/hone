@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.7 (2026-11-30)
+
+**English**
+- **Changed**: Removed macOS Keychain (`safeStorage`) access completely so launching Hone or saving API keys never triggers system Keychain password prompts. API keys are stored locally in an owner-only (`0600`) file with write-only UI handling.
+
+**中文**
+- **调整**：彻底移除对系统钥匙串（`safeStorage`）的读取与写入，首次安装和每次启动都不会再弹出 macOS 钥匙串密码授权框；API Key 改由本机仅当前用户可读（`0600`）的独立文件保存，界面仍保持只写不回显。
+
 ## v0.3.6 (2026-11-30)
 
 **English**

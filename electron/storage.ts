@@ -1,4 +1,4 @@
-import { app, safeStorage } from 'electron';
+import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -69,14 +69,6 @@ function keepReadableSecrets(secrets: StoredSecrets): StoredSecrets {
     if (!entry?.value) continue;
     if (!entry.encrypted) {
       readable[providerId] = entry;
-      continue;
-    }
-    if (!safeStorage.isEncryptionAvailable()) continue;
-    try {
-      safeStorage.decryptString(Buffer.from(entry.value, 'base64'));
-      readable[providerId] = entry;
-    } catch {
-      // Keys encrypted under the previous app identity cannot be decrypted; user re-enters them.
     }
   }
   return readable;
@@ -149,31 +141,24 @@ export function getProviderApiKey(providerId: string): string {
   const entry = secrets[providerId];
   if (!entry) return '';
   if (entry.encrypted) {
-    if (!safeStorage.isEncryptionAvailable()) {
-      return '';
-    }
-    try {
-      const decrypted = safeStorage.decryptString(Buffer.from(entry.value, 'base64'));
-      decryptedKeyCache.set(providerId, decrypted);
-      return decrypted;
-    } catch {
-      return '';
-    }
+    // Legacy OS-keychain entries are ignored to avoid triggering macOS Keychain prompts.
+    return '';
   }
   const plain = entry.value || '';
   decryptedKeyCache.set(providerId, plain);
   return plain;
 }
 
+function hasReadableSecret(entry?: StoredSecretEntry): boolean {
+  return Boolean(entry?.value && !entry.encrypted);
+}
+
 export function getProviderApiKeyHint(providerId: string): string | undefined {
   const secrets = readSecrets();
   const entry = secrets[providerId];
-  if (!entry?.value) return undefined;
+  if (!hasReadableSecret(entry)) return undefined;
   if (entry.hint) return entry.hint;
-  if (!entry.encrypted) return formatApiKeyHint(entry.value);
-  const cached = decryptedKeyCache.get(providerId);
-  if (cached) return formatApiKeyHint(cached);
-  return '••••••••••••';
+  return formatApiKeyHint(entry.value);
 }
 
 export function setProviderApiKey(providerId: string, apiKey: string): void {
@@ -185,13 +170,9 @@ export function setProviderApiKey(providerId: string, apiKey: string): void {
     writeSecrets(secrets);
     return;
   }
-  if (!safeStorage.isEncryptionAvailable()) {
-    throw new Error('系统密钥加密服务不可用，为保护 API Key 安全已拒绝明文保存。');
-  }
-  const encrypted = safeStorage.encryptString(trimmed).toString('base64');
   secrets[providerId] = {
-    encrypted: true,
-    value: encrypted,
+    encrypted: false,
+    value: trimmed,
     hint: formatApiKeyHint(trimmed),
   };
   decryptedKeyCache.set(providerId, trimmed);
@@ -205,8 +186,8 @@ export function loadState(): PersistedState {
   const defaultState: PersistedState = {
     providers: DEFAULT_PROVIDERS.map((p) => ({
       ...p,
-      hasApiKey: Boolean(secrets[p.id]),
-      apiKeyHint: secrets[p.id] ? getProviderApiKeyHint(p.id) : undefined,
+      hasApiKey: hasReadableSecret(secrets[p.id]),
+      apiKeyHint: hasReadableSecret(secrets[p.id]) ? getProviderApiKeyHint(p.id) : undefined,
     })),
     routes: DEFAULT_ROUTES,
     glossary: DEFAULT_GLOSSARY,
@@ -236,8 +217,8 @@ export function loadState(): PersistedState {
         ...p,
         models,
         apiKey: undefined,
-        hasApiKey: Boolean(secrets[p.id]),
-        apiKeyHint: secrets[p.id] ? getProviderApiKeyHint(p.id) : undefined,
+        hasApiKey: hasReadableSecret(secrets[p.id]),
+        apiKeyHint: hasReadableSecret(secrets[p.id]) ? getProviderApiKeyHint(p.id) : undefined,
       };
     });
     const needsPrivacyDefaultMigration = !parsed.settings?.privacyMaskingDefaultMigrated;
