@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.18 (2026-11-30)
+
+**English**
+- **Docs**: Set Simplified Chinese as the default `README.md` and moved the English documentation to `README.en.md`.
+
+**中文**
+- **文档**：将默认 `README.md` 切换为简体中文介绍，并将英文文档迁移至 `README.en.md`。
+
 ## v0.2.17 (2026-11-30)
 
 **English**
