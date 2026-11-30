@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.6 (2026-11-30)
+
+**English**
+- **Fixed**: Disabled Electron's `EnableCookieEncryption` fuse and cached masked API key hints/decrypted keys in memory so macOS no longer prompts for Keychain password on startup (API keys remain encrypted at rest via `safeStorage`).
+
+**中文**
+- **修复**：关闭非必需的 `EnableCookieEncryption` 熔断，并将脱敏 Key 提示与会话内解密结果缓存，消除 macOS 每次启动弹出钥匙串密码授权框的问题（API Key 仍保持 `safeStorage` 加密存储）。
+
 ## v0.3.5 (2026-11-30)
 
 **English**

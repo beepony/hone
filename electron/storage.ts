@@ -10,11 +10,24 @@ import {
 } from '../src/constants/presets';
 import type { PersistedState } from '../src/types';
 
+interface StoredSecretEntry {
+  encrypted: boolean;
+  value: string;
+  hint?: string;
+}
+
 interface StoredSecrets {
-  [providerId: string]: {
-    encrypted: boolean;
-    value: string;
-  };
+  [providerId: string]: StoredSecretEntry;
+}
+
+const decryptedKeyCache = new Map<string, string>();
+
+function formatApiKeyHint(key: string): string | undefined {
+  if (!key) return undefined;
+  if (key.length <= 8) return '••••••••••••';
+  const prefix = key.slice(0, Math.min(3, key.length - 4));
+  const suffix = key.slice(-4);
+  return `${prefix}••••••••••••${suffix}`;
 }
 
 const STATE_FILE = 'hone-state.json';
@@ -129,6 +142,9 @@ function writeSecrets(secrets: StoredSecrets): void {
 }
 
 export function getProviderApiKey(providerId: string): string {
+  if (decryptedKeyCache.has(providerId)) {
+    return decryptedKeyCache.get(providerId) || '';
+  }
   const secrets = readSecrets();
   const entry = secrets[providerId];
   if (!entry) return '';
@@ -137,21 +153,27 @@ export function getProviderApiKey(providerId: string): string {
       return '';
     }
     try {
-      return safeStorage.decryptString(Buffer.from(entry.value, 'base64'));
+      const decrypted = safeStorage.decryptString(Buffer.from(entry.value, 'base64'));
+      decryptedKeyCache.set(providerId, decrypted);
+      return decrypted;
     } catch {
       return '';
     }
   }
-  return entry.value || '';
+  const plain = entry.value || '';
+  decryptedKeyCache.set(providerId, plain);
+  return plain;
 }
 
 export function getProviderApiKeyHint(providerId: string): string | undefined {
-  const key = getProviderApiKey(providerId);
-  if (!key) return undefined;
-  if (key.length <= 8) return '••••••••••••';
-  const prefix = key.slice(0, Math.min(3, key.length - 4));
-  const suffix = key.slice(-4);
-  return `${prefix}••••••••••••${suffix}`;
+  const secrets = readSecrets();
+  const entry = secrets[providerId];
+  if (!entry?.value) return undefined;
+  if (entry.hint) return entry.hint;
+  if (!entry.encrypted) return formatApiKeyHint(entry.value);
+  const cached = decryptedKeyCache.get(providerId);
+  if (cached) return formatApiKeyHint(cached);
+  return '••••••••••••';
 }
 
 export function setProviderApiKey(providerId: string, apiKey: string): void {
@@ -159,6 +181,7 @@ export function setProviderApiKey(providerId: string, apiKey: string): void {
   const trimmed = apiKey.trim();
   if (!trimmed) {
     delete secrets[providerId];
+    decryptedKeyCache.delete(providerId);
     writeSecrets(secrets);
     return;
   }
@@ -166,7 +189,12 @@ export function setProviderApiKey(providerId: string, apiKey: string): void {
     throw new Error('系统密钥加密服务不可用，为保护 API Key 安全已拒绝明文保存。');
   }
   const encrypted = safeStorage.encryptString(trimmed).toString('base64');
-  secrets[providerId] = { encrypted: true, value: encrypted };
+  secrets[providerId] = {
+    encrypted: true,
+    value: encrypted,
+    hint: formatApiKeyHint(trimmed),
+  };
+  decryptedKeyCache.set(providerId, trimmed);
   writeSecrets(secrets);
 }
 
