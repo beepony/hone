@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.20 (2026-11-30)
+
+**English**
+- **Fixed**: Moved the reset-to-default button to the left of the shortcut recorder in Settings so customized and default shortcut boxes stay flush right-aligned with each other and with the preference toggles below.
+
+**中文**
+- **修复**：将设置页中的「恢复默认快捷键」按钮移至快捷键录制框左侧，确保修改快捷键后与下方默认快捷键框及开关控件保持右侧严格对齐。
+
 ## v0.2.19 (2026-11-30)
 
 **English**

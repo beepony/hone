@@ -63,6 +63,17 @@ export function ShortcutRecorder({ value, defaultValue, onChange }: ShortcutReco
 
   return (
     <div className="flex items-center gap-1.5">
+      {value !== defaultValue && (
+        <button
+          type="button"
+          onClick={() => onChange(defaultValue)}
+          title="恢复默认快捷键"
+          className="rounded-lg p-1.5 text-[#86868B] transition hover:bg-black/[0.05] hover:text-[#1D1D1F]"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => setRecording((r) => !r)}
@@ -78,17 +89,6 @@ export function ShortcutRecorder({ value, defaultValue, onChange }: ShortcutReco
           <ShortcutKeycaps keys={keys} size="md" variant="recorder" />
         )}
       </button>
-
-      {value !== defaultValue && (
-        <button
-          type="button"
-          onClick={() => onChange(defaultValue)}
-          title="恢复默认快捷键"
-          className="rounded-lg p-1.5 text-[#86868B] transition hover:bg-black/[0.05] hover:text-[#1D1D1F]"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-      )}
     </div>
   );
 }
