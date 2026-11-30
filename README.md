@@ -82,4 +82,4 @@ npm run dist:win    # .exe
 
 Electron · React · TypeScript · Vite · Tailwind CSS
 
-[Product notes](./PRD.md) · [Architecture](./ARCHITECTURE.md) · [Changelog](./CHANGELOG.md)
+[Changelog](./CHANGELOG.md)

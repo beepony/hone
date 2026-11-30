@@ -197,7 +197,7 @@ export const DEFAULT_GLOSSARY: GlossaryTerm[] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   roleProfile:
-    'Tech / IT / Operations engineer at a Fortune 500 fast-fashion company, communicating daily with global engineering, Store Ops, vendors, and leadership via Teams and Outlook.',
+    'Workplace professional communicating daily with global cross-functional teams, stakeholders, and partners via chat and email.',
   polishShortcut: 'CommandOrControl+Shift+R',
   summarizeShortcut: 'CommandOrControl+Shift+T',
   enablePrivacyMasking: false,

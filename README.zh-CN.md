@@ -82,4 +82,4 @@ npm run dist:win    # 打包 .exe
 
 Electron · React · TypeScript · Vite · Tailwind CSS
 
-[产品说明](./PRD.md) · [架构](./ARCHITECTURE.md) · [更新日志](./CHANGELOG.md)
+[更新日志](./CHANGELOG.md)

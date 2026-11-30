@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.11 (2026-11-30)
+
+**English**
+- **Security & Privacy**: Removed internal design, architecture, QA, and agent workflow documents from the repository and generalized the default role profile.
+
+**中文**
+- **安全与隐私**：从仓库中移除内部产品设计、架构、测试报告与 Agent 规范文档，并将默认职业背景调整为通用职场描述。
+
 ## v0.2.10 (2026-11-30)
 
 **English**
