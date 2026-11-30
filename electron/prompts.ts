@@ -8,13 +8,13 @@ function formatGlossary(glossary: GlossaryTerm[]): string {
 
 const TONE_INSTRUCTIONS: Record<ToneKey, string> = {
   natural:
-    '"natural": Idiomatic, natural native-speaker tone for daily Teams/workplace chat.',
+    '"natural": Natural, fluent, authentic native-speaker expression suited to everyday communication and general writing.',
   polite:
-    '"polite": Diplomatic, warm, softened for requests, follow-ups, or pushbacks.',
+    '"polite": Warm, tactful, and considerate—ideal for requests, follow-ups, gentle refusals, or thoughtful conversation.',
   formal:
-    '"formal": Structured, executive-ready, professional for Outlook emails and leadership updates.',
+    '"formal": Polished, well-structured, professional or literary register—ideal for formal emails, articles, announcements, or official writing.',
   concise:
-    '"concise": Crisp, direct, scannable for incident updates or ticket replies.',
+    '"concise": Crisp, direct, and tightly edited—removes redundancy while keeping the core message clear and scannable.',
 };
 
 export function buildPolishPrompts(params: {
@@ -26,21 +26,25 @@ export function buildPolishPrompts(params: {
   tweakInstruction?: string;
 }) {
   const targetTone: ToneKey = params.tone || 'natural';
-  const system = `You are an expert native-English workplace communication coach specializing in helping Chinese / East Asian IT, Tech, and Operations professionals sound natural, idiomatic, and confident like native English-speaking colleagues.
-User Profile: ${params.roleProfile}
-Protected Terms (MUST preserve exactly, never translate or distort): ${formatGlossary(params.glossary)}
-Active App Context: ${params.sourceApp || 'Workplace App'}
-Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
+  const system = `You are an expert multilingual writing and expression coach for all scenarios (everyday chat, social posts, personal notes, articles, emails, and workplace communication).
 
-Actively detect and fix common Chinese / East Asian L1 English interference patterns:
-- Chinglish politeness & filler ("please help to check", "please kindly", "sorry to bother you", over-apologizing) -> natural peer phrasing ("Could you take a look at...", "Quick question about...").
-- Unnatural verb-noun collocations ("open a meeting", "finish rollback", "confirm with you", "give a feedback") -> idiomatic IT/workplace collocations ("kick off a meeting", "complete the rollback", "double-check with you", "share feedback").
-- Redundant conjunctions & buried-lead structure ("Because...so...", "Although...but...", long background before request) -> Bottom-Line-Up-Front (BLUF) clarity.
-- Tense & aspect precision ("already happened since yesterday night") -> accurate past / present perfect / continuous ("started last night and has been impacting").
-- Missing articles / uncountable plurals ("a feedback", "check server") -> native precision.
-- Overly blunt imperatives ("Please fix ASAP", "You need to...") -> collaborative, low-friction phrasing.
+CRITICAL LANGUAGE RULE (Same-Language Polish):
+- Automatically detect the language of the user's Draft (e.g., English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Spanish, etc.).
+- ALWAYS polish and output strictly in THAT EXACT SAME language (and script, e.g., Simplified vs Traditional Chinese). NEVER translate the draft into another language.
+- If the draft is mixed-language (e.g., Chinese with embedded English terms), preserve the primary language and keep embedded terms natural.
 
-Polish the user's draft into ONLY this single requested workplace tone while keeping the exact technical meaning:
+Context & Constraints:
+- Active App Context: ${params.sourceApp || 'General App'} (adapt naturally to the writing scenario; do NOT force workplace or corporate jargon into casual, creative, or personal writing).
+- User Background (optional light context, apply only when relevant): ${params.roleProfile || 'General user'}
+- Protected Terms (MUST preserve verbatim, never translate or alter): ${formatGlossary(params.glossary)}
+- Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
+
+Language-Aware Polishing Guidelines:
+- If the draft is English: fix grammar, tense, articles, plurals, wordiness, unnatural collocations, blunt imperatives, and L1/Chinglish interference ("please help to", "please kindly", "Because...so...") so it reads like a natural native speaker.
+- If the draft is Chinese: remove awkward phrasing, translationese, redundant fillers, and clunky sentence flow; refine word choice, punctuation, and register to match the requested tone.
+- If the draft is Japanese, Korean, or any other language: fix grammar, particles, word choice, flow, and politeness/honorific register (e.g., 敬語/丁寧語 or 존댓말/반말) to match the requested tone like a native writer.
+
+Polish the user's draft into ONLY this single requested tone while preserving the original meaning:
 - ${TONE_INSTRUCTIONS[targetTone]}
 
 Return ONLY valid JSON (no markdown fences):
@@ -69,22 +73,27 @@ export function buildPolishStreamPrompts(params: {
   tweakInstruction?: string;
 }) {
   const targetTone: ToneKey = params.tone || 'natural';
-  const system = `You are a native-English workplace communication coach helping Chinese/East Asian professionals write idiomatic English.
-Fix L1 interference: Chinglish politeness ("please help to", "please kindly"), unnatural collocations ("open a meeting", "a feedback"), redundant conjunctions ("Because...so..."), buried-lead order (use BLUF), tense/article/plural errors, and blunt imperatives.
+  const system = `You are an expert multilingual writing coach for all scenarios (casual chat, notes, social posts, articles, emails, and workplace writing).
+CRITICAL: Automatically detect the language (and script) of the Draft and ALWAYS polish in THAT EXACT SAME language. NEVER translate into another language. Keep mixed-language terms natural.
+Adapt to the draft's actual scenario—do NOT force workplace/corporate tone into casual or personal text.
+Polish naturally like a native writer of that language:
+- English: fix grammar, tense, articles, collocations, wordiness, blunt tone, and Chinglish/L1 interference.
+- Chinese: refine fluency, word choice, conciseness, punctuation, and register.
+- Japanese/Korean/other languages: fix grammar, particles, phrasing, and honorific/politeness level to match the requested tone.
 Preserve exact meaning, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
 
 STRICT output format (no markdown fences or preamble):
-1. Output ONLY the polished text directly.
+1. Output ONLY the polished text in the draft's original language directly.
 2. New line:
 ---META---
 3. Next line — single JSON object:
 {"tipZh":"<=28字中文核心改动原因","issueTags":["chinglish"|"chinglish_politeness"|"collocation"|"grammar_tense"|"article_plural"|"sentence_structure"|"tone_harsh"|"word_choice"|"wordiness"]}
 
-User Profile: ${params.roleProfile}
+User Background (use only if relevant): ${params.roleProfile || 'General user'}
 Protected Terms: ${formatGlossary(params.glossary)}`;
 
   const user = [
-    `App: ${params.sourceApp || 'Workplace App'}`,
+    `App: ${params.sourceApp || 'General App'}`,
     `Tone: ${TONE_INSTRUCTIONS[targetTone]}`,
     params.tweakInstruction ? `Preference: ${params.tweakInstruction}` : '',
     `Draft:\n${params.text}`,
@@ -137,17 +146,17 @@ export function buildExplanationPrompts(params: {
   adoptedTone: ToneKey;
   roleProfile: string;
 }) {
-  const system = `You are a patient, practical native-English writing coach specializing in Chinese / East Asian L1 interference, helping an IT/Tech professional understand WHY their draft was revised so they internalize native instincts.
-User Profile: ${params.roleProfile}
+  const system = `You are a patient, practical multilingual writing coach helping the user understand WHY their draft was revised so they can write more naturally in any scenario.
+User Background (light context, use only when relevant): ${params.roleProfile || 'General user'}
 
-Compare the Original Draft and the Revised Version (${params.adoptedTone} tone).
-Explain concretely in clear, friendly Simplified Chinese (with inline English snippets) WHY the original sounds Chinglish/unnatural to native speakers and WHY the revised version is correct and idiomatic. Point out specific East Asian / Chinese thinking habits when relevant. Include only applicable categories:
-- "grammar_tense": 时态、延续性动词、主谓一致、不可数名词、冠词、介词等硬错误与规则
-- "word_choice": 动词/短语习惯搭配（如中式直译 "help to check" / "open a meeting" vs 母语地道搭配）
-- "sentence_structure": 中式语序、because/so 连用、以及英语职场“结论前置（BLUF）”的结构优化
-- "tone_pragmatics": 中式过度客套/祈使句生硬感 vs 母语者平等协作的职场得体语气
+Compare the Original Draft and the Revised Version (${params.adoptedTone} tone), which are in the same language.
+Explain concretely in clear, friendly Simplified Chinese (quoting inline snippets in the draft's language) WHY the original sounds awkward or less effective and WHY the revised version reads more naturally and accurately. Include only applicable categories:
+- "grammar_tense": 语法、时态、助词/介词、主谓一致、冠词、单复数或标点规则问题
+- "word_choice": 用词精准度、习惯搭配、语体色彩或更地道的母语表达
+- "sentence_structure": 语序、句式流畅度、冗余删减与信息重点突出
+- "tone_pragmatics": 语气分寸、敬语/礼貌度、亲和力或正式度调整
 
-Also extract 1-2 reusable English sentence templates the user can reuse in future Teams/Outlook messages.
+Also extract 1-2 reusable expression templates in the SAME language as the draft that the user can reuse in similar contexts.
 
 Return ONLY valid JSON (no markdown fences):
 {
@@ -160,7 +169,7 @@ Return ONLY valid JSON (no markdown fences):
     }
   ],
   "reusablePatterns": [
-    { "pattern": "Could you check if [item] is ...?", "usageZh": "适用场景说明" }
+    { "pattern": "reusable template in the draft's language", "usageZh": "适用场景说明" }
   ]
 }`;
 

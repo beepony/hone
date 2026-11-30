@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.10 (2026-11-30)
+
+**English**
+- **Improved**: Upgraded Polish and Polish Explanation to automatic same-language polishing across all scenarios (everyday chat, social posts, notes, articles, emails, and workplace communication)—automatically detecting English, Chinese, Japanese, Korean, and other languages and polishing strictly in the original language without translating.
+- **Improved**: Added CJK-aware multilingual tokenization (`Intl.Segmenter`) to `DiffView` so diff highlights work cleanly at the word/phrase level for Chinese, Japanese, Korean, and mixed-language text as well as English.
+- **Improved**: Updated tone descriptions and demo-mode polish fallback to match all-scenario, same-language polishing.
+
+**中文**
+- **优化**：将「润色」与「润色分析解释」升级为全场景同语种自动润色（覆盖日常聊天、社媒、笔记、文章、邮件与职场沟通）——自动识别英文、中文、日文、韩文及其他语言，严格按原文语种润色而不再误翻成其他语言。
+- **优化**：为对比差异视图（`DiffView`）新增基于 `Intl.Segmenter` 的多语种分词对比，中文、日文、韩文及中英混排也能精准按词/短语高亮差异。
+- **优化**：同步更新口吻说明与体验模式兜底逻辑，全面适配全场景同语种润色体验。
+
 ## v0.3.9 (2026-11-30)
 
 **English**

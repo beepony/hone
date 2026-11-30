@@ -15,25 +15,25 @@ export const TONE_META: Record<
   natural: {
     label: 'Natural',
     zh: '自然地道',
-    desc: '母语同事日常沟通口吻',
+    desc: '自然流畅的母语日常表达',
     shortcut: '1',
   },
   polite: {
     label: 'Polite',
     zh: '委婉礼貌',
-    desc: '柔和协作，适合催办与求助',
+    desc: '温和得体，适合请求、沟通与委婉表达',
     shortcut: '2',
   },
   formal: {
     label: 'Formal',
     zh: '正式专业',
-    desc: '适合正式邮件与向上汇报',
+    desc: '严谨专业，适合正式邮件、公告与书面表达',
     shortcut: '3',
   },
   concise: {
     label: 'Concise',
     zh: '简明直接',
-    desc: '去冗余抓重点，适合故障与工单',
+    desc: '去冗余抓重点，干练清晰、直奔主题',
     shortcut: '4',
   },
 };
@@ -41,11 +41,11 @@ export const TONE_META: Record<
 export const ISSUE_TAG_LABELS: Record<string, string> = {
   chinglish: '中式直译',
   chinglish_politeness: '中式客套 / 过度礼貌',
-  collocation: '动词 / 习惯搭配',
+  collocation: '词语搭配',
   grammar_tense: '语法与时态',
   article_plural: '冠词 / 单复数',
-  sentence_structure: '中式语序 / 结论后置',
-  tone_harsh: '祈使句 / 语气偏硬',
+  sentence_structure: '句式与语序优化',
+  tone_harsh: '语气偏硬',
   word_choice: '用词精准度',
   wordiness: '表达冗余',
 };

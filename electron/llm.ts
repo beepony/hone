@@ -658,6 +658,57 @@ export function generateDemoPolish(
     };
   }
 
+  const hasJapanese = /[\u3040-\u30FF]/.test(clean);
+  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF]/.test(clean);
+  const hasChinese = !hasJapanese && /[\u4E00-\u9FFF]/.test(clean);
+
+  if (hasChinese) {
+    const zhVariants: PolishResult['variants'] = [
+      {
+        tone: 'natural',
+        text: `${clean}${suffix}`,
+        tipZh: '体验模式保持中文同语种展示；配置模型 API Key 后即可获得真实全场景中文润色。',
+      },
+      {
+        tone: 'polite',
+        text: `想跟您温和沟通一下：${clean}${suffix}`,
+        tipZh: '体验模式示例：加入温和开场，配置真实模型后将按语境自然润色。',
+      },
+      {
+        tone: 'formal',
+        text: `特此说明：${clean}${suffix}`,
+        tipZh: '体验模式示例：切换为更正式的书面表达，配置真实模型后效果更佳。',
+      },
+      {
+        tone: 'concise',
+        text: `${clean}${suffix}`,
+        tipZh: '体验模式示例：配置真实模型 API Key 后可自动精简冗余表达。',
+      },
+    ];
+    const matched = zhVariants.find((v) => v.tone === tone) || zhVariants[0];
+    return {
+      modelUsed: '体验模式（内置示例）',
+      recommendedTone: inferRecommendedTone(sourceApp),
+      issueTags: ['word_choice'],
+      variants: [matched],
+    };
+  }
+
+  if (hasJapanese || hasKorean) {
+    return {
+      modelUsed: '体验模式（内置示例）',
+      recommendedTone: inferRecommendedTone(sourceApp),
+      issueTags: ['word_choice'],
+      variants: [
+        {
+          tone,
+          text: `${clean}${suffix}`,
+          tipZh: '体验模式保持原文同语种展示；配置模型 API Key 后即可进行真实母语级同语种润色。',
+        },
+      ],
+    };
+  }
+
   const allGenericVariants: PolishResult['variants'] = [
     {
       tone: 'natural',
