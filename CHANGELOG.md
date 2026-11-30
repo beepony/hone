@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.4 (2026-11-30)
+
+**English**
+- **Security**: Upgraded Electron runtime from `34.x` to `45.5.0` to pick up upstream Chromium/Node security fixes (`S3`).
+- **Security**: Enabled `@electron/fuses` at package time (`RunAsNode=false`, `EnableNodeOptionsEnvironmentVariable=false`, `EnableNodeCliInspectArguments=false`, `EnableCookieEncryption=true`, `EnableEmbeddedAsarIntegrityValidation=true`, `OnlyLoadAppFromAsar=true`) on both macOS and Windows.
+
+**中文**
+- **安全**：将 Electron 运行时从 `34.x` 升级至最新稳定版 `45.5.0`，同步上游 Chromium 与 Node.js 安全修复（`S3`）。
+- **安全**：接入 `@electron/fuses` 打包期安全熔断（关闭 `RunAsNode`、`NODE_OPTIONS` 与 CLI inspect 调试参数，开启 Cookie 加密、ASAR 完整性校验及仅从 ASAR 加载应用），同时覆盖 macOS 与 Windows。
+
 ## v0.3.3 (2026-11-30)
 
 **English**

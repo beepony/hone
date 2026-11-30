@@ -794,8 +794,8 @@ function registerIpc() {
     });
   });
 
-  handleTrustedIpc('hone:copy-text', (_e, text: string) => {
-    clipboard.writeText(text);
+  handleTrustedIpc('hone:copy-text', async (_e, text: string) => {
+    await clipboard.writeText(text);
     return { ok: true };
   });
 

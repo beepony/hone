@@ -1,4 +1,4 @@
-import { clipboard } from 'electron';
+import { clipboard, ClipboardItem as ElectronClipboardItem } from 'electron';
 import { execFile, spawn, type ChildProcessByStdio } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 import { promisify } from 'node:util';
@@ -237,23 +237,54 @@ export function disposeOsBridge(): void {
   resetWinWorker('Disposed');
 }
 
-export function saveClipboardSnapshot(): ClipboardSnapshot {
-  return {
-    text: clipboard.readText(),
-    html: clipboard.readHTML(),
-  };
+export async function saveClipboardSnapshot(): Promise<ClipboardSnapshot> {
+  let text = '';
+  let html = '';
+  try {
+    text = await clipboard.readText();
+  } catch {
+    // ignore
+  }
+  try {
+    const items = await clipboard.read();
+    for (const item of items) {
+      if (item.types.includes('text/html')) {
+        const blob = await item.getType('text/html');
+        html = await blob.text();
+        break;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return { text, html };
 }
 
-export function restoreClipboardSnapshot(snapshot: ClipboardSnapshot | null): void {
+export async function restoreClipboardSnapshot(snapshot: ClipboardSnapshot | null): Promise<void> {
   if (!snapshot) return;
-  if (snapshot.html && snapshot.text) {
-    clipboard.write({ text: snapshot.text, html: snapshot.html });
-  } else if (snapshot.text) {
-    clipboard.writeText(snapshot.text);
-  } else if (snapshot.html) {
-    clipboard.writeHTML(snapshot.html);
-  } else {
-    clipboard.clear();
+  try {
+    if (snapshot.html && snapshot.text) {
+      await clipboard.write([
+        new ElectronClipboardItem({
+          'text/plain': snapshot.text,
+          'text/html': snapshot.html,
+        }),
+      ]);
+    } else if (snapshot.text) {
+      await clipboard.writeText(snapshot.text);
+    } else if (snapshot.html) {
+      await clipboard.write([
+        new ElectronClipboardItem({
+          'text/html': snapshot.html,
+        }),
+      ]);
+    } else {
+      clipboard.clear();
+    }
+  } catch {
+    if (snapshot.text) {
+      await clipboard.writeText(snapshot.text).catch(() => undefined);
+    }
   }
 }
 
@@ -284,7 +315,7 @@ export async function getFrontmostAppName(): Promise<string> {
 async function waitForClipboardChange(marker: string, maxWaitMs = 180): Promise<string> {
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
-    const current = clipboard.readText();
+    const current = await clipboard.readText();
     if (current && current !== marker) {
       return current;
     }
@@ -295,9 +326,9 @@ async function waitForClipboardChange(marker: string, maxWaitMs = 180): Promise<
 
 export async function captureSelectedText(): Promise<{ text: string; sourceApp: string }> {
   return enqueueClipboardOp(async () => {
-    const previous = saveClipboardSnapshot();
+    const previous = await saveClipboardSnapshot();
     const marker = `__HONE_EMPTY_${Date.now()}__`;
-    clipboard.writeText(marker);
+    await clipboard.writeText(marker);
     let sourceApp = lastActiveApp || 'Workplace App';
 
     try {
@@ -316,7 +347,7 @@ export async function captureSelectedText(): Promise<{ text: string; sourceApp: 
     }
 
     const captured = await waitForClipboardChange(marker, 180);
-    restoreClipboardSnapshot(previous);
+    await restoreClipboardSnapshot(previous);
 
     if (!captured || captured === marker) {
       return { text: '', sourceApp };
@@ -331,8 +362,8 @@ export async function replaceSelectedText(
   hidePopoverFirst: () => void
 ): Promise<{ replaced: boolean; fallbackCopied: boolean }> {
   return enqueueClipboardOp(async () => {
-    const previous = saveClipboardSnapshot();
-    clipboard.writeText(newText);
+    const previous = await saveClipboardSnapshot();
+    await clipboard.writeText(newText);
     hidePopoverFirst();
     await sleep(120);
 
@@ -354,14 +385,14 @@ export async function replaceSelectedText(
           ]);
         }
         await sleep(220);
-        restoreClipboardSnapshot(previous);
+        await restoreClipboardSnapshot(previous);
         return { replaced: true, fallbackCopied: false };
       }
 
       if (process.platform === 'win32') {
         await sendWinWorkerCommand(`PASTE|${lastActiveHwnd || ''}`);
         await sleep(150);
-        restoreClipboardSnapshot(previous);
+        await restoreClipboardSnapshot(previous);
         return { replaced: true, fallbackCopied: false };
       }
     } catch {
