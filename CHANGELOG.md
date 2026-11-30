@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.17 (2026-11-30)
+
+**English**
+- **Fixed**: Added a rate-limit-free fallback to `github.com/releases/latest` redirect parsing when `api.github.com` returns HTTP 403 (e.g. shared corporate IP rate limits or proxy restrictions), keeping one-click update checks and downloads working reliably.
+
+**中文**
+- **修复**：当 `api.github.com` 因共享出口 IP 限流或代理策略返回 HTTP 403 时，检查更新自动降级走 `github.com/releases/latest` 网页跳转解析最新版本与安装包直链，不再受 API 限流影响。
+
 ## v0.2.16 (2026-11-30)
 
 **English**

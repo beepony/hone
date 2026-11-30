@@ -1,6 +1,6 @@
 {
   "name": "hone",
-  "version": "0.2.16",
+  "version": "0.2.17",
   "description": "Hone your English, one sentence at a time. Polish, translate and summarize anywhere on macOS and Windows.",
   "author": "Hone",
   "main": "dist-electron/main.cjs",

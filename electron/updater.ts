@@ -7,6 +7,7 @@ import type { UpdateCheckResult, UpdateProgress } from '../src/types';
 
 const GITHUB_REPO = 'beepony/hone';
 const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const LATEST_RELEASE_WEB = `https://github.com/${GITHUB_REPO}/releases/latest`;
 
 interface GitHubReleaseAsset {
   name: string;
@@ -53,8 +54,68 @@ function pickPlatformAsset(assets: GitHubReleaseAsset[]): GitHubReleaseAsset | u
   return undefined;
 }
 
+function buildExpectedAsset(version: string, tagName: string): {
+  assetName?: string;
+  downloadUrl?: string;
+} {
+  let assetName: string | undefined;
+  if (process.platform === 'darwin') {
+    assetName =
+      process.arch === 'arm64'
+        ? `Hone-${version}-mac-arm64.dmg`
+        : `Hone-${version}-mac-x64.dmg`;
+  } else if (process.platform === 'win32') {
+    assetName = `Hone-${version}-win-x64-setup.exe`;
+  }
+  if (!assetName) return {};
+  return {
+    assetName,
+    downloadUrl: `https://github.com/${GITHUB_REPO}/releases/download/${encodeURIComponent(tagName)}/${encodeURIComponent(assetName)}`,
+  };
+}
+
+async function checkForUpdatesViaWeb(currentVersion: string): Promise<UpdateCheckResult | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const res = await net.fetch(LATEST_RELEASE_WEB, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: {
+        Accept: 'text/html',
+        'User-Agent': `Hone/${currentVersion}`,
+      },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+
+    const finalUrl = res.url || '';
+    const tagMatch = finalUrl.match(/\/releases\/tag\/([^/?#]+)/i);
+    if (!tagMatch?.[1]) return null;
+
+    const tagName = decodeURIComponent(tagMatch[1]);
+    const latestVersion = normalizeVersion(tagName);
+    const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
+    const { assetName, downloadUrl } = buildExpectedAsset(latestVersion, tagName);
+
+    return {
+      currentVersion,
+      latestVersion,
+      hasUpdate,
+      releaseUrl: finalUrl,
+      assetName,
+      downloadUrl,
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function checkForUpdates(): Promise<UpdateCheckResult> {
   const currentVersion = app.getVersion();
+  let apiError = '';
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
@@ -67,39 +128,39 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
     });
     clearTimeout(timer);
 
-    if (!res.ok) {
+    if (res.ok) {
+      const data = (await res.json()) as GitHubReleaseResponse;
+      const latestVersion = normalizeVersion(data.tag_name || currentVersion);
+      const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
+      const asset = pickPlatformAsset(data.assets || []);
+
       return {
         currentVersion,
-        latestVersion: currentVersion,
-        hasUpdate: false,
-        releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
-        error: `检查更新失败（HTTP ${res.status}）`,
+        latestVersion,
+        hasUpdate,
+        releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases`,
+        releaseNotes: data.body || '',
+        assetName: asset?.name,
+        downloadUrl: asset?.browser_download_url,
       };
     }
-
-    const data = (await res.json()) as GitHubReleaseResponse;
-    const latestVersion = normalizeVersion(data.tag_name || currentVersion);
-    const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
-    const asset = pickPlatformAsset(data.assets || []);
-
-    return {
-      currentVersion,
-      latestVersion,
-      hasUpdate,
-      releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases`,
-      releaseNotes: data.body || '',
-      assetName: asset?.name,
-      downloadUrl: asset?.browser_download_url,
-    };
+    apiError = `检查更新失败（HTTP ${res.status}）`;
   } catch (err) {
-    return {
-      currentVersion,
-      latestVersion: currentVersion,
-      hasUpdate: false,
-      releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
-      error: err instanceof Error ? err.message : '网络请求失败',
-    };
+    apiError = err instanceof Error ? err.message : '网络请求失败';
   }
+
+  const webFallback = await checkForUpdatesViaWeb(currentVersion);
+  if (webFallback) {
+    return webFallback;
+  }
+
+  return {
+    currentVersion,
+    latestVersion: currentVersion,
+    hasUpdate: false,
+    releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
+    error: apiError || '检查更新失败',
+  };
 }
 
 function resolveCurrentMacAppBundlePath(): string | undefined {
