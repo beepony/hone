@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.3 (2026-11-30)
+
+**English**
+- **Security**: Hardened the auto-updater (`S1`): bound downloads to verified GitHub Release metadata, enforced HTTPS & GitHub host allowlists, strict asset filename validation, static `argv`-based macOS update script (eliminating shell interpolation), rollback-safe `.app` swap, and size/timeout/backpressure limits.
+- **Security**: Hardened IPC & renderer boundaries (`S2`, `S5`, `S6`): validated IPC sender/frame identity, prevented saved API keys from being sent to modified `baseUrl` targets, restricted `openExternal` to `http(s):`, added CSP & navigation guards, enforced `0600` file permissions with atomic JSON writes, and refused silent plaintext API key fallback when OS encryption is unavailable.
+- **Fixed**: Fixed privacy masking across all prompt fields including Weekly Review (`S4`) with a unified collision-free placeholder allocator (`F1`), prevented stale clipboard leaks and leftover markers (`F2`), prevented async Weekly Review from overwriting concurrent saves (`F3`), added request/stream timeouts (`F4`), and fixed Weekly Review sample count display (`F5`).
+
+**中文**
+- **安全**：全面加固自动更新器（`S1`）：主进程绑定已校验的官方 GitHub Release 元数据，强制 HTTPS 与域名白名单、严格校验文件名与路径、改用固定脚本 `argv` 传参（彻底消除 Shell 注入）、支持 macOS 回滚式替换，并增加下载体积上限、超时与背压控制。
+- **安全**：加固 IPC 与存储边界（`S2`、`S5`、`S6`）：校验 IPC 发送方窗口与主 Frame 来源、禁止将已存 API Key 发送至非绑定 `baseUrl`、`openExternal` 仅放行 `http(s):`、添加 CSP 与导航拦截；状态与密钥文件改为 `0600` 权限与原子写入，加密不可用时拒绝静默明文落盘。
+- **修复**：补齐复盘与全字段脱敏覆盖（`S4`）并统一防碰撞占位符分配器（`F1`）；修复选区捕获失败误发旧剪贴板与空剪贴板残留标记（`F2`）；修复异步复盘覆盖并发新增记录（`F3`）；为模型与流式请求补充总超时与空闲超时（`F4`）；修正复盘样本数展示（`F5`）。
+
 ## v0.3.2 (2026-11-30)
 
 **English**

@@ -25,6 +25,31 @@ const LEGACY_USER_DATA_DIRS = ['Retouch', 'retouch-your-sentence'];
 
 let legacyMigrationChecked = false;
 
+function writeJsonAtomic(filePath: string, data: unknown): void {
+  const dir = path.dirname(filePath);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600,
+    });
+    fs.renameSync(tmpPath, filePath);
+    try {
+      fs.chmodSync(filePath, 0o600);
+    } catch {
+      // chmod is best-effort on Windows
+    }
+  } catch (err) {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore cleanup error
+    }
+    throw err;
+  }
+}
+
 function keepReadableSecrets(secrets: StoredSecrets): StoredSecrets {
   const readable: StoredSecrets = {};
   for (const [providerId, entry] of Object.entries(secrets)) {
@@ -100,15 +125,17 @@ function readSecrets(): StoredSecrets {
 
 function writeSecrets(secrets: StoredSecrets): void {
   const file = getSecretsPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(secrets, null, 2), 'utf-8');
+  writeJsonAtomic(file, secrets);
 }
 
 export function getProviderApiKey(providerId: string): string {
   const secrets = readSecrets();
   const entry = secrets[providerId];
   if (!entry) return '';
-  if (entry.encrypted && safeStorage.isEncryptionAvailable()) {
+  if (entry.encrypted) {
+    if (!safeStorage.isEncryptionAvailable()) {
+      return '';
+    }
     try {
       return safeStorage.decryptString(Buffer.from(entry.value, 'base64'));
     } catch {
@@ -135,12 +162,11 @@ export function setProviderApiKey(providerId: string, apiKey: string): void {
     writeSecrets(secrets);
     return;
   }
-  if (safeStorage.isEncryptionAvailable()) {
-    const encrypted = safeStorage.encryptString(trimmed).toString('base64');
-    secrets[providerId] = { encrypted: true, value: encrypted };
-  } else {
-    secrets[providerId] = { encrypted: false, value: trimmed };
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error('系统密钥加密服务不可用，为保护 API Key 安全已拒绝明文保存。');
   }
+  const encrypted = safeStorage.encryptString(trimmed).toString('base64');
+  secrets[providerId] = { encrypted: true, value: encrypted };
   writeSecrets(secrets);
 }
 
@@ -213,12 +239,11 @@ export function loadState(): PersistedState {
 
 export function saveState(state: PersistedState): void {
   const file = getDataPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
   const sanitized: PersistedState = {
     ...state,
     providers: state.providers.map((p) => ({ ...p, apiKey: undefined, apiKeyHint: undefined })),
   };
-  fs.writeFileSync(file, JSON.stringify(sanitized, null, 2), 'utf-8');
+  writeJsonAtomic(file, sanitized);
 }
 
 export function updateProviderConnectionStatus(

@@ -115,6 +115,7 @@ function createDashboardWindow(): BrowserWindow {
   }
 
   win.loadURL(getWindowUrl('dashboard'));
+  hardenWindowNavigation(win);
   win.once('ready-to-show', () => {
     if (!win.isDestroyed()) {
       win.show();
@@ -154,10 +155,79 @@ function createPopoverWindow(): BrowserWindow {
   });
 
   win.loadURL(getWindowUrl('popover'));
+  hardenWindowNavigation(win);
   win.on('blur', () => {
     // Keep popover lightweight; hide when clicking outside unless pinned (handled cleanly)
   });
   return win;
+}
+
+function isTrustedAppUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  if (isDev) {
+    return rawUrl.startsWith(DEV_SERVER_URL);
+  }
+  return rawUrl.startsWith('file://');
+}
+
+function hardenWindowNavigation(win: BrowserWindow): void {
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    if (!isTrustedAppUrl(targetUrl)) {
+      event.preventDefault();
+    }
+  });
+}
+
+function assertTrustedIpcSender(event: Electron.IpcMainInvokeEvent): void {
+  const sender = event.sender;
+  const isKnownWindow =
+    (mainWindow && !mainWindow.isDestroyed() && sender === mainWindow.webContents) ||
+    (popoverWindow && !popoverWindow.isDestroyed() && sender === popoverWindow.webContents);
+  if (!isKnownWindow) {
+    throw new Error('拒绝来自未知窗口的 IPC 调用');
+  }
+  const frame = event.senderFrame;
+  if (!frame || frame !== sender.mainFrame || !isTrustedAppUrl(frame.url)) {
+    throw new Error('拒绝来自非受信任页面的 IPC 调用');
+  }
+}
+
+function handleTrustedIpc<Args extends unknown[], Ret>(
+  channel: string,
+  handler: (event: Electron.IpcMainInvokeEvent, ...args: Args) => Ret | Promise<Ret>
+): void {
+  ipcMain.handle(channel, (event, ...args) => {
+    assertTrustedIpcSender(event);
+    return handler(event, ...(args as Args));
+  });
+}
+
+function resolveTrustedProviderForCheck(
+  incoming: ProviderConfig,
+  tempApiKey?: string
+): { provider: ProviderConfig; apiKey: string } {
+  const state = loadState();
+  const saved = state.providers.find((p) => p.id === incoming.id);
+  const trimmedTempKey = tempApiKey?.trim() || '';
+  const normalizedIncomingUrl = (incoming.baseUrl || '').trim().replace(/\/+$/, '');
+  const normalizedSavedUrl = (saved?.baseUrl || '').trim().replace(/\/+$/, '');
+
+  if (saved && normalizedIncomingUrl === normalizedSavedUrl) {
+    return {
+      provider: {
+        ...saved,
+        models: incoming.models?.length ? incoming.models : saved.models,
+      },
+      apiKey: trimmedTempKey || getProviderApiKey(saved.id),
+    };
+  }
+
+  // If testing a modified or unsaved baseUrl, NEVER auto-attach the saved API key
+  return {
+    provider: incoming,
+    apiKey: trimmedTempKey,
+  };
 }
 
 function positionPopoverNearCursor(win: BrowserWindow, width: number, height: number) {
@@ -452,15 +522,15 @@ async function executeWithProviderFallback<T>(
 }
 
 function registerIpc() {
-  ipcMain.handle('hone:get-state', () => loadState());
+  handleTrustedIpc('hone:get-state', () => loadState());
 
-  ipcMain.handle('hone:save-state', (_e, nextState: PersistedState) => {
+  handleTrustedIpc('hone:save-state', (_e, nextState: PersistedState) => {
     saveState(nextState);
     registerShortcuts();
     return loadState();
   });
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:set-api-key',
     (_e, { providerId, apiKey }: { providerId: string; apiKey: string }) => {
       setProviderApiKey(providerId, apiKey);
@@ -468,7 +538,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:test-provider',
     async (
       _e,
@@ -478,23 +548,30 @@ function registerIpc() {
         tempApiKey,
       }: { provider: ProviderConfig; model: string; tempApiKey?: string }
     ) => {
-      const key = tempApiKey?.trim() || getProviderApiKey(provider.id);
-      return testProviderConnection({ provider, apiKey: key, model });
+      const resolved = resolveTrustedProviderForCheck(provider, tempApiKey);
+      return testProviderConnection({
+        provider: resolved.provider,
+        apiKey: resolved.apiKey,
+        model,
+      });
     }
   );
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:fetch-models',
     async (
       _e,
       { provider, tempApiKey }: { provider: ProviderConfig; tempApiKey?: string }
     ) => {
-      const key = tempApiKey?.trim() || getProviderApiKey(provider.id);
-      return fetchProviderModels({ provider, apiKey: key });
+      const resolved = resolveTrustedProviderForCheck(provider, tempApiKey);
+      return fetchProviderModels({
+        provider: resolved.provider,
+        apiKey: resolved.apiKey,
+      });
     }
   );
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:polish',
     async (
       event,
@@ -539,7 +616,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:quick-reply',
     async (
       event,
@@ -586,7 +663,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:explain',
     async (
       _e,
@@ -610,7 +687,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:summarize',
     async (event, payload: { text: string; requestId?: string }) => {
       const state = loadState();
@@ -643,7 +720,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:translate',
     async (event, payload: { text: string; requestId?: string }) => {
       const state = loadState();
@@ -675,7 +752,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle('hone:generate-review', async () => {
+  handleTrustedIpc('hone:generate-review', async () => {
     const state = loadState();
     const report = await executeWithProviderFallback(state, 'weekly_review', (candidate) =>
       runWeeklyReview({
@@ -685,18 +762,20 @@ function registerIpc() {
         model: candidate.model,
         temperature: candidate.temperature,
         roleProfile: state.settings.roleProfile,
+        enableMasking: state.settings.enablePrivacyMasking,
         demoMode: state.settings.demoMode,
       })
     );
+    const latestState = loadState();
     const nextState: PersistedState = {
-      ...state,
-      reports: [report, ...state.reports],
+      ...latestState,
+      reports: [report, ...latestState.reports],
     };
     saveState(nextState);
     return report;
   });
 
-  ipcMain.handle('hone:save-record', (_e, record: PolishRecord) => {
+  handleTrustedIpc('hone:save-record', (_e, record: PolishRecord) => {
     const state = loadState();
     const nextState: PersistedState = {
       ...state,
@@ -709,22 +788,22 @@ function registerIpc() {
     return loadState();
   });
 
-  ipcMain.handle('hone:replace-text', async (_e, text: string) => {
+  handleTrustedIpc('hone:replace-text', async (_e, text: string) => {
     return replaceSelectedText(text, () => {
       popoverWindow?.hide();
     });
   });
 
-  ipcMain.handle('hone:copy-text', (_e, text: string) => {
+  handleTrustedIpc('hone:copy-text', (_e, text: string) => {
     clipboard.writeText(text);
     return { ok: true };
   });
 
-  ipcMain.handle('hone:hide-popover', () => {
+  handleTrustedIpc('hone:hide-popover', () => {
     popoverWindow?.hide();
   });
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:resize-popover',
     (_e, { width, height }: { width: number; height: number }) => {
       if (!popoverWindow || popoverWindow.isDestroyed()) return;
@@ -741,7 +820,7 @@ function registerIpc() {
     }
   );
 
-  ipcMain.handle('hone:open-dashboard', (_e, tab?: string) => {
+  handleTrustedIpc('hone:open-dashboard', (_e, tab?: string) => {
     if (!mainWindow || mainWindow.isDestroyed()) {
       mainWindow = createDashboardWindow();
     }
@@ -752,11 +831,11 @@ function registerIpc() {
     }
   });
 
-  ipcMain.handle('hone:get-app-version', () => app.getVersion());
+  handleTrustedIpc('hone:get-app-version', () => app.getVersion());
 
-  ipcMain.handle('hone:check-updates', () => checkForUpdates());
+  handleTrustedIpc('hone:check-updates', () => checkForUpdates());
 
-  ipcMain.handle(
+  handleTrustedIpc(
     'hone:install-update',
     (_e, payload: { downloadUrl: string; assetName: string }) =>
       downloadAndInstallUpdate({
@@ -774,8 +853,17 @@ function registerIpc() {
       })
   );
 
-  ipcMain.handle('hone:open-external', async (_e, url: string) => {
-    await shell.openExternal(url);
+  handleTrustedIpc('hone:open-external', async (_e, rawUrl: string) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      throw new Error('无效的外部链接');
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error(`不允许打开该协议链接：${parsed.protocol}`);
+    }
+    await shell.openExternal(parsed.href);
   });
 }
 

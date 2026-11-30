@@ -12,9 +12,15 @@ export interface ClipboardSnapshot {
   html: string;
 }
 
-let savedClipboard: ClipboardSnapshot | null = null;
 let lastActiveApp = '';
 let lastActiveHwnd = '';
+let clipboardOpChain: Promise<unknown> = Promise.resolve();
+
+function enqueueClipboardOp<T>(fn: () => Promise<T>): Promise<T> {
+  const next = clipboardOpChain.then(fn, fn);
+  clipboardOpChain = next.catch(() => undefined);
+  return next;
+}
 
 interface WinWorkerPending {
   resolve: (line: string) => void;
@@ -232,21 +238,23 @@ export function disposeOsBridge(): void {
 }
 
 export function saveClipboardSnapshot(): ClipboardSnapshot {
-  savedClipboard = {
+  return {
     text: clipboard.readText(),
     html: clipboard.readHTML(),
   };
-  return savedClipboard;
 }
 
-export function restoreClipboardSnapshot(): void {
-  if (!savedClipboard) return;
-  if (savedClipboard.html && savedClipboard.text) {
-    clipboard.write({ text: savedClipboard.text, html: savedClipboard.html });
-  } else if (savedClipboard.text) {
-    clipboard.writeText(savedClipboard.text);
+export function restoreClipboardSnapshot(snapshot: ClipboardSnapshot | null): void {
+  if (!snapshot) return;
+  if (snapshot.html && snapshot.text) {
+    clipboard.write({ text: snapshot.text, html: snapshot.html });
+  } else if (snapshot.text) {
+    clipboard.writeText(snapshot.text);
+  } else if (snapshot.html) {
+    clipboard.writeHTML(snapshot.html);
+  } else {
+    clipboard.clear();
   }
-  savedClipboard = null;
 }
 
 export async function getFrontmostAppName(): Promise<string> {
@@ -286,76 +294,80 @@ async function waitForClipboardChange(marker: string, maxWaitMs = 180): Promise<
 }
 
 export async function captureSelectedText(): Promise<{ text: string; sourceApp: string }> {
-  const previous = saveClipboardSnapshot();
-  const marker = `__HONE_EMPTY_${Date.now()}__`;
-  clipboard.writeText(marker);
-  let sourceApp = lastActiveApp || 'Workplace App';
+  return enqueueClipboardOp(async () => {
+    const previous = saveClipboardSnapshot();
+    const marker = `__HONE_EMPTY_${Date.now()}__`;
+    clipboard.writeText(marker);
+    let sourceApp = lastActiveApp || 'Workplace App';
 
-  try {
-    if (process.platform === 'darwin') {
-      sourceApp = await getFrontmostAppName();
-      await execFileAsync('osascript', [
-        '-e',
-        'tell application "System Events" to keystroke "c" using command down',
-      ]);
-    } else if (process.platform === 'win32') {
-      const line = await sendWinWorkerCommand('CAPTURE');
-      sourceApp = parseWinFrontmostLine(line);
+    try {
+      if (process.platform === 'darwin') {
+        sourceApp = await getFrontmostAppName();
+        await execFileAsync('osascript', [
+          '-e',
+          'tell application "System Events" to keystroke "c" using command down',
+        ]);
+      } else if (process.platform === 'win32') {
+        const line = await sendWinWorkerCommand('CAPTURE');
+        sourceApp = parseWinFrontmostLine(line);
+      }
+    } catch {
+      // Accessibility permission might be missing; gracefully fall back
     }
-  } catch {
-    // Accessibility permission might be missing; gracefully fall back
-  }
 
-  const captured = await waitForClipboardChange(marker, 180);
-  restoreClipboardSnapshot();
+    const captured = await waitForClipboardChange(marker, 180);
+    restoreClipboardSnapshot(previous);
 
-  if (!captured || captured === marker) {
-    return { text: previous.text || '', sourceApp };
-  }
+    if (!captured || captured === marker) {
+      return { text: '', sourceApp };
+    }
 
-  return { text: captured, sourceApp };
+    return { text: captured, sourceApp };
+  });
 }
 
 export async function replaceSelectedText(
   newText: string,
   hidePopoverFirst: () => void
 ): Promise<{ replaced: boolean; fallbackCopied: boolean }> {
-  saveClipboardSnapshot();
-  clipboard.writeText(newText);
-  hidePopoverFirst();
-  await sleep(120);
+  return enqueueClipboardOp(async () => {
+    const previous = saveClipboardSnapshot();
+    clipboard.writeText(newText);
+    hidePopoverFirst();
+    await sleep(120);
 
-  try {
-    if (process.platform === 'darwin') {
-      if (lastActiveApp) {
-        await execFileAsync('osascript', [
-          '-e',
-          `tell application "${lastActiveApp.replace(/"/g, '\\"')}" to activate`,
-          '-e',
-          'delay 0.08',
-          '-e',
-          'tell application "System Events" to keystroke "v" using command down',
-        ]);
-      } else {
-        await execFileAsync('osascript', [
-          '-e',
-          'tell application "System Events" to keystroke "v" using command down',
-        ]);
+    try {
+      if (process.platform === 'darwin') {
+        if (lastActiveApp) {
+          await execFileAsync('osascript', [
+            '-e',
+            `tell application "${lastActiveApp.replace(/"/g, '\\"')}" to activate`,
+            '-e',
+            'delay 0.08',
+            '-e',
+            'tell application "System Events" to keystroke "v" using command down',
+          ]);
+        } else {
+          await execFileAsync('osascript', [
+            '-e',
+            'tell application "System Events" to keystroke "v" using command down',
+          ]);
+        }
+        await sleep(220);
+        restoreClipboardSnapshot(previous);
+        return { replaced: true, fallbackCopied: false };
       }
-      await sleep(220);
-      restoreClipboardSnapshot();
-      return { replaced: true, fallbackCopied: false };
+
+      if (process.platform === 'win32') {
+        await sendWinWorkerCommand(`PASTE|${lastActiveHwnd || ''}`);
+        await sleep(150);
+        restoreClipboardSnapshot(previous);
+        return { replaced: true, fallbackCopied: false };
+      }
+    } catch {
+      // Keep newText in clipboard so user can manually paste
     }
 
-    if (process.platform === 'win32') {
-      await sendWinWorkerCommand(`PASTE|${lastActiveHwnd || ''}`);
-      await sleep(150);
-      restoreClipboardSnapshot();
-      return { replaced: true, fallbackCopied: false };
-    }
-  } catch {
-    // Keep newText in clipboard so user can manually paste
-  }
-
-  return { replaced: false, fallbackCopied: true };
+    return { replaced: false, fallbackCopied: true };
+  });
 }

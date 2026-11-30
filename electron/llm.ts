@@ -10,7 +10,7 @@ import type {
   ToneKey,
   TranslateResult,
 } from '../src/types';
-import { maskSensitiveText, restoreSensitiveText } from './privacy';
+import { createPrivacyMasker, type PrivacyMasker } from './privacy';
 import {
   buildExplanationPrompts,
   buildPolishStreamPrompts,
@@ -28,6 +28,39 @@ interface LlmCallParams {
   user: string;
   temperature?: number;
   maxTokens?: number;
+  timeoutMs?: number;
+}
+
+const DEFAULT_JSON_TIMEOUT_MS = 45_000;
+const DEFAULT_STREAM_TOTAL_TIMEOUT_MS = 120_000;
+const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 35_000;
+const DEFAULT_FETCH_MODELS_TIMEOUT_MS = 15_000;
+
+function maskGlossaryTerms(glossary: GlossaryTerm[], masker: PrivacyMasker): GlossaryTerm[] {
+  return glossary.map((g) => ({
+    ...g,
+    term: masker.mask(g.term),
+    note: masker.mask(g.note),
+  }));
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await activeFetch(url, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error(`请求超时（>${Math.round(timeoutMs / 1000)}s）`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 interface StreamCallResult {
@@ -86,7 +119,15 @@ function extractJsonString(raw: string): string {
 }
 
 async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
-  const { provider, apiKey, model, system, user, temperature = 0.3 } = params;
+  const {
+    provider,
+    apiKey,
+    model,
+    system,
+    user,
+    temperature = 0.3,
+    timeoutMs = DEFAULT_JSON_TIMEOUT_MS,
+  } = params;
   const baseUrl = provider.baseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -98,7 +139,9 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
   if (provider.protocol === 'anthropic') {
     headers['x-api-key'] = apiKey;
     headers['anthropic-version'] = '2023-06-01';
-    const res = await activeFetch(`${baseUrl}/messages`, {
+    const res = await fetchWithTimeout(
+      `${baseUrl}/messages`,
+      {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -108,7 +151,9 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
         system,
         messages: [{ role: 'user', content: user }],
       }),
-    });
+      },
+      timeoutMs
+    );
     if (!res.ok) {
       const errBody = await res.text();
       throw new Error(`Anthropic API (${res.status}): ${errBody.slice(0, 240)}`);
@@ -117,7 +162,9 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
     responseText = data.content?.map((c) => c.text || '').join('') || '';
   } else if (provider.protocol === 'gemini') {
     const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await activeFetch(url, {
+    const res = await fetchWithTimeout(
+      url,
+      {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -128,7 +175,9 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
           responseMimeType: 'application/json',
         },
       }),
-    });
+      },
+      timeoutMs
+    );
     if (!res.ok) {
       const errBody = await res.text();
       throw new Error(`Gemini API (${res.status}): ${errBody.slice(0, 240)}`);
@@ -141,7 +190,9 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
     if (apiKey) {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
-    const res = await activeFetch(`${baseUrl}/chat/completions`, {
+    const res = await fetchWithTimeout(
+      `${baseUrl}/chat/completions`,
+      {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -152,7 +203,9 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
           { role: 'user', content: user },
         ],
       }),
-    });
+      },
+      timeoutMs
+    );
     if (!res.ok) {
       const errBody = await res.text();
       throw new Error(`${provider.name} API (${res.status}): ${errBody.slice(0, 240)}`);
@@ -315,7 +368,9 @@ function parseTranslateStreamText(
 async function readSseStream(
   res: Response,
   extractDelta: (jsonPayload: unknown) => string,
-  onDelta: (delta: string) => void
+  onDelta: (delta: string) => void,
+  controller?: AbortController,
+  idleTimeoutMs = DEFAULT_STREAM_IDLE_TIMEOUT_MS
 ): Promise<string> {
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
   if (!res.body || (contentType.includes('application/json') && !contentType.includes('event-stream'))) {
@@ -362,7 +417,18 @@ async function readSseStream(
   };
 
   while (true) {
-    const { done, value } = await reader.read();
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const readPromise = reader.read();
+    const { done, value } = await (idleTimeoutMs > 0
+      ? new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+          idleTimer = setTimeout(() => {
+            controller?.abort();
+            reject(new Error(`流式响应空闲超时（>${Math.round(idleTimeoutMs / 1000)}s）`));
+          }, idleTimeoutMs);
+          readPromise.then(resolve, reject);
+        })
+      : readPromise);
+    if (idleTimer) clearTimeout(idleTimer);
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
     const lines = buffer.split('\n');
@@ -388,6 +454,7 @@ async function callProviderStream(
     user,
     temperature = 0.3,
     maxTokens = 1600,
+    timeoutMs = DEFAULT_STREAM_TOTAL_TIMEOUT_MS,
     onDelta,
   } = params;
   const startedAt = Date.now();
@@ -403,13 +470,17 @@ async function callProviderStream(
     'Content-Type': 'application/json',
     ...(provider.customHeaders || {}),
   };
+  const controller = new AbortController();
+  const totalTimer = setTimeout(() => controller.abort(), timeoutMs);
 
+  try {
   if (provider.protocol === 'anthropic') {
     headers['x-api-key'] = apiKey;
     headers['anthropic-version'] = '2023-06-01';
     const res = await activeFetch(`${baseUrl}/messages`, {
       method: 'POST',
       headers,
+      signal: controller.signal,
       body: JSON.stringify({
         model,
         max_tokens: maxTokens,
@@ -432,7 +503,8 @@ async function callProviderStream(
         }
         return '';
       },
-      trackedOnDelta
+      trackedOnDelta,
+      controller
     );
     const totalMs = Math.max(1, Date.now() - startedAt);
     return { text, ttftMs: ttftMs || totalMs, totalMs };
@@ -443,6 +515,7 @@ async function callProviderStream(
     const res = await activeFetch(url, {
       method: 'POST',
       headers,
+      signal: controller.signal,
       body: JSON.stringify({
         system_instruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: user }] }],
@@ -464,7 +537,8 @@ async function callProviderStream(
         };
         return p.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
       },
-      trackedOnDelta
+      trackedOnDelta,
+      controller
     );
     const totalMs = Math.max(1, Date.now() - startedAt);
     return { text, ttftMs: ttftMs || totalMs, totalMs };
@@ -476,6 +550,7 @@ async function callProviderStream(
   const res = await activeFetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers,
+    signal: controller.signal,
     body: JSON.stringify({
       model,
       temperature,
@@ -499,10 +574,19 @@ async function callProviderStream(
       };
       return p.choices?.[0]?.delta?.content || p.choices?.[0]?.message?.content || '';
     },
-    trackedOnDelta
+    trackedOnDelta,
+    controller
   );
   const totalMs = Math.max(1, Date.now() - startedAt);
   return { text, ttftMs: ttftMs || totalMs, totalMs };
+  } catch (err) {
+    if (controller.signal.aborted && !(err instanceof Error && err.message.includes('超时'))) {
+      throw new Error(`模型响应超时（>${Math.round(timeoutMs / 1000)}s）`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(totalTimer);
+  }
 }
 
 async function simulateStream(
@@ -801,14 +885,18 @@ export async function runPolish(params: {
     return demo;
   }
 
-  const { maskedText, replacements } = maskSensitiveText(params.text, params.enableMasking);
+  const masker = createPrivacyMasker(params.enableMasking);
+  const maskedText = masker.mask(params.text);
+  const maskedRoleProfile = masker.mask(params.roleProfile);
+  const maskedGlossary = maskGlossaryTerms(params.glossary, masker);
+  const maskedTweak = params.tweakInstruction ? masker.mask(params.tweakInstruction) : undefined;
   const { system, user } = buildPolishStreamPrompts({
     text: maskedText,
-    roleProfile: params.roleProfile,
-    glossary: params.glossary,
+    roleProfile: maskedRoleProfile,
+    glossary: maskedGlossary,
     sourceApp: params.sourceApp,
     tone: targetTone,
-    tweakInstruction: params.tweakInstruction,
+    tweakInstruction: maskedTweak,
   });
 
   let accumulated = '';
@@ -825,21 +913,21 @@ export async function runPolish(params: {
       if (params.onStream) {
         const visible = extractVisibleBeforeMeta(accumulated);
         if (visible && !visible.trimStart().startsWith('{') && !visible.trimStart().startsWith('```')) {
-          params.onStream(restoreSensitiveText(visible, replacements));
+          params.onStream(masker.restore(visible));
         }
       }
     },
   });
 
   const { body, meta } = parseDelimitedMetaResponse(streamResult.text);
-  const restoredText = restoreSensitiveText(body, replacements);
+  const restoredText = masker.restore(body);
 
   return {
     variants: [
       {
         tone: targetTone,
         text: restoredText,
-        tipZh: restoreSensitiveText(meta.tipZh || '已按目标口吻优化表达自然度与清晰度。', replacements),
+        tipZh: masker.restore(meta.tipZh || '已按目标口吻优化表达自然度与清晰度。'),
       },
     ],
     issueTags: Array.isArray(meta.issueTags) ? meta.issueTags : [],
@@ -881,18 +969,21 @@ export async function runQuickReply(params: {
     return demo;
   }
 
-  const msgMask = maskSensitiveText(params.receivedMessage, params.enableMasking);
-  const intentMask = maskSensitiveText(params.replyIntent, params.enableMasking);
-  const allReplacements = [...msgMask.replacements, ...intentMask.replacements];
+  const masker = createPrivacyMasker(params.enableMasking);
+  const maskedMessage = masker.mask(params.receivedMessage);
+  const maskedIntent = masker.mask(params.replyIntent);
+  const maskedRoleProfile = masker.mask(params.roleProfile);
+  const maskedGlossary = maskGlossaryTerms(params.glossary, masker);
+  const maskedTweak = params.tweakInstruction ? masker.mask(params.tweakInstruction) : undefined;
 
   const { system, user } = buildQuickReplyStreamPrompts({
-    receivedMessage: msgMask.maskedText,
-    replyIntent: intentMask.maskedText,
-    roleProfile: params.roleProfile,
-    glossary: params.glossary,
+    receivedMessage: maskedMessage,
+    replyIntent: maskedIntent,
+    roleProfile: maskedRoleProfile,
+    glossary: maskedGlossary,
     sourceApp: params.sourceApp,
     tone: targetTone,
-    tweakInstruction: params.tweakInstruction,
+    tweakInstruction: maskedTweak,
   });
 
   let accumulated = '';
@@ -909,7 +1000,7 @@ export async function runQuickReply(params: {
       if (params.onStream) {
         const visible = extractVisibleBeforeMeta(accumulated);
         if (visible && !visible.trimStart().startsWith('{') && !visible.trimStart().startsWith('```')) {
-          params.onStream(restoreSensitiveText(visible, allReplacements));
+          params.onStream(masker.restore(visible));
         }
       }
     },
@@ -920,10 +1011,9 @@ export async function runQuickReply(params: {
     variants: [
       {
         tone: targetTone,
-        text: restoreSensitiveText(body, allReplacements),
-        tipZh: restoreSensitiveText(
-          meta.tipZh || '结合对方上下文与你的回复意图，采用地道自然的职场回复方式。',
-          allReplacements
+        text: masker.restore(body),
+        tipZh: masker.restore(
+          meta.tipZh || '结合对方上下文与你的回复意图，采用地道自然的职场回复方式。'
         ),
       },
     ],
@@ -949,15 +1039,16 @@ export async function runExplain(params: {
     return generateDemoExplanation(params.originalText, params.adoptedText, params.adoptedTone);
   }
 
-  const origMask = maskSensitiveText(params.originalText, params.enableMasking);
-  const adoptedMask = maskSensitiveText(params.adoptedText, params.enableMasking);
-  const allReplacements = [...origMask.replacements, ...adoptedMask.replacements];
+  const masker = createPrivacyMasker(params.enableMasking);
+  const maskedOrig = masker.mask(params.originalText);
+  const maskedAdopted = masker.mask(params.adoptedText);
+  const maskedRoleProfile = masker.mask(params.roleProfile);
 
   const { system, user } = buildExplanationPrompts({
-    originalText: origMask.maskedText,
-    adoptedText: adoptedMask.maskedText,
+    originalText: maskedOrig,
+    adoptedText: maskedAdopted,
     adoptedTone: params.adoptedTone,
-    roleProfile: params.roleProfile,
+    roleProfile: maskedRoleProfile,
   });
 
   const startedAt = Date.now();
@@ -973,11 +1064,14 @@ export async function runExplain(params: {
   return {
     items: (raw.items || []).map((item) => ({
       ...item,
-      originalSpan: restoreSensitiveText(item.originalSpan, allReplacements),
-      revisedSpan: restoreSensitiveText(item.revisedSpan, allReplacements),
-      whyZh: restoreSensitiveText(item.whyZh, allReplacements),
+      originalSpan: masker.restore(item.originalSpan),
+      revisedSpan: masker.restore(item.revisedSpan),
+      whyZh: masker.restore(item.whyZh),
     })),
-    reusablePatterns: raw.reusablePatterns || [],
+    reusablePatterns: (raw.reusablePatterns || []).map((pat) => ({
+      pattern: masker.restore(pat.pattern),
+      usageZh: masker.restore(pat.usageZh),
+    })),
     modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt))}`,
   };
 }
@@ -1016,11 +1110,14 @@ export async function runSummarize(params: {
     return demo;
   }
 
-  const { maskedText, replacements } = maskSensitiveText(params.text, params.enableMasking);
+  const masker = createPrivacyMasker(params.enableMasking);
+  const maskedText = masker.mask(params.text);
+  const maskedRoleProfile = masker.mask(params.roleProfile);
+  const maskedGlossary = maskGlossaryTerms(params.glossary, masker);
   const { system, user } = buildSummarizeStreamPrompts({
     text: maskedText,
-    glossary: params.glossary,
-    roleProfile: params.roleProfile,
+    glossary: maskedGlossary,
+    roleProfile: maskedRoleProfile,
   });
 
   let accumulated = '';
@@ -1037,9 +1134,9 @@ export async function runSummarize(params: {
       if (params.onStream) {
         const parsed = parseSummarizeStreamSections(accumulated);
         params.onStream({
-          tldr: restoreSensitiveText(parsed.tldr, replacements),
-          keyPoints: parsed.keyPoints.map((p) => restoreSensitiveText(p, replacements)),
-          actionItems: parsed.actionItems.map((a) => restoreSensitiveText(a, replacements)),
+          tldr: masker.restore(parsed.tldr),
+          keyPoints: parsed.keyPoints.map((p) => masker.restore(p)),
+          actionItems: parsed.actionItems.map((a) => masker.restore(a)),
         });
       }
     },
@@ -1047,11 +1144,11 @@ export async function runSummarize(params: {
 
   const parsed = parseSummarizeStreamSections(streamResult.text);
   return {
-    tldr: restoreSensitiveText(parsed.tldr || '', replacements),
-    keyPoints: parsed.keyPoints.map((p) => restoreSensitiveText(p, replacements)),
+    tldr: masker.restore(parsed.tldr || ''),
+    keyPoints: parsed.keyPoints.map((p) => masker.restore(p)),
     actionItems:
       parsed.actionItems.length > 0
-        ? parsed.actionItems.map((a) => restoreSensitiveText(a, replacements))
+        ? parsed.actionItems.map((a) => masker.restore(a))
         : ['暂无需你方直接跟进的明确待办'],
     modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
   };
@@ -1090,11 +1187,14 @@ export async function runTranslate(params: {
     return demo;
   }
 
-  const { maskedText, replacements } = maskSensitiveText(params.text, params.enableMasking);
+  const masker = createPrivacyMasker(params.enableMasking);
+  const maskedText = masker.mask(params.text);
+  const maskedRoleProfile = masker.mask(params.roleProfile);
+  const maskedGlossary = maskGlossaryTerms(params.glossary, masker);
   const { system, user } = buildTranslateStreamPrompts({
     text: maskedText,
-    glossary: params.glossary,
-    roleProfile: params.roleProfile,
+    glossary: maskedGlossary,
+    roleProfile: maskedRoleProfile,
     direction,
   });
 
@@ -1114,7 +1214,7 @@ export async function runTranslate(params: {
         if (parsed.translatedText) {
           params.onStream({
             detectedDirection: parsed.detectedDirection,
-            translatedText: restoreSensitiveText(parsed.translatedText, replacements),
+            translatedText: masker.restore(parsed.translatedText),
           });
         }
       }
@@ -1124,7 +1224,7 @@ export async function runTranslate(params: {
   const parsed = parseTranslateStreamText(streamResult.text, direction);
   return {
     detectedDirection: parsed.detectedDirection,
-    translatedText: restoreSensitiveText(parsed.translatedText || '', replacements),
+    translatedText: masker.restore(parsed.translatedText || ''),
     modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
   };
 }
@@ -1136,13 +1236,18 @@ export async function runWeeklyReview(params: {
   model: string;
   temperature: number;
   roleProfile: string;
+  enableMasking?: boolean;
   demoMode: boolean;
 }): Promise<ReviewReport> {
   const polishOnlyRecords = params.records.filter(
     (r) => !r.recordType || r.recordType === 'polish'
   );
+  const sampledRecords = polishOnlyRecords.slice(0, 60);
   const now = new Date();
-  const periodLabel = `最近 ${polishOnlyRecords.length} 条润色语料复盘`;
+  const periodLabel =
+    polishOnlyRecords.length > sampledRecords.length
+      ? `最近 ${sampledRecords.length} 条润色语料复盘（共 ${polishOnlyRecords.length} 条）`
+      : `最近 ${sampledRecords.length} 条润色语料复盘`;
 
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     await new Promise((r) => setTimeout(r, 500));
@@ -1150,7 +1255,7 @@ export async function runWeeklyReview(params: {
       id: `report-${Date.now()}`,
       createdAt: now.toISOString(),
       periodLabel,
-      recordCount: polishOnlyRecords.length,
+      recordCount: sampledRecords.length,
       modelUsed: '体验模式（内置示例）',
       topIssues: [
         {
@@ -1200,11 +1305,18 @@ export async function runWeeklyReview(params: {
     };
   }
 
+  const masker = createPrivacyMasker(Boolean(params.enableMasking));
+  const maskedRecords: PolishRecord[] = sampledRecords.map((r) => ({
+    ...r,
+    originalText: masker.mask(r.originalText),
+    adoptedText: masker.mask(r.adoptedText),
+  }));
   const { system, user } = buildReviewPrompts({
-    records: polishOnlyRecords,
-    roleProfile: params.roleProfile,
+    records: maskedRecords,
+    roleProfile: masker.mask(params.roleProfile),
   });
 
+  const startedAt = Date.now();
   const raw = await callProviderJson<{
     topIssues: ReviewReport['topIssues'];
     phrasebook: ReviewReport['phrasebook'];
@@ -1216,17 +1328,30 @@ export async function runWeeklyReview(params: {
     system,
     user,
     temperature: params.temperature,
+    timeoutMs: 60_000,
   });
 
   return {
     id: `report-${Date.now()}`,
     createdAt: now.toISOString(),
     periodLabel,
-    recordCount: polishOnlyRecords.length,
-    modelUsed: `${params.provider.name} · ${params.model}`,
-    topIssues: raw.topIssues || [],
-    phrasebook: raw.phrasebook || [],
-    nextFocus: raw.nextFocus || [],
+    recordCount: sampledRecords.length,
+    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt))}`,
+    topIssues: (raw.topIssues || []).map((issue) => ({
+      ...issue,
+      title: masker.restore(issue.title),
+      diagnosisZh: masker.restore(issue.diagnosisZh),
+      examples: (issue.examples || []).map((ex) => ({
+        original: masker.restore(ex.original),
+        revised: masker.restore(ex.revised),
+      })),
+    })),
+    phrasebook: (raw.phrasebook || []).map((item) => ({
+      scenario: masker.restore(item.scenario),
+      expression: masker.restore(item.expression),
+      tipZh: masker.restore(item.tipZh),
+    })),
+    nextFocus: (raw.nextFocus || []).map((f) => masker.restore(f)),
   };
 }
 
@@ -1244,6 +1369,7 @@ export async function testProviderConnection(params: {
       system: 'Return strictly {"status":"ok"}',
       user: 'ping',
       temperature: 0,
+      timeoutMs: 20_000,
     });
     return {
       ok: true,
@@ -1273,7 +1399,7 @@ export async function fetchProviderModels(params: {
   try {
     if (provider.protocol === 'gemini') {
       const url = `${baseUrl}/models?key=${encodeURIComponent(apiKey)}`;
-      const res = await activeFetch(url, { headers });
+      const res = await fetchWithTimeout(url, { headers }, DEFAULT_FETCH_MODELS_TIMEOUT_MS);
       if (!res.ok) {
         const errBody = await res.text();
         throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
@@ -1292,7 +1418,7 @@ export async function fetchProviderModels(params: {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
 
-    const res = await activeFetch(`${baseUrl}/models`, { headers });
+    const res = await fetchWithTimeout(`${baseUrl}/models`, { headers }, DEFAULT_FETCH_MODELS_TIMEOUT_MS);
     if (!res.ok) {
       const errBody = await res.text();
       throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);

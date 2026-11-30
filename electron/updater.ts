@@ -1,5 +1,6 @@
 import { app, net, shell } from 'electron';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +9,114 @@ import type { UpdateCheckResult, UpdateProgress } from '../src/types';
 const GITHUB_REPO = 'beepony/hone';
 const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const LATEST_RELEASE_WEB = `https://github.com/${GITHUB_REPO}/releases/latest`;
+const TRUSTED_DOWNLOAD_PREFIX = `https://github.com/${GITHUB_REPO}/releases/download/`;
+const MAX_UPDATE_BYTES = 350 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+
+interface VerifiedUpdateAsset {
+  version: string;
+  assetName: string;
+  downloadUrl: string;
+}
+
+let lastVerifiedUpdate: VerifiedUpdateAsset | null = null;
+
+function isTrustedGitHubDownloadHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === 'github.com' ||
+    host === 'objects.githubusercontent.com' ||
+    host === 'release-assets.githubusercontent.com' ||
+    host.endsWith('.githubusercontent.com')
+  );
+}
+
+function validateTrustedDownloadUrl(rawUrl: string, allowRedirectHost = false): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    throw new Error('更新下载地址格式无效');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('为保障安全，更新仅允许通过 HTTPS 下载');
+  }
+  if (!allowRedirectHost) {
+    if (!parsed.href.startsWith(TRUSTED_DOWNLOAD_PREFIX)) {
+      throw new Error('更新下载地址不在官方 GitHub Release 白名单内');
+    }
+  } else if (!isTrustedGitHubDownloadHost(parsed.hostname)) {
+    throw new Error(`拒绝从非可信域名下载更新：${parsed.hostname}`);
+  }
+  return parsed.href;
+}
+
+function sanitizeUpdateAssetName(rawName: string): string {
+  const base = path.basename(rawName || '').trim();
+  if (!base || base !== rawName.trim() || !/^Hone-[0-9A-Za-z._-]+\.(dmg|exe)$/i.test(base)) {
+    throw new Error('更新包文件名不合法，已中止安装');
+  }
+  return base;
+}
+
+const MAC_UPDATE_SCRIPT = `#!/usr/bin/env bash
+set -euo pipefail
+APP_PID="$1"
+DMG_FILE="$2"
+TARGET_APP="$3"
+LEGACY_APP="$4"
+TMP_DIR="$5"
+BACKUP_APP=""
+MOUNT_DIR=""
+
+cleanup() {
+  if [[ -n "$MOUNT_DIR" && -d "$MOUNT_DIR" ]]; then
+    hdiutil detach "$MOUNT_DIR" -quiet || true
+  fi
+  if [[ -n "$BACKUP_APP" && -d "$BACKUP_APP" && ! -d "$TARGET_APP" ]]; then
+    mv "$BACKUP_APP" "$TARGET_APP" || true
+  fi
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+for _ in $(seq 1 40); do
+  if ! kill -0 "$APP_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 0.25
+done
+
+MOUNT_DIR="$(hdiutil attach "$DMG_FILE" -nobrowse | awk -F'\t' '/\\/Volumes\\// {print $NF; exit}')"
+if [[ -z "$MOUNT_DIR" || ! -d "$MOUNT_DIR/Hone.app" ]]; then
+  exit 1
+fi
+
+STAGED_APP="$TMP_DIR/Hone.app"
+ditto "$MOUNT_DIR/Hone.app" "$STAGED_APP"
+
+if [[ -d "$TARGET_APP" ]]; then
+  BACKUP_APP="\${TARGET_APP}.backup.\$\$"
+  mv "$TARGET_APP" "$BACKUP_APP"
+fi
+
+if mv "$STAGED_APP" "$TARGET_APP"; then
+  if [[ -n "$BACKUP_APP" && -d "$BACKUP_APP" ]]; then
+    rm -rf "$BACKUP_APP"
+    BACKUP_APP=""
+  fi
+  if [[ -n "$LEGACY_APP" && "$LEGACY_APP" != "$TARGET_APP" && -d "$LEGACY_APP" ]]; then
+    rm -rf "$LEGACY_APP"
+  fi
+  open -a "$TARGET_APP"
+else
+  if [[ -n "$BACKUP_APP" && -d "$BACKUP_APP" ]]; then
+    mv "$BACKUP_APP" "$TARGET_APP" || true
+    BACKUP_APP=""
+  fi
+  exit 1
+fi
+`;
 
 interface GitHubReleaseAsset {
   name: string;
@@ -97,6 +206,9 @@ async function checkForUpdatesViaWeb(currentVersion: string): Promise<UpdateChec
     const latestVersion = normalizeVersion(tagName);
     const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
     const { assetName, downloadUrl } = buildExpectedAsset(latestVersion, tagName);
+    if (hasUpdate && assetName && downloadUrl) {
+      lastVerifiedUpdate = { version: latestVersion, assetName, downloadUrl };
+    }
 
     return {
       currentVersion,
@@ -133,6 +245,17 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
       const latestVersion = normalizeVersion(data.tag_name || currentVersion);
       const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
       const asset = pickPlatformAsset(data.assets || []);
+      if (hasUpdate && asset?.name && asset?.browser_download_url) {
+        try {
+          lastVerifiedUpdate = {
+            version: latestVersion,
+            assetName: sanitizeUpdateAssetName(asset.name),
+            downloadUrl: validateTrustedDownloadUrl(asset.browser_download_url),
+          };
+        } catch {
+          lastVerifiedUpdate = null;
+        }
+      }
 
       return {
         currentVersion,
@@ -179,51 +302,97 @@ export async function downloadAndInstallUpdate(params: {
   onProgress: (progress: UpdateProgress) => void;
   onRequestQuit: () => void;
 }): Promise<{ ok: boolean; message: string }> {
-  const { downloadUrl, assetName, onProgress, onRequestQuit } = params;
+  const { onProgress, onRequestQuit } = params;
+  let tmpDir = '';
 
   try {
-    onProgress({ stage: 'downloading', percent: 0, message: `正在下载 ${assetName}…` });
+    const verified = lastVerifiedUpdate;
+    if (!verified) {
+      throw new Error('请先执行检查更新以获取官方版本信息');
+    }
+    if (params.downloadUrl && params.downloadUrl !== verified.downloadUrl) {
+      throw new Error('更新请求地址与已校验的官方发布信息不匹配');
+    }
+    const safeDownloadUrl = validateTrustedDownloadUrl(verified.downloadUrl);
+    const safeAssetName = sanitizeUpdateAssetName(verified.assetName);
 
-    const res = await net.fetch(downloadUrl, {
+    onProgress({ stage: 'downloading', percent: 0, message: `正在下载 ${safeAssetName}…` });
+
+    const controller = new AbortController();
+    const downloadTimer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+    const res = await net.fetch(safeDownloadUrl, {
       headers: { 'User-Agent': `Hone/${app.getVersion()}` },
       redirect: 'follow',
+      signal: controller.signal,
     });
     if (!res.ok || !res.body) {
+      clearTimeout(downloadTimer);
       const msg = `下载失败（HTTP ${res.status}）`;
       onProgress({ stage: 'error', message: msg });
       return { ok: false, message: msg };
     }
+    if (res.url) {
+      validateTrustedDownloadUrl(res.url, true);
+    }
 
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hone-update-'));
-    const filePath = path.join(tmpDir, assetName);
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hone-update-'));
+    const filePath = path.resolve(tmpDir, safeAssetName);
+    if (!filePath.startsWith(path.resolve(tmpDir) + path.sep)) {
+      clearTimeout(downloadTimer);
+      throw new Error('检测到非法更新路径，已中止下载');
+    }
     const totalBytes = Number(res.headers.get('content-length') || 0);
+    if (totalBytes > MAX_UPDATE_BYTES) {
+      clearTimeout(downloadTimer);
+      throw new Error('更新包体积超过安全限制，已中止下载');
+    }
 
-    const fileStream = fs.createWriteStream(filePath);
+    const fileStream = fs.createWriteStream(filePath, { mode: 0o600 });
+    let streamError: Error | null = null;
+    fileStream.on('error', (err) => {
+      streamError = err;
+    });
     const reader = res.body.getReader();
     let received = 0;
     let lastPercent = -1;
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        fileStream.write(Buffer.from(value));
-        received += value.byteLength;
-        if (totalBytes > 0) {
-          const percent = Math.min(99, Math.round((received / totalBytes) * 100));
-          if (percent !== lastPercent) {
-            lastPercent = percent;
-            onProgress({
-              stage: 'downloading',
-              percent,
-              message: `正在下载更新 ${percent}%…`,
-            });
+    try {
+      while (true) {
+        if (streamError) throw streamError;
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          received += value.byteLength;
+          if (received > MAX_UPDATE_BYTES) {
+            controller.abort();
+            throw new Error('更新包体积超过安全限制，已中止下载');
+          }
+          const canContinue = fileStream.write(Buffer.from(value));
+          if (!canContinue) {
+            await once(fileStream, 'drain');
+          }
+          if (totalBytes > 0) {
+            const percent = Math.min(99, Math.round((received / totalBytes) * 100));
+            if (percent !== lastPercent) {
+              lastPercent = percent;
+              onProgress({
+                stage: 'downloading',
+                percent,
+                message: `正在下载更新 ${percent}%…`,
+              });
+            }
           }
         }
       }
+    } finally {
+      clearTimeout(downloadTimer);
     }
 
     await new Promise<void>((resolve, reject) => {
+      if (streamError) {
+        reject(streamError);
+        return;
+      }
       fileStream.on('finish', () => resolve());
       fileStream.on('error', reject);
       fileStream.end();
@@ -244,45 +413,15 @@ export async function downloadAndInstallUpdate(params: {
         : '/Applications/Hone.app';
       const legacyApp = currentApp && currentApp !== targetApp ? currentApp : '';
       const scriptPath = path.join(tmpDir, 'apply-update.sh');
-      const scriptContent = `#!/usr/bin/env bash
-set -euo pipefail
-APP_PID="${process.pid}"
-DMG_FILE=${JSON.stringify(filePath)}
-TARGET_APP=${JSON.stringify(targetApp)}
-LEGACY_APP=${JSON.stringify(legacyApp)}
-TMP_DIR=${JSON.stringify(tmpDir)}
-
-for _ in $(seq 1 40); do
-  if ! kill -0 "$APP_PID" 2>/dev/null; then
-    break
-  fi
-  sleep 0.25
-done
-
-MOUNT_DIR="$(hdiutil attach "$DMG_FILE" -nobrowse | awk -F'\\t' '/\\/Volumes\\// {print $NF; exit}')"
-cleanup() {
-  if [[ -n "\${MOUNT_DIR:-}" && -d "$MOUNT_DIR" ]]; then
-    hdiutil detach "$MOUNT_DIR" -quiet || true
-  fi
-  rm -rf "$TMP_DIR"
-}
-trap cleanup EXIT
-
-if [[ -n "$MOUNT_DIR" && -d "$MOUNT_DIR/Hone.app" ]]; then
-  rm -rf "$TARGET_APP"
-  ditto "$MOUNT_DIR/Hone.app" "$TARGET_APP"
-  xattr -cr "$TARGET_APP" || true
-  if [[ -n "$LEGACY_APP" && -d "$LEGACY_APP" ]]; then
-    rm -rf "$LEGACY_APP"
-  fi
-  open -a "$TARGET_APP"
-fi
-`;
-      fs.writeFileSync(scriptPath, scriptContent, { mode: 0o755 });
-      const child = spawn('/bin/bash', [scriptPath], {
+      fs.writeFileSync(scriptPath, MAC_UPDATE_SCRIPT, { mode: 0o700 });
+      const child = spawn(
+        '/bin/bash',
+        [scriptPath, String(process.pid), filePath, targetApp, legacyApp, tmpDir],
+        {
         detached: true,
         stdio: 'ignore',
-      });
+        }
+      );
       child.unref();
 
       onProgress({ stage: 'restarting', percent: 100, message: '正在应用更新并重启 Hone…' });
@@ -304,6 +443,13 @@ fi
     await shell.openPath(filePath);
     return { ok: true, message: '已下载安装包' };
   } catch (err) {
+    if (tmpDir && fs.existsSync(tmpDir)) {
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // ignore cleanup error
+      }
+    }
     const msg = err instanceof Error ? err.message : '更新安装失败';
     onProgress({ stage: 'error', message: msg });
     return { ok: false, message: msg };
