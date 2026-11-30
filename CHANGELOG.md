@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.21 (2026-11-30)
+
+**English**
+- **Improved**: Unified the top bar and all three main views (Workspace, Corpus, and Review) onto a single `820px` centered grid so the brand lockup, right-side controls, and page content stay cleanly aligned with zero layout shift when switching tabs.
+
+**中文**
+- **优化**：将顶部栏与「工作台」「语料库」「复盘」三个主视图统一为 `820px` 居中单栏栅格，使左上角 Logo、右侧控件与下方内容卡片左右严格对齐，切换标签页时不再出现宽度跳动。
+
 ## v0.2.20 (2026-11-30)
 
 **English**

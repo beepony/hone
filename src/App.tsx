@@ -163,15 +163,15 @@ export function App() {
         className="app-drag relative z-20 flex h-16 shrink-0 items-center"
         style={{
           paddingLeft: isMac
-            ? 'max(92px, calc(50% - 380px))'
-            : 'max(24px, calc(50% - 380px))',
-          paddingRight: 'max(24px, calc(50% - 380px))',
+            ? 'max(92px, calc(50% - 410px))'
+            : 'max(24px, calc(50% - 410px))',
+          paddingRight: 'max(24px, calc(50% - 410px))',
         }}
       >
-        <div className="flex w-full items-center justify-between px-1">
+        <div className="flex w-full items-center justify-between">
           {/* Brand Lockup — woodpecker logo anchored left of Hone wordmark, aligned with workspace */}
           <div className="flex shrink-0 items-center gap-2">
-            <WoodpeckerLogo size={30} className="-ml-1 shrink-0" />
+            <WoodpeckerLogo size={30} className="shrink-0" />
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5">
                 <span className="text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-[#18181B]">
@@ -284,7 +284,7 @@ export function App() {
         <div
           className={
             activeTab === 'playground'
-              ? 'mx-auto flex h-full max-w-[760px] flex-col'
+              ? 'mx-auto flex h-full max-w-[820px] flex-col'
               : 'hidden'
           }
         >
