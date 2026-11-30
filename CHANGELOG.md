@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.9 (2026-11-30)
+
+**English**
+- **Improved**: Unified the double-peck click animation across the macOS menu bar icon, Windows system tray icon, and in-app Hone logo for a consistent tactile experience everywhere.
+
+**中文**
+- **优化**：统一 macOS 菜单栏、Windows 系统托盘与 App 内 Logo 的点击交互动效，点击时均触发一致的轻啄两下动效。
+
 ## v0.2.8 (2026-11-30)
 
 **English**

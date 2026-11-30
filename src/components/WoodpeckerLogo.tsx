@@ -21,7 +21,7 @@ export function WoodpeckerLogo({ size = 26, className = '' }: WoodpeckerLogoProp
       onClick={triggerPeck}
       onMouseEnter={triggerPeck}
       aria-label="Hone Woodpecker Logo"
-      title="点我啄一下"
+      title="点我啄两下"
       className={`app-no-drag inline-flex cursor-pointer items-center justify-center rounded-md p-0.5 text-[#18181B] transition hover:opacity-85 focus:outline-none ${className}`}
     >
       <svg

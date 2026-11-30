@@ -251,31 +251,20 @@ function playTrayPeckAnimation(onDone?: () => void) {
 
   tray.setImage(trayPeckImage);
 
-  if (process.platform === 'darwin') {
-    trayPeckTimers.push(
-      setTimeout(() => {
-        if (tray && trayRestImage) tray.setImage(trayRestImage);
-      }, 105),
-      setTimeout(() => {
-        trayPeckTimers = [];
-        onDone?.();
-      }, 130)
-    );
-    return;
-  }
-
   trayPeckTimers.push(
     setTimeout(() => {
       if (tray && trayRestImage) tray.setImage(trayRestImage);
-    }, 95),
+    }, 90),
     setTimeout(() => {
       if (tray && trayPeckImage) tray.setImage(trayPeckImage);
     }, 175),
     setTimeout(() => {
       if (tray && trayRestImage) tray.setImage(trayRestImage);
+    }, 265),
+    setTimeout(() => {
       trayPeckTimers = [];
       onDone?.();
-    }, 270)
+    }, 285)
   );
 }
 
