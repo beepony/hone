@@ -1,18 +1,12 @@
 !macro customFinishPage
   !ifndef HIDE_RUN_AFTER_FINISH
     Function StartApp
-      ${if} ${isUpdated}
-        StrCpy $1 "--updated"
-      ${else}
-        StrCpy $1 ""
-      ${endif}
-
+      ; Hide the installer window immediately so clicking Finish never appears stuck
+      HideWindow
       SetOutPath "$INSTDIR"
-      ${if} $installMode == "all"
-        Exec '"$WINDIR\explorer.exe" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
-      ${else}
-        Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" $1'
-      ${endif}
+      ; Delegate launch to the signed Windows shell (explorer.exe) so CreateProcess returns
+      ; immediately without blocking the NSIS UI thread during AV/EDR scans or de-elevation
+      Exec '"$WINDIR\explorer.exe" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"'
     FunctionEnd
 
     !define MUI_FINISHPAGE_RUN

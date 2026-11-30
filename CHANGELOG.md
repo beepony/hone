@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.15 (2026-11-30)
+
+**English**
+- **Improved**: Hid the Windows installer Finish window immediately on click and delegated app launch via `explorer.exe` so clicking Finish exits instantly without stalling during AV/EDR scans.
+- **Improved**: Brought the main window to the foreground on ready, eliminated redundant startup disk/DPAPI reads, and deferred the automatic update check by 2.5s for faster startup.
+
+**中文**
+- **优化**：点击 Windows 安装程序「完成」时立即隐藏安装窗口，并通过系统签名的 `explorer.exe` 异步拉起 Hone，避免杀软/EDR 扫描新程序时阻塞安装器关闭。
+- **优化**：主窗口就绪后自动置顶聚焦，减少启动期重复读取配置与密钥解密，并将自动检查更新延后 2.5 秒执行以进一步加快冷启动。
+
 ## v0.2.14 (2026-11-30)
 
 **English**

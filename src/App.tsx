@@ -89,11 +89,16 @@ export function App() {
   useEffect(() => {
     if (view !== 'dashboard') return;
     void honeBridge.getAppVersion().then((v) => setAppVersion(v));
-    void handleCheckUpdates();
+    const updateTimer = window.setTimeout(() => {
+      void handleCheckUpdates();
+    }, 2500);
     const unsubProgress = honeBridge.onUpdateProgress((progress) => {
       setUpdateProgress(progress);
     });
-    return unsubProgress;
+    return () => {
+      window.clearTimeout(updateTimer);
+      unsubProgress();
+    };
   }, [view, handleCheckUpdates]);
 
   useEffect(() => {

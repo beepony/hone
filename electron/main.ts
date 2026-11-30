@@ -103,6 +103,15 @@ function createDashboardWindow(): BrowserWindow {
   }
 
   win.loadURL(getWindowUrl('dashboard'));
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) {
+      win.show();
+      win.focus();
+      if (process.platform === 'win32') {
+        win.moveTop();
+      }
+    }
+  });
   win.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
@@ -183,9 +192,9 @@ async function triggerPopover(mode: PopoverMode) {
   });
 }
 
-function registerShortcuts() {
+function registerShortcuts(initialState?: PersistedState) {
   globalShortcut.unregisterAll();
-  const state = loadState();
+  const state = initialState ?? loadState();
   const polishKey = state.settings.polishShortcut || 'CommandOrControl+Shift+R';
   const summarizeKey = state.settings.summarizeShortcut || 'CommandOrControl+Shift+T';
 
@@ -204,12 +213,12 @@ function registerShortcuts() {
   } catch {
     // Ignore if shortcut is already taken
   }
-  updateTrayMenu();
+  updateTrayMenu(state);
 }
 
-function updateTrayMenu() {
+function updateTrayMenu(initialState?: PersistedState) {
   if (!tray) return;
-  const state = loadState();
+  const state = initialState ?? loadState();
   const polishKey = formatTrayShortcut(
     state.settings.polishShortcut || 'CommandOrControl+Shift+R'
   );
@@ -275,7 +284,7 @@ function playTrayPeckAnimation(onDone?: () => void) {
   );
 }
 
-function createTray() {
+function createTray(initialState?: PersistedState) {
   const trayIconPath =
     process.platform === 'darwin'
       ? path.join(__dirname, '../build/trayTemplate.png')
@@ -295,7 +304,7 @@ function createTray() {
 
   tray = new Tray(img);
   tray.setToolTip('Hone — Words shape worlds');
-  updateTrayMenu();
+  updateTrayMenu(initialState);
 
   if (process.platform === 'darwin') {
     const openMenuAfterPeck = () => {
@@ -581,8 +590,9 @@ if (!gotSingleInstanceLock) {
     }
     registerIpc();
     mainWindow = createDashboardWindow();
-    createTray();
-    registerShortcuts();
+    const initialState = loadState();
+    createTray(initialState);
+    registerShortcuts(initialState);
 
     mainWindow.once('ready-to-show', () => {
       setTimeout(() => {
