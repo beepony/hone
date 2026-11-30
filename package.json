@@ -1,6 +1,6 @@
 {
   "name": "hone",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "description": "Hone your English, one sentence at a time. Polish, translate and summarize anywhere on macOS and Windows.",
   "author": "Hone",
   "main": "dist-electron/main.cjs",
@@ -71,7 +71,8 @@
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
-      "shortcutName": "Hone"
+      "shortcutName": "Hone",
+      "include": "build/installer.nsh"
     }
   },
   "dependencies": {

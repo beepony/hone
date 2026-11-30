@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.13 (2026-11-30)
+
+**English**
+- **Fixed**: Fixed a 60–90 second hang when clicking Finish / Run Hone at the end of the Windows installer by replacing the blocking `StdUtils.ExecShellAsUser` COM launch with an asynchronous launch in `build/installer.nsh`.
+- **Improved**: Deferred hidden popover window pre-warming until after the main window is ready for faster cold startup on Windows.
+
+**中文**
+- **修复**：修复 Windows 安装程序最后一步点击「运行 Hone」时卡顿转圈 60–90 秒的问题（移除阻塞主线程的 `StdUtils.ExecShellAsUser` COM 调用，改为异步直接启动应用）。
+- **优化**：延迟预热隐藏浮窗进程，待主窗口就绪后再初始化，加快 Windows 冷启动速度。
+
 ## v0.2.12 (2026-11-30)
 
 **English**

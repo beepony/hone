@@ -158,6 +158,11 @@ async function triggerPopover(mode: PopoverMode) {
   if (!popoverWindow || popoverWindow.isDestroyed()) {
     popoverWindow = createPopoverWindow();
   }
+  if (popoverWindow.webContents.isLoading()) {
+    await new Promise<void>((resolve) => {
+      popoverWindow?.webContents.once('did-finish-load', () => resolve());
+    });
+  }
 
   const captured = await captureSelectedText();
   const isCapsule = mode === 'polish';
@@ -573,9 +578,16 @@ if (!gotSingleInstanceLock) {
     }
     registerIpc();
     mainWindow = createDashboardWindow();
-    popoverWindow = createPopoverWindow();
     createTray();
     registerShortcuts();
+
+    mainWindow.once('ready-to-show', () => {
+      setTimeout(() => {
+        if (!isQuitting && (!popoverWindow || popoverWindow.isDestroyed())) {
+          popoverWindow = createPopoverWindow();
+        }
+      }, 1500);
+    });
 
     app.on('activate', () => {
       mainWindow?.show();
