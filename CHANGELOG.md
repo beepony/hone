@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.8 (2026-11-30)
+
+**English**
+- **Added**: Interactive peck animation when clicking the menu bar / system tray icon on both macOS and Windows.
+- **Improved**: Unified the new fuller, poised woodpecker logo across every surface—macOS app icon (`icon.icns`), Windows app & installer icon (`icon.ico`), in-app header logo (`WoodpeckerLogo`), web favicon, and GitHub README assets.
+
+**中文**
+- **新增**：点击 macOS 菜单栏与 Windows 系统托盘图标时触发啄木鸟轻啄交互动效。
+- **优化**：全平台及 GitHub 统一替换为新版灵动饱满的啄木鸟 Logo，涵盖 macOS 应用图标（`icon.icns`）、Windows 应用与安装包图标（`icon.ico`）、App 内左上角 Logo、Favicon 及 README 展示图。
+
 ## v0.2.7 (2026-11-30)
 
 **English**

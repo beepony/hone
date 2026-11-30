@@ -38,6 +38,10 @@ const DEV_SERVER_URL = 'http://localhost:5173';
 let mainWindow: BrowserWindow | null = null;
 let popoverWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
+let trayMenu: Menu | null = null;
+let trayRestImage: Electron.NativeImage | null = null;
+let trayPeckImage: Electron.NativeImage | null = null;
+let trayPeckTimers: ReturnType<typeof setTimeout>[] = [];
 let isQuitting = false;
 
 function getWindowUrl(view: 'dashboard' | 'popover'): string {
@@ -225,7 +229,54 @@ function updateTrayMenu() {
       },
     },
   ]);
-  tray.setContextMenu(menu);
+  trayMenu = menu;
+  if (process.platform !== 'darwin') {
+    tray.setContextMenu(menu);
+  }
+}
+
+function clearTrayPeckTimers() {
+  for (const timer of trayPeckTimers) {
+    clearTimeout(timer);
+  }
+  trayPeckTimers = [];
+}
+
+function playTrayPeckAnimation(onDone?: () => void) {
+  clearTrayPeckTimers();
+  if (!tray || !trayRestImage || !trayPeckImage || trayPeckImage.isEmpty()) {
+    onDone?.();
+    return;
+  }
+
+  tray.setImage(trayPeckImage);
+
+  if (process.platform === 'darwin') {
+    trayPeckTimers.push(
+      setTimeout(() => {
+        if (tray && trayRestImage) tray.setImage(trayRestImage);
+      }, 105),
+      setTimeout(() => {
+        trayPeckTimers = [];
+        onDone?.();
+      }, 130)
+    );
+    return;
+  }
+
+  trayPeckTimers.push(
+    setTimeout(() => {
+      if (tray && trayRestImage) tray.setImage(trayRestImage);
+    }, 95),
+    setTimeout(() => {
+      if (tray && trayPeckImage) tray.setImage(trayPeckImage);
+    }, 175),
+    setTimeout(() => {
+      if (tray && trayRestImage) tray.setImage(trayRestImage);
+      trayPeckTimers = [];
+      onDone?.();
+    }, 270)
+  );
 }
 
 function createTray() {
@@ -233,17 +284,36 @@ function createTray() {
     process.platform === 'darwin'
       ? path.join(__dirname, '../build/trayTemplate.png')
       : getAppIconPath();
+  const trayPeckPath =
+    process.platform === 'darwin'
+      ? path.join(__dirname, '../build/trayPeckTemplate.png')
+      : path.join(__dirname, '../build/trayPeck.png');
   const img = nativeImage.createFromPath(trayIconPath);
+  const peckImg = nativeImage.createFromPath(trayPeckPath);
   if (process.platform === 'darwin') {
     img.setTemplateImage(true);
+    peckImg.setTemplateImage(true);
   }
+  trayRestImage = img;
+  trayPeckImage = peckImg;
 
   tray = new Tray(img);
   tray.setToolTip('Hone — Words shape worlds');
   updateTrayMenu();
 
-  if (process.platform !== 'darwin') {
+  if (process.platform === 'darwin') {
+    const openMenuAfterPeck = () => {
+      playTrayPeckAnimation(() => {
+        if (tray && trayMenu) {
+          tray.popUpContextMenu(trayMenu);
+        }
+      });
+    };
+    tray.on('click', openMenuAfterPeck);
+    tray.on('right-click', openMenuAfterPeck);
+  } else {
     tray.on('click', () => {
+      playTrayPeckAnimation();
       if (!mainWindow) return;
       if (mainWindow.isVisible()) {
         mainWindow.focus();

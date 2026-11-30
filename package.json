@@ -1,6 +1,6 @@
 {
   "name": "hone",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "description": "Hone your English, one sentence at a time. Polish, translate and summarize anywhere on macOS and Windows.",
   "author": "Hone",
   "main": "dist-electron/main.cjs",
@@ -31,6 +31,9 @@
       "build/icon.ico",
       "build/trayTemplate.png",
       "build/trayTemplate@2x.png",
+      "build/trayPeckTemplate.png",
+      "build/trayPeckTemplate@2x.png",
+      "build/trayPeck.png",
       "package.json"
     ],
     "mac": {
