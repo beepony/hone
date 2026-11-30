@@ -4,6 +4,7 @@ import { HistoryView } from './components/HistoryView';
 import { HonePanel } from './components/HonePanel';
 import { ReviewView } from './components/ReviewView';
 import { SettingsView } from './components/SettingsView';
+import { ShortcutKeycaps } from './components/ShortcutKeycaps';
 import { WoodpeckerLogo } from './components/WoodpeckerLogo';
 import {
   DEFAULT_SETTINGS,
@@ -249,22 +250,23 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              title="自定义全局快捷键"
-              className="hidden items-center gap-1 rounded-full bg-white/70 px-2.5 py-1 text-[11px] text-[#71717A] ring-1 ring-black/[0.06] transition hover:bg-white hover:text-[#18181B] sm:inline-flex"
+              title="当前全局划词快捷键（点击自定义）"
+              className="hidden h-8 items-center gap-2 rounded-full border border-black/[0.11] bg-white/95 pl-3 pr-2 text-[12px] font-medium text-[#3F3F46] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:border-black/[0.2] hover:bg-white hover:text-[#18181B] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] sm:inline-flex"
             >
-              <span>划词</span>
-              {polishKeys.map((k, idx) => (
-                <span key={idx} className="font-mono font-medium text-[#18181B]">
-                  {k}
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3] shadow-[0_0_0_2px_rgba(0,113,227,0.16)]" />
+                <span>
+                  划词<span className="hidden md:inline">快捷键</span>
                 </span>
-              ))}
+              </span>
+              <ShortcutKeycaps keys={polishKeys} size="sm" variant="pill" />
             </button>
 
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
               title={`偏好与模型设置 (${settingsShortcutLabel})`}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[#52525B] ring-1 ring-black/[0.07] transition hover:bg-white hover:text-[#18181B]"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
             </button>

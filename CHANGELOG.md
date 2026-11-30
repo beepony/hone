@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.10 (2026-11-30)
+
+**English**
+- **Improved**: Redesigned the top-bar shortcut badge with clearer contrast, an active status indicator, and a `划词快捷键` label so the active global shortcut is immediately noticeable.
+- **Fixed**: Replaced inconsistent Unicode modifier glyphs with optically matched SVG keycap icons (`⌘`, `⇧`, `⌥`, `⌃`) inside uniform-height keycaps across the header badge and Settings shortcut recorder for consistent sizing and crisp alignment.
+
+**中文**
+- **优化**：重设计顶部栏划词快捷键提示胶囊，增强边框与背景对比度、加入状态指示点与「划词快捷键」标签，让当前快捷键一目了然。
+- **修复**：使用光学尺寸一致的矢量按键图标（`⌘`、`⇧`、`⌥`、`⌃`）配合统一高度的独立键帽，解决顶部提示与设置页中快捷键符号大小不一、基线未对齐的问题。
+
 ## v0.2.9 (2026-11-30)
 
 **English**

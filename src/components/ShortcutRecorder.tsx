@@ -1,6 +1,7 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatShortcutKeys } from '../constants/presets';
+import { ShortcutKeycaps } from './ShortcutKeycaps';
 
 interface ShortcutRecorderProps {
   value: string;
@@ -74,11 +75,7 @@ export function ShortcutRecorder({ value, defaultValue, onChange }: ShortcutReco
         {recording ? (
           <span className="animate-pulse">请按下组合键…</span>
         ) : (
-          keys.map((k, idx) => (
-            <span key={idx} className="kbd-cap">
-              {k}
-            </span>
-          ))
+          <ShortcutKeycaps keys={keys} size="md" variant="recorder" />
         )}
       </button>
 
