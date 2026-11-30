@@ -57,11 +57,23 @@ Download the latest build from [Releases](../../releases).
 - **macOS** — `Hone-x.y.z-mac-arm64.dmg` (Apple silicon) or `Hone-x.y.z-mac-x64.dmg` (Intel). Drag Hone into Applications.
 - **Windows** — `Hone-x.y.z-win-x64-setup.exe`.
 
-The macOS build isn't notarized. If it won't open, right-click Hone.app and choose Open, or run:
+**macOS says Hone is "damaged" or from an "unidentified developer"?**
 
-```bash
-xattr -cr /Applications/Hone.app
-```
+The macOS build isn't notarized by Apple yet, so Gatekeeper may block it on first launch. Use either method below:
+
+- **Method 1 (Recommended — clear the quarantine flag in Terminal)**:
+  1. Make sure you have dragged `Hone.app` into the **Applications** folder.
+  2. Open macOS's built-in **Terminal** app: press `⌘ + Space` to open Spotlight, type `Terminal`, and press Enter (or open **Finder → Applications → Utilities → Terminal**).
+  3. Paste and run the following command in Terminal:
+     ```bash
+     xattr -cr /Applications/Hone.app
+     ```
+  4. Launch Hone normally.
+
+- **Method 2 (Right-click Open in Finder)**:
+  1. Open **Finder** and go to **Applications** in the sidebar.
+  2. Locate `Hone.app`, right-click (or `Control`-click) it, choose **Open**, and click **Open** again in the dialog.
+  3. If macOS still blocks it, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**, or use Method 1 above.
 
 To replace text in other apps, allow Hone under System Settings → Privacy & Security → Accessibility.
 

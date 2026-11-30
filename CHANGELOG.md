@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.12 (2026-11-30)
+
+**English**
+- **Docs**: Expanded macOS first-launch installation instructions in `README.md` and `README.zh-CN.md` with step-by-step Terminal and Finder guidance for unnotarized builds.
+
+**中文**
+- **文档**：完善 `README.md` 与 `README.zh-CN.md` 中 macOS 首次打开未公证应用的详细图文步骤，补充终端（Terminal）打开方式与访达（Finder）操作路径。
+
 ## v0.2.11 (2026-11-30)
 
 **English**
