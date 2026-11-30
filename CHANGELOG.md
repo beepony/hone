@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.1 (2026-11-30)
+
+**English**
+- **Docs**: Polished both Chinese (`README.md`) and English (`README.en.md`) documentation for clearer, more natural, and respectful product copy following Humanizer-zh editing principles.
+
+**中文**
+- **文档**：参考 Humanizer-zh 规范重新润色中英文 README（`README.md` 与 `README.en.md`），去除生硬的翻译腔与说教感，使产品介绍更自然、清晰、克制。
+
 ## v0.3.0 (2026-11-30)
 
 **English**
