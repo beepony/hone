@@ -1,4 +1,4 @@
-import { app, shell } from 'electron';
+import { app, net, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -58,7 +58,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
-    const res = await fetch(LATEST_RELEASE_API, {
+    const res = await net.fetch(LATEST_RELEASE_API, {
       headers: {
         Accept: 'application/vnd.github+json',
         'User-Agent': `Hone/${currentVersion}`,
@@ -123,7 +123,7 @@ export async function downloadAndInstallUpdate(params: {
   try {
     onProgress({ stage: 'downloading', percent: 0, message: `正在下载 ${assetName}…` });
 
-    const res = await fetch(downloadUrl, {
+    const res = await net.fetch(downloadUrl, {
       headers: { 'User-Agent': `Hone/${app.getVersion()}` },
       redirect: 'follow',
     });

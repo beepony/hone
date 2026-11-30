@@ -27,6 +27,24 @@ interface LlmCallParams {
   temperature?: number;
 }
 
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+let activeFetch: FetchLike = (input, init) => globalThis.fetch(input, init);
+
+export function setLlmFetch(fetchImpl: FetchLike): void {
+  activeFetch = fetchImpl;
+}
+
+function formatFetchError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const cause = (err as Error & { cause?: unknown }).cause;
+  if (cause instanceof Error && cause.message && !err.message.includes(cause.message)) {
+    const code = (cause as Error & { code?: string }).code;
+    return code ? `${err.message} (${code}: ${cause.message})` : `${err.message} (${cause.message})`;
+  }
+  return err.message;
+}
+
 function extractJsonString(raw: string): string {
   const trimmed = raw.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -54,7 +72,7 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
   if (provider.protocol === 'anthropic') {
     headers['x-api-key'] = apiKey;
     headers['anthropic-version'] = '2023-06-01';
-    const res = await fetch(`${baseUrl}/messages`, {
+    const res = await activeFetch(`${baseUrl}/messages`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -73,7 +91,7 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
     responseText = data.content?.map((c) => c.text || '').join('') || '';
   } else if (provider.protocol === 'gemini') {
     const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
+    const res = await activeFetch(url, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -97,7 +115,7 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
     if (apiKey) {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
-    const res = await fetch(`${baseUrl}/chat/completions`, {
+    const res = await activeFetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -631,7 +649,7 @@ export async function testProviderConnection(params: {
     return {
       ok: false,
       latencyMs: Date.now() - start,
-      message: err instanceof Error ? err.message : String(err),
+      message: formatFetchError(err),
     };
   }
 }
@@ -650,7 +668,7 @@ export async function fetchProviderModels(params: {
   try {
     if (provider.protocol === 'gemini') {
       const url = `${baseUrl}/models?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, { headers });
+      const res = await activeFetch(url, { headers });
       if (!res.ok) {
         const errBody = await res.text();
         throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
@@ -669,7 +687,7 @@ export async function fetchProviderModels(params: {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
 
-    const res = await fetch(`${baseUrl}/models`, { headers });
+    const res = await activeFetch(`${baseUrl}/models`, { headers });
     if (!res.ok) {
       const errBody = await res.text();
       throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
@@ -695,7 +713,7 @@ export async function fetchProviderModels(params: {
     return {
       ok: false,
       models: [],
-      message: `拉取模型失败：${err instanceof Error ? err.message : String(err)}`,
+      message: `拉取模型失败：${formatFetchError(err)}`,
     };
   }
 }

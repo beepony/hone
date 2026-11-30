@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.14 (2026-11-30)
+
+**English**
+- **Fixed**: Switched LLM API requests and update checks in Electron's main process from Node's `fetch` to Electron's `net.fetch` so Windows system proxies, VPNs, and OS root certificates are automatically respected (fixes `fetch failed` errors when testing connections or fetching models on Windows).
+- **Improved**: Included underlying network error causes when a request fails for clearer troubleshooting.
+
+**中文**
+- **修复**：将 Electron 主进程中的模型接口请求与更新检查从 Node 原生 `fetch` 切换为 Electron `net.fetch`，自动遵循 Windows 系统代理、VPN 与系统根证书，修复 Windows 上拉取模型与测试连通性报 `fetch failed` 的问题。
+- **优化**：请求失败时附带底层网络错误原因，便于快速排查。
+
 ## v0.2.13 (2026-11-30)
 
 **English**

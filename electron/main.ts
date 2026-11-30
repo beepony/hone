@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  net,
   screen,
   shell,
   Tray,
@@ -26,6 +27,7 @@ import {
   runSummarize,
   runTranslate,
   runWeeklyReview,
+  setLlmFetch,
   testProviderConnection,
 } from './llm';
 import { captureSelectedText, replaceSelectedText } from './osBridge';
@@ -566,6 +568,7 @@ if (!gotSingleInstanceLock) {
   });
 
   app.whenReady().then(() => {
+    setLlmFetch((input, init) => net.fetch(input, init));
     if (process.platform === 'win32') {
       app.setAppUserModelId('com.hone.desktop');
       Menu.setApplicationMenu(null);
