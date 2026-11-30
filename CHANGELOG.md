@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.2 (2026-11-30)
+
+**English**
+- **Improved**: Slimmed and restructured polish, reply, translate, and summarize system prompts by ~40–55% with 100% static prefixes to maximize DeepSeek / LLM Prompt Cache hits and lower Time-to-First-Token (TTFT).
+- **Improved**: Detected translation language direction locally and removed the `DIR:` header line so translated tokens stream onto the screen from the very first token.
+- **Added**: Displayed real-time TTFT and total latency (`首字 X.Xs · 共 X.Xs`) alongside the active model in the footer for transparent performance visibility.
+
+**中文**
+- **优化**：精简润色、回复、翻译与总结的系统提示词约 40–55%，并将动态上下文（应用来源、目标口吻）移出系统提示词，使 DeepSeek 等模型的前缀缓存命中率提升至 100%，降低首字延迟（TTFT）与 Token 消耗。
+- **优化**：翻译改为本地瞬间判断中英方向并移除首行 `DIR:` 协议，首个 Token 返回即刻流式上屏。
+- **新增**：在结果底部实时展示首字耗时与总耗时（如 `首字 0.7s · 共 1.5s`），直观区分模型速度与网络耗时。
+
 ## v0.3.1 (2026-11-30)
 
 **English**

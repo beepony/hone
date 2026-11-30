@@ -27,6 +27,30 @@ interface LlmCallParams {
   system: string;
   user: string;
   temperature?: number;
+  maxTokens?: number;
+}
+
+interface StreamCallResult {
+  text: string;
+  ttftMs: number;
+  totalMs: number;
+}
+
+function formatLatencySuffix(totalMs: number, ttftMs?: number): string {
+  const totalSec = (totalMs / 1000).toFixed(1);
+  if (typeof ttftMs === 'number' && ttftMs > 0) {
+    const ttftSec = (ttftMs / 1000).toFixed(1);
+    return `首字 ${ttftSec}s · 共 ${totalSec}s`;
+  }
+  return `${totalSec}s`;
+}
+
+function detectTranslationDirection(text: string): 'en_to_zh' | 'zh_to_en' {
+  const cjkCount = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  const latinCount = (text.match(/[A-Za-z]/g) || []).length;
+  if (cjkCount === 0) return 'en_to_zh';
+  if (latinCount === 0) return 'zh_to_en';
+  return cjkCount * 3 >= latinCount ? 'zh_to_en' : 'en_to_zh';
 }
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -355,8 +379,25 @@ async function readSseStream(
 
 async function callProviderStream(
   params: LlmCallParams & { onDelta: (delta: string) => void }
-): Promise<string> {
-  const { provider, apiKey, model, system, user, temperature = 0.3, onDelta } = params;
+): Promise<StreamCallResult> {
+  const {
+    provider,
+    apiKey,
+    model,
+    system,
+    user,
+    temperature = 0.3,
+    maxTokens = 1600,
+    onDelta,
+  } = params;
+  const startedAt = Date.now();
+  let ttftMs = 0;
+  const trackedOnDelta = (delta: string) => {
+    if (!ttftMs && delta) {
+      ttftMs = Math.max(1, Date.now() - startedAt);
+    }
+    onDelta(delta);
+  };
   const baseUrl = provider.baseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -371,7 +412,7 @@ async function callProviderStream(
       headers,
       body: JSON.stringify({
         model,
-        max_tokens: 2400,
+        max_tokens: maxTokens,
         temperature,
         stream: true,
         system,
@@ -382,7 +423,7 @@ async function callProviderStream(
       const errBody = await res.text();
       throw new Error(`Anthropic API (${res.status}): ${errBody.slice(0, 240)}`);
     }
-    return readSseStream(
+    const text = await readSseStream(
       res,
       (payload) => {
         const p = payload as { type?: string; delta?: { type?: string; text?: string } };
@@ -391,8 +432,10 @@ async function callProviderStream(
         }
         return '';
       },
-      onDelta
+      trackedOnDelta
     );
+    const totalMs = Math.max(1, Date.now() - startedAt);
+    return { text, ttftMs: ttftMs || totalMs, totalMs };
   }
 
   if (provider.protocol === 'gemini') {
@@ -405,6 +448,7 @@ async function callProviderStream(
         contents: [{ role: 'user', parts: [{ text: user }] }],
         generationConfig: {
           temperature,
+          maxOutputTokens: maxTokens,
         },
       }),
     });
@@ -412,7 +456,7 @@ async function callProviderStream(
       const errBody = await res.text();
       throw new Error(`Gemini API (${res.status}): ${errBody.slice(0, 240)}`);
     }
-    return readSseStream(
+    const text = await readSseStream(
       res,
       (payload) => {
         const p = payload as {
@@ -420,8 +464,10 @@ async function callProviderStream(
         };
         return p.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
       },
-      onDelta
+      trackedOnDelta
     );
+    const totalMs = Math.max(1, Date.now() - startedAt);
+    return { text, ttftMs: ttftMs || totalMs, totalMs };
   }
 
   if (apiKey) {
@@ -433,6 +479,7 @@ async function callProviderStream(
     body: JSON.stringify({
       model,
       temperature,
+      max_tokens: maxTokens,
       stream: true,
       messages: [
         { role: 'system', content: system },
@@ -444,7 +491,7 @@ async function callProviderStream(
     const errBody = await res.text();
     throw new Error(`${provider.name} API (${res.status}): ${errBody.slice(0, 240)}`);
   }
-  return readSseStream(
+  const text = await readSseStream(
     res,
     (payload) => {
       const p = payload as {
@@ -452,8 +499,10 @@ async function callProviderStream(
       };
       return p.choices?.[0]?.delta?.content || p.choices?.[0]?.message?.content || '';
     },
-    onDelta
+    trackedOnDelta
   );
+  const totalMs = Math.max(1, Date.now() - startedAt);
+  return { text, ttftMs: ttftMs || totalMs, totalMs };
 }
 
 async function simulateStream(
@@ -763,13 +812,14 @@ export async function runPolish(params: {
   });
 
   let accumulated = '';
-  const rawFull = await callProviderStream({
+  const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    maxTokens: 1024,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -781,7 +831,7 @@ export async function runPolish(params: {
     },
   });
 
-  const { body, meta } = parseDelimitedMetaResponse(rawFull);
+  const { body, meta } = parseDelimitedMetaResponse(streamResult.text);
   const restoredText = restoreSensitiveText(body, replacements);
 
   return {
@@ -793,7 +843,7 @@ export async function runPolish(params: {
       },
     ],
     issueTags: Array.isArray(meta.issueTags) ? meta.issueTags : [],
-    modelUsed: `${params.provider.name} · ${params.model}`,
+    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
     recommendedTone: inferRecommendedTone(params.sourceApp),
   };
 }
@@ -846,13 +896,14 @@ export async function runQuickReply(params: {
   });
 
   let accumulated = '';
-  const rawFull = await callProviderStream({
+  const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    maxTokens: 1024,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -864,7 +915,7 @@ export async function runQuickReply(params: {
     },
   });
 
-  const { body, meta } = parseDelimitedMetaResponse(rawFull);
+  const { body, meta } = parseDelimitedMetaResponse(streamResult.text);
   return {
     variants: [
       {
@@ -876,7 +927,7 @@ export async function runQuickReply(params: {
         ),
       },
     ],
-    modelUsed: `${params.provider.name} · ${params.model}`,
+    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
     recommendedTone: inferRecommendedTone(params.sourceApp),
   };
 }
@@ -909,6 +960,7 @@ export async function runExplain(params: {
     roleProfile: params.roleProfile,
   });
 
+  const startedAt = Date.now();
   const raw = await callProviderJson<Omit<ExplanationResult, 'modelUsed'>>({
     provider: params.provider,
     apiKey: params.apiKey,
@@ -926,7 +978,7 @@ export async function runExplain(params: {
       whyZh: restoreSensitiveText(item.whyZh, allReplacements),
     })),
     reusablePatterns: raw.reusablePatterns || [],
-    modelUsed: `${params.provider.name} · ${params.model}`,
+    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt))}`,
   };
 }
 
@@ -972,13 +1024,14 @@ export async function runSummarize(params: {
   });
 
   let accumulated = '';
-  const rawFull = await callProviderStream({
+  const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    maxTokens: 1600,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -992,7 +1045,7 @@ export async function runSummarize(params: {
     },
   });
 
-  const parsed = parseSummarizeStreamSections(rawFull);
+  const parsed = parseSummarizeStreamSections(streamResult.text);
   return {
     tldr: restoreSensitiveText(parsed.tldr || '', replacements),
     keyPoints: parsed.keyPoints.map((p) => restoreSensitiveText(p, replacements)),
@@ -1000,7 +1053,7 @@ export async function runSummarize(params: {
       parsed.actionItems.length > 0
         ? parsed.actionItems.map((a) => restoreSensitiveText(a, replacements))
         : ['暂无需你方直接跟进的明确待办'],
-    modelUsed: `${params.provider.name} · ${params.model}`,
+    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
   };
 }
 
@@ -1016,9 +1069,7 @@ export async function runTranslate(params: {
   demoMode: boolean;
   onStream?: (partial: { detectedDirection: 'en_to_zh' | 'zh_to_en'; translatedText: string }) => void;
 }): Promise<TranslateResult> {
-  const fallbackDirection: 'en_to_zh' | 'zh_to_en' = /[\u4e00-\u9fa5]/.test(params.text)
-    ? 'zh_to_en'
-    : 'en_to_zh';
+  const direction = detectTranslationDirection(params.text);
 
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     const demo = generateDemoTranslate(params.text);
@@ -1044,20 +1095,22 @@ export async function runTranslate(params: {
     text: maskedText,
     glossary: params.glossary,
     roleProfile: params.roleProfile,
+    direction,
   });
 
   let accumulated = '';
-  const rawFull = await callProviderStream({
+  const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    maxTokens: 2048,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
-        const parsed = parseTranslateStreamText(accumulated, fallbackDirection);
+        const parsed = parseTranslateStreamText(accumulated, direction);
         if (parsed.translatedText) {
           params.onStream({
             detectedDirection: parsed.detectedDirection,
@@ -1068,11 +1121,11 @@ export async function runTranslate(params: {
     },
   });
 
-  const parsed = parseTranslateStreamText(rawFull, fallbackDirection);
+  const parsed = parseTranslateStreamText(streamResult.text, direction);
   return {
     detectedDirection: parsed.detectedDirection,
     translatedText: restoreSensitiveText(parsed.translatedText || '', replacements),
-    modelUsed: `${params.provider.name} · ${params.model}`,
+    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
   };
 }
 
