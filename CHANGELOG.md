@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.8 (2026-11-30)
+
+**English**
+- **Improved**: Made the Workspace input editor and main output cards vertically responsive when the app window is stretched taller, eliminating the large empty gap above the footer bar.
+- **Improved**: Pinned Settings save confirmation notices as a floating bottom-center toast inside the Settings sheet so feedback is always visible regardless of scroll position or window height.
+- **Improved**: Added tactile press, brief saving spinner, and animated emerald `已保存` confirmation states to Settings save buttons so every save click gives immediate visual feedback.
+
+**中文**
+- **优化**：工作台原文输入框与主结果卡片支持随窗口拉高自适应纵向延展，消除拉长窗口后底部出现大块空白的问题。
+- **优化**：将设置页保存提示改为固定悬浮在设置弹窗底部居中的 Toast，不再固定在滚动内容最顶部，滚动到任意位置点击保存都能清晰看到提示。
+- **优化**：为设置页保存按钮新增按压反馈、短暂「保存中」加载态及绿色勾选「已保存」动效，每次点击保存均有明确动画与提示反馈。
+
 ## v0.3.7 (2026-11-30)
 
 **English**

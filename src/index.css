@@ -125,6 +125,40 @@
   animation: woodpecker-peck 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes settings-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.settings-toast-in {
+  animation: settings-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes save-check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.save-check-pop {
+  animation: save-check-pop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

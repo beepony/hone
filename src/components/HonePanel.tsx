@@ -953,8 +953,10 @@ export function HonePanel({
 
       {/* Scrollable Body */}
       <div
-        className={`flex-1 space-y-4 overflow-y-auto ${
-          variant === 'popover' ? 'px-4 py-3.5' : 'px-1 py-1'
+        className={`flex-1 overflow-y-auto ${
+          variant === 'popover'
+            ? 'space-y-4 px-4 py-3.5'
+            : 'flex flex-col gap-4 px-1 py-1'
         }`}
       >
         {/* Input Area */}
@@ -962,7 +964,7 @@ export function HonePanel({
           className={`transition ${
             variant === 'popover'
               ? 'rounded-2xl border border-black/[0.065] bg-white/95 px-3.5 py-3 focus-within:border-[#0071E3]/40'
-              : 'rounded-2xl border border-black/[0.06] bg-white/80 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-black/[0.15] focus-within:bg-white'
+              : 'flex min-h-[146px] flex-[1_1_0%] max-h-[34vh] flex-col rounded-2xl border border-black/[0.06] bg-white/80 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-black/[0.15] focus-within:bg-white'
           }`}
         >
           <div className="mb-1.5 flex items-center justify-between">
@@ -1012,7 +1014,7 @@ export function HonePanel({
                 : '输入或粘贴需要总结或翻译的原文…'
             }
             className={`w-full resize-none bg-transparent leading-[1.65] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none ${
-              variant === 'popover' ? 'text-[13.5px]' : 'text-[15px]'
+              variant === 'popover' ? 'text-[13.5px]' : 'min-h-[76px] flex-1 text-[15px]'
             }`}
           />
           {(inputText.length > 0 || clearedDraft) && (
@@ -1095,7 +1097,13 @@ export function HonePanel({
 
         {/* POLISH VIEW — Apple Writing Tools Style: Tone Rail + Focused Hero Stage */}
         {mode === 'polish' && (
-          <div className="space-y-3">
+          <div
+            className={
+              variant === 'popover'
+                ? 'space-y-3'
+                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+            }
+          >
             {polishLoading && !polishResult && (
               polishStreamText ? (
                 <div
@@ -1133,7 +1141,13 @@ export function HonePanel({
             )}
 
             {polishResult && (
-              <div className="space-y-3">
+              <div
+                className={
+                  variant === 'popover'
+                    ? 'space-y-3'
+                    : 'flex flex-1 flex-col gap-3'
+                }
+              >
                 {/* Full-width Slim 4-Tone Segmented Control — aligned with output card edges */}
                 <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1">
                   {TONE_ORDER.map((toneKey) => {
@@ -1214,11 +1228,17 @@ export function HonePanel({
 
                 {/* Hero Editorial Output Stage */}
                 {!polishLoading && selectedVariant && (
-                  <div className="space-y-3">
+                  <div
+                    className={
+                      variant === 'popover'
+                        ? 'space-y-3'
+                        : 'flex flex-1 flex-col gap-3'
+                    }
+                  >
                     {/* Polished Text Output Card (Result + Secondary Refinement + Copy) */}
                     <div
                       className={`apple-card rounded-2xl bg-white ${
-                        variant === 'popover' ? 'p-4' : 'p-6'
+                        variant === 'popover' ? 'p-4' : 'flex flex-1 flex-col p-6'
                       }`}
                     >
                       <div className="mb-3 flex items-center justify-between gap-2">
@@ -1241,7 +1261,7 @@ export function HonePanel({
                         </button>
                       </div>
 
-                      <div className="py-1">
+                      <div className={variant === 'popover' ? 'py-1' : 'flex-1 py-1'}>
                         {showDiff ? (
                           <DiffView
                             original={inputText.trim()}
@@ -1374,7 +1394,13 @@ export function HonePanel({
 
         {/* QUICK REPLY VIEW */}
         {mode === 'reply' && (
-          <div className="space-y-3">
+          <div
+            className={
+              variant === 'popover'
+                ? 'space-y-3'
+                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+            }
+          >
             {/* Reply Intent Input Card */}
             <div
               className={`transition ${
@@ -1559,7 +1585,7 @@ export function HonePanel({
             {!replyLoading && selectedReplyVariant && (
               <div
                 className={`apple-card rounded-2xl bg-white ${
-                  variant === 'popover' ? 'p-4' : 'p-6'
+                  variant === 'popover' ? 'p-4' : 'flex flex-1 flex-col p-6'
                 }`}
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
@@ -1643,7 +1669,13 @@ export function HonePanel({
 
         {/* SUMMARIZE VIEW */}
         {mode === 'summarize' && (
-          <div className="space-y-3">
+          <div
+            className={
+              variant === 'popover'
+                ? 'space-y-3'
+                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+            }
+          >
             {summarizeLoading && !activeSummarize && (
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
@@ -1652,7 +1684,11 @@ export function HonePanel({
             )}
 
             {activeSummarize && (
-              <div className="apple-card space-y-3 rounded-2xl bg-white p-4">
+              <div
+                className={`apple-card space-y-3 rounded-2xl bg-white p-4 ${
+                  variant === 'popover' ? '' : 'flex-1'
+                }`}
+              >
                 <div className="rounded-2xl border border-[#0071E3]/20 bg-[#0071E3]/[0.04] p-3.5">
                   <div className="mb-1 flex items-center justify-between text-[11.5px] font-semibold text-[#0071E3]">
                     <span>一句话结论（TL;DR）</span>
@@ -1744,7 +1780,13 @@ export function HonePanel({
 
         {/* TRANSLATE VIEW */}
         {mode === 'translate' && (
-          <div className="space-y-3">
+          <div
+            className={
+              variant === 'popover'
+                ? 'space-y-3'
+                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+            }
+          >
             {translateLoading && !activeTranslate?.translatedText && (
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
@@ -1753,7 +1795,11 @@ export function HonePanel({
             )}
 
             {activeTranslate && activeTranslate.translatedText && (
-              <div className="apple-card rounded-2xl bg-white p-4">
+              <div
+                className={`apple-card rounded-2xl bg-white p-4 ${
+                  variant === 'popover' ? '' : 'flex flex-1 flex-col'
+                }`}
+              >
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-[11.5px] font-medium text-[#6E6E73]">
                     {activeTranslate.detectedDirection === 'en_to_zh'
@@ -1764,7 +1810,11 @@ export function HonePanel({
                     {translateLoading ? '流式翻译中…' : translateResult?.modelUsed}
                   </span>
                 </div>
-                <div className="whitespace-pre-wrap text-[13.5px] leading-[1.7] text-[#1D1D1F]">
+                <div
+                  className={`whitespace-pre-wrap text-[13.5px] leading-[1.7] text-[#1D1D1F] ${
+                    variant === 'popover' ? '' : 'flex-1'
+                  }`}
+                >
                   {activeTranslate.translatedText}
                   {translateLoading && (
                     <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />

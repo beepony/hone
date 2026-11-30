@@ -69,7 +69,16 @@ export function SettingsView({
   const [testStatus, setTestStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [fetchingModels, setFetchingModels] = useState(false);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [savingProvider, setSavingProvider] = useState(false);
+  const [justSavedProvider, setJustSavedProvider] = useState(false);
+  const [savingCustom, setSavingCustom] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<{
+    id: number;
+    message: string;
+    tone: 'success' | 'warning';
+  } | null>(null);
+  const savedNoticeTimerRef = useRef<number | null>(null);
+  const justSavedTimerRef = useRef<number | null>(null);
 
   const [newTerm, setNewTerm] = useState('');
   const [newTermNote, setNewTermNote] = useState('');
@@ -97,12 +106,24 @@ export function SettingsView({
       if (roleUndoTimerRef.current !== null) {
         window.clearTimeout(roleUndoTimerRef.current);
       }
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
+      }
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
     };
   }, []);
 
-  const flashSaved = (msg: string) => {
-    setSavedNotice(msg);
-    setTimeout(() => setSavedNotice(null), 3200);
+  const flashSaved = (message: string, tone: 'success' | 'warning' = 'success') => {
+    if (savedNoticeTimerRef.current !== null) {
+      window.clearTimeout(savedNoticeTimerRef.current);
+    }
+    setSavedNotice({ id: Date.now(), message, tone });
+    savedNoticeTimerRef.current = window.setTimeout(() => {
+      setSavedNotice(null);
+      savedNoticeTimerRef.current = null;
+    }, 3200);
   };
 
   const handleSelectProvider = (p: ProviderConfig) => {
@@ -111,76 +132,98 @@ export function SettingsView({
     setIsEditingKey(false);
     setModelsDraft(p.models.join(', '));
     setTestStatus(null);
+    setJustSavedProvider(false);
   };
 
   const handleSaveProvider = async () => {
-    if (!activeProvider) return;
-    const hasNewKey = Boolean(apiKeyDraft.trim());
-    if (hasNewKey) {
-      await honeBridge.setProviderApiKey(activeProvider.id, apiKeyDraft.trim());
-    }
-    const parsedModels = modelsDraft
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const finalModels = parsedModels.length ? parsedModels : activeProvider.models;
-
-    const nextProviders = state.providers.map((p) =>
-      p.id === activeProvider.id
-        ? {
-            ...p,
-            models: finalModels,
-            hasApiKey: hasNewKey ? true : p.hasApiKey,
-            connectionStatus: hasNewKey ? ('untested' as const) : p.connectionStatus,
-            lastTestError: hasNewKey ? undefined : p.lastTestError,
-          }
-        : p
-    );
-
-    const nextRoutes = { ...state.routes };
-    const savedHasKey = hasNewKey || Boolean(activeProvider.hasApiKey) || activeProvider.id === 'ollama';
-    (Object.keys(nextRoutes) as TaskType[]).forEach((taskType) => {
-      const route = nextRoutes[taskType];
-      if (route.providerId === activeProvider.id && !finalModels.includes(route.modelId)) {
-        nextRoutes[taskType] = { ...route, modelId: finalModels[0] };
-      } else if (savedHasKey && route.providerId !== activeProvider.id) {
-        const currentRouteProvider = nextProviders.find((p) => p.id === route.providerId);
-        const currentUnusable =
-          !currentRouteProvider ||
-          currentRouteProvider.connectionStatus === 'error' ||
-          (!currentRouteProvider.hasApiKey &&
-            currentRouteProvider.id !== 'ollama' &&
-            currentRouteProvider.protocol !== 'github_copilot');
-        if (currentUnusable && finalModels[0]) {
-          nextRoutes[taskType] = {
-            ...route,
-            providerId: activeProvider.id,
-            modelId: finalModels[0],
-          };
-        }
+    if (!activeProvider || savingProvider) return;
+    setSavingProvider(true);
+    setJustSavedProvider(false);
+    const startedAt = Date.now();
+    try {
+      const hasNewKey = Boolean(apiKeyDraft.trim());
+      if (hasNewKey) {
+        await honeBridge.setProviderApiKey(activeProvider.id, apiKeyDraft.trim());
       }
-    });
+      const parsedModels = modelsDraft
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const finalModels = parsedModels.length ? parsedModels : activeProvider.models;
 
-    const shouldDisableDemo =
-      state.settings.demoMode && (hasNewKey || activeProvider.hasApiKey || activeProvider.id === 'ollama');
-    const nextSettings = shouldDisableDemo
-      ? { ...state.settings, demoMode: false }
-      : state.settings;
+      const nextProviders = state.providers.map((p) =>
+        p.id === activeProvider.id
+          ? {
+              ...p,
+              models: finalModels,
+              hasApiKey: hasNewKey ? true : p.hasApiKey,
+              connectionStatus: hasNewKey ? ('untested' as const) : p.connectionStatus,
+              lastTestError: hasNewKey ? undefined : p.lastTestError,
+            }
+          : p
+      );
 
-    await onChangeState({
-      ...state,
-      providers: nextProviders,
-      routes: nextRoutes,
-      settings: nextSettings,
-    });
-    setApiKeyDraft('');
-    setIsEditingKey(false);
-    setModelsDraft(finalModels.join(', '));
-    flashSaved(
-      shouldDisableDemo
-        ? `${activeProvider.name} 已保存，已自动关闭体验模式并启用真实模型`
-        : `${activeProvider.name} 配置已安全保存`
-    );
+      const nextRoutes = { ...state.routes };
+      const savedHasKey =
+        hasNewKey || Boolean(activeProvider.hasApiKey) || activeProvider.id === 'ollama';
+      (Object.keys(nextRoutes) as TaskType[]).forEach((taskType) => {
+        const route = nextRoutes[taskType];
+        if (route.providerId === activeProvider.id && !finalModels.includes(route.modelId)) {
+          nextRoutes[taskType] = { ...route, modelId: finalModels[0] };
+        } else if (savedHasKey && route.providerId !== activeProvider.id) {
+          const currentRouteProvider = nextProviders.find((p) => p.id === route.providerId);
+          const currentUnusable =
+            !currentRouteProvider ||
+            currentRouteProvider.connectionStatus === 'error' ||
+            (!currentRouteProvider.hasApiKey &&
+              currentRouteProvider.id !== 'ollama' &&
+              currentRouteProvider.protocol !== 'github_copilot');
+          if (currentUnusable && finalModels[0]) {
+            nextRoutes[taskType] = {
+              ...route,
+              providerId: activeProvider.id,
+              modelId: finalModels[0],
+            };
+          }
+        }
+      });
+
+      const shouldDisableDemo =
+        state.settings.demoMode &&
+        (hasNewKey || activeProvider.hasApiKey || activeProvider.id === 'ollama');
+      const nextSettings = shouldDisableDemo
+        ? { ...state.settings, demoMode: false }
+        : state.settings;
+
+      await onChangeState({
+        ...state,
+        providers: nextProviders,
+        routes: nextRoutes,
+        settings: nextSettings,
+      });
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 180) {
+        await new Promise((resolve) => window.setTimeout(resolve, 180 - elapsed));
+      }
+      setApiKeyDraft('');
+      setIsEditingKey(false);
+      setModelsDraft(finalModels.join(', '));
+      setJustSavedProvider(true);
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
+      justSavedTimerRef.current = window.setTimeout(() => {
+        setJustSavedProvider(false);
+        justSavedTimerRef.current = null;
+      }, 1800);
+      flashSaved(
+        shouldDisableDemo
+          ? `${activeProvider.name} 已保存，已自动关闭体验模式并启用真实模型`
+          : `${activeProvider.name} 配置已安全保存`
+      );
+    } finally {
+      setSavingProvider(false);
+    }
   };
 
   const handleFetchModels = async () => {
@@ -263,28 +306,42 @@ export function SettingsView({
   };
 
   const handleAddCustomProvider = async () => {
-    if (!customName.trim() || !customBaseUrl.trim()) return;
-    const id = `custom_${Date.now()}`;
-    const models = customModels
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const created: ProviderConfig = {
-      id,
-      name: customName.trim(),
-      protocol: customProtocol,
-      baseUrl: customBaseUrl.trim(),
-      models: models.length ? models : ['default-model'],
-      enabled: true,
-      note: '自定义接入模型提供商',
-    };
-    await onChangeState({ ...state, providers: [...state.providers, created] });
-    setAddingCustom(false);
-    setCustomName('');
-    setCustomBaseUrl('');
-    setCustomModels('');
-    handleSelectProvider(created);
-    flashSaved(`已新增 ${created.name}`);
+    if (savingCustom) return;
+    if (!customName.trim() || !customBaseUrl.trim()) {
+      flashSaved('请先填写提供商名称和 Base URL', 'warning');
+      return;
+    }
+    setSavingCustom(true);
+    const startedAt = Date.now();
+    try {
+      const id = `custom_${Date.now()}`;
+      const models = customModels
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const created: ProviderConfig = {
+        id,
+        name: customName.trim(),
+        protocol: customProtocol,
+        baseUrl: customBaseUrl.trim(),
+        models: models.length ? models : ['default-model'],
+        enabled: true,
+        note: '自定义接入模型提供商',
+      };
+      await onChangeState({ ...state, providers: [...state.providers, created] });
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 160) {
+        await new Promise((resolve) => window.setTimeout(resolve, 160 - elapsed));
+      }
+      setAddingCustom(false);
+      setCustomName('');
+      setCustomBaseUrl('');
+      setCustomModels('');
+      handleSelectProvider(created);
+      flashSaved(`已新增并保存 ${created.name}`);
+    } finally {
+      setSavingCustom(false);
+    }
   };
 
   const handleUpdateRoute = async (taskType: TaskType, providerId: string, modelId?: string) => {
@@ -336,12 +393,6 @@ export function SettingsView({
             API Key 仅保存在本机受限目录（仅当前用户可读），所有语料仅保存在本机
           </p>
         </div>
-        {savedNotice && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-medium text-emerald-700">
-            <Check className="h-3.5 w-3.5" />
-            {savedNotice}
-          </span>
-        )}
       </div>
 
       {/* Demo Mode & Privacy Toggles */}
@@ -525,10 +576,12 @@ export function SettingsView({
               </button>
               <button
                 type="button"
+                disabled={savingCustom}
                 onClick={() => void handleAddCustomProvider()}
-                className="rounded-full bg-[#0071E3] px-3.5 py-1 text-[12px] font-medium text-white hover:bg-[#0077ED]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3.5 py-1 text-[12px] font-medium text-white transition-all duration-150 hover:bg-[#0077ED] active:scale-[0.96] disabled:opacity-75"
               >
-                保存提供商
+                {savingCustom && <Loader2 className="h-3 w-3 animate-spin" />}
+                <span>{savingCustom ? '保存中…' : '保存提供商'}</span>
               </button>
             </div>
           </div>
@@ -734,10 +787,27 @@ export function SettingsView({
 
                 <button
                   type="button"
+                  disabled={savingProvider}
                   onClick={() => void handleSaveProvider()}
-                  className="rounded-full bg-[#0071E3] px-4 py-1.5 text-[12px] font-medium text-white transition hover:bg-[#0077ED]"
+                  className={`inline-flex min-w-[88px] items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12px] font-medium text-white transition-all duration-200 active:scale-[0.95] disabled:cursor-wait ${
+                    justSavedProvider
+                      ? 'bg-emerald-600 shadow-[0_2px_10px_rgba(16,185,129,0.3)] hover:bg-emerald-600'
+                      : 'bg-[#0071E3] shadow-[0_1px_2px_rgba(0,113,227,0.25)] hover:bg-[#0077ED]'
+                  }`}
                 >
-                  保存配置
+                  {savingProvider ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>保存中…</span>
+                    </>
+                  ) : justSavedProvider ? (
+                    <>
+                      <Check className="save-check-pop h-3.5 w-3.5" />
+                      <span>已保存</span>
+                    </>
+                  ) : (
+                    <span>保存配置</span>
+                  )}
                 </button>
               </div>
 
@@ -1052,6 +1122,30 @@ export function SettingsView({
           </div>
         )}
       </div>
+
+      {savedNotice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4">
+          <div
+            key={savedNotice.id}
+            role="status"
+            aria-live="polite"
+            className={`settings-toast-in inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[12.5px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-xl ${
+              savedNotice.tone === 'warning'
+                ? 'bg-amber-600/95 text-white ring-1 ring-amber-400/40'
+                : 'bg-[#18181B]/92 text-white ring-1 ring-white/15'
+            }`}
+          >
+            {savedNotice.tone === 'warning' ? (
+              <Info className="h-3.5 w-3.5 shrink-0 text-amber-100" />
+            ) : (
+              <span className="save-check-pop flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white">
+                <Check className="h-2.5 w-2.5" strokeWidth={3} />
+              </span>
+            )}
+            <span className="truncate">{savedNotice.message}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
