@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.9 (2026-11-30)
+
+**English**
+- **Improved**: Both the macOS install script (`scripts/install-latest-mac.sh`) and the in-app macOS updater now automatically re-sign `Hone.app` with a local `Hone Local Sign` code-signing identity when present, giving the app a stable Designated Requirement so macOS Accessibility permissions persist across updates without needing to re-toggle Hone.
+
+**中文**
+- **优化**：macOS 本地安装脚本（`scripts/install-latest-mac.sh`）与应用内一键更新流程现在会自动检测本机 `Hone Local Sign` 代码签名证书并在安装后自动重签，使 `Hone.app` 拥有稳定的签名标识，后续更新不再导致 macOS「辅助功能」权限失效。
+
 ## v0.3.8 (2026-11-30)
 
 **English**

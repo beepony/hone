@@ -58,6 +58,12 @@ rm -rf /Applications/Hone.app
 ditto "${MOUNT_DIR}/Hone.app" /Applications/Hone.app
 xattr -cr /Applications/Hone.app || true
 
+SIGN_IDENTITY="${HONE_CODESIGN_IDENTITY:-Hone Local Sign}"
+if security find-identity -p codesigning 2>/dev/null | grep -Fq "\"${SIGN_IDENTITY}\""; then
+  echo "Re-signing /Applications/Hone.app with '${SIGN_IDENTITY}' to preserve macOS Accessibility permission..."
+  codesign --force --deep --sign "${SIGN_IDENTITY}" /Applications/Hone.app
+fi
+
 if [[ -d /Applications/Retouch.app ]]; then
   echo "Removing legacy /Applications/Retouch.app..."
   rm -rf /Applications/Retouch.app

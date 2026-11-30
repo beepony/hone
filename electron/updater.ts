@@ -94,6 +94,12 @@ fi
 
 STAGED_APP="$TMP_DIR/Hone.app"
 ditto "$MOUNT_DIR/Hone.app" "$STAGED_APP"
+xattr -cr "$STAGED_APP" >/dev/null 2>&1 || true
+
+SIGN_IDENTITY="Hone Local Sign"
+if security find-identity -p codesigning 2>/dev/null | grep -Fq "\\"$SIGN_IDENTITY\\""; then
+  codesign --force --deep --sign "$SIGN_IDENTITY" "$STAGED_APP" >/dev/null 2>&1 || true
+fi
 
 if [[ -d "$TARGET_APP" ]]; then
   BACKUP_APP="\${TARGET_APP}.backup.\$\$"
