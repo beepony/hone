@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.15 (2026-12-01)
+
+**English**
+- **Fixed**: Passed `skipTransformProcessType: true` to `setVisibleOnAllWorkspaces` on macOS so creating or showing the floating popover no longer transforms the app into a UIElement process and hides the Hone Dock icon.
+
+**中文**
+- **修复**：在 macOS 浮窗调用 `setVisibleOnAllWorkspaces` 时传入 `skipTransformProcessType: true`，修复打开应用约 1.5 秒后或唤起浮窗时 Hone 图标从 Dock 栏消失的问题。
+
 ## v0.3.14 (2026-12-01)
 
 **English**

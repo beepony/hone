@@ -163,7 +163,10 @@ function createPopoverWindow(): BrowserWindow {
 
   if (process.platform === 'darwin') {
     win.setAlwaysOnTop(true, 'floating');
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
   }
 
   win.loadURL(getWindowUrl('popover'));
@@ -320,7 +323,10 @@ async function triggerPopover(mode: PopoverMode) {
     isCapsule ? 68 : 556
   );
   if (process.platform === 'darwin') {
-    popoverWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    popoverWindow.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      skipTransformProcessType: true,
+    });
     popoverWindow.setAlwaysOnTop(true, 'floating');
   }
   popoverJustShownAt = Date.now();
