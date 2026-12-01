@@ -46,6 +46,12 @@ describe('Regression: Core polish workflow', () => {
       .mockResolvedValue(MOCK_EXPLANATION);
 
     render(<HonePanel variant="playground" />);
+    const textarea = screen.getByPlaceholderText('输入或粘贴需要润色的原文…');
+    const draftCard = screen.getByTestId('draft-input-card');
+    await user.clear(textarea);
+    await user.type(textarea, 'Please help check the deployment status.');
+    await user.click(within(draftCard).getByRole('button', { name: '润色' }));
+
     const stage = await screen.findByTestId('polish-result-stage');
     expect(stage).toHaveTextContent('natural tone.');
 
@@ -87,11 +93,14 @@ describe('Regression: Core polish workflow', () => {
   });
 
   it('shows no-polish-needed hint when output matches original text', async () => {
+    const user = userEvent.setup();
     vi.spyOn(honeBridge, 'polish').mockResolvedValue(
       makePolishResult('natural', SAMPLE_POLISH_INPUT)
     );
 
     render(<HonePanel variant="playground" />);
+    const draftCard = screen.getByTestId('draft-input-card');
+    await user.click(within(draftCard).getByRole('button', { name: '润色' }));
     await screen.findByTestId('polish-result-stage');
     expect(screen.getByText('无需润色 · 原文已很自然')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /对比差异/ })).not.toBeInTheDocument();
@@ -130,7 +139,11 @@ describe('Regression: Core polish workflow', () => {
 
     // Copy polished result
     await user.click(screen.getByRole('button', { name: '复制' }));
-    await waitFor(() => expect(copySpy).toHaveBeenCalledWith('Clean natural sentence.'));
+    await waitFor(() =>
+      expect(copySpy).toHaveBeenCalledWith(
+        'Do you ever feel like we spend so much time chasing the future that we forget to live in the present?'
+      )
+    );
     expect(screen.getByRole('button', { name: '已复制' })).toBeInTheDocument();
   });
 });

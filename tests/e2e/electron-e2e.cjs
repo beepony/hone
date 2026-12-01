@@ -71,6 +71,36 @@ async function runDashboardLayoutAndFeatureChecks(baseUrl, width, height) {
     // Wait for initial sample polish to render
     await waitForSelector(win, '[data-testid="polish-result-stage"]');
 
+    // 0. Verify initial static sample preset displays all 4 tones instantaneously (zero live polish)
+    const staticPresetCheck = await win.webContents.executeJavaScript(`(async () => {
+      const flush = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const toneBar = document.querySelector('[data-testid="polish-tone-bar"]');
+      const findToneBtn = (label) =>
+        Array.from(toneBar.querySelectorAll('button')).find((b) =>
+          b.textContent.includes(label)
+        );
+      const readStage = () =>
+        document.querySelector('[data-testid="polish-result-stage"]')?.textContent || '';
+
+      const naturalText = readStage();
+      findToneBtn('Polite').click();
+      await flush();
+      const politeText = readStage();
+      findToneBtn('Formal').click();
+      await flush();
+      const formalText = readStage();
+      findToneBtn('Concise').click();
+      await flush();
+      const conciseText = readStage();
+      findToneBtn('Natural').click();
+      await flush();
+      return { naturalText, politeText, formalText, conciseText };
+    })()`);
+    assert.ok(staticPresetCheck.naturalText.includes('chasing'), `[${width}x${height}] Static Natural preset missing`);
+    assert.ok(staticPresetCheck.politeText.includes('wondering'), `[${width}x${height}] Static Polite preset missing`);
+    assert.ok(staticPresetCheck.formalText.includes('reflect on'), `[${width}x${height}] Static Formal preset missing`);
+    assert.ok(staticPresetCheck.conciseText.includes('tomorrow'), `[${width}x${height}] Static Concise preset missing`);
+
     // 1. Verify mode segmented control visual left-to-right order
     const modeCheck = await win.webContents.executeJavaScript(`(() => {
       const bar = document.querySelector('[data-testid="mode-segmented-control"]');

@@ -1,8 +1,10 @@
 import type {
   AppSettings,
+  ExplanationResult,
   GlossaryTerm,
   ModelRoute,
   PolishRecord,
+  PolishResult,
   ProviderConfig,
   TaskType,
   ToneKey,
@@ -216,6 +218,80 @@ export const DEFAULT_SETTINGS: AppSettings = {
 
 export const SAMPLE_POLISH_INPUT =
   'Do you ever feel we spend too much time to chase the future, and forget how to live in the present?';
+
+export const SAMPLE_POLISH_RESULT: PolishResult = {
+  modelUsed: '本地静态示例',
+  recommendedTone: 'natural',
+  issueTags: ['chinglish', 'grammar_tense', 'word_choice'],
+  variants: [
+    {
+      tone: 'natural',
+      text: 'Do you ever feel like we spend so much time chasing the future that we forget to live in the present?',
+      tipZh: '修正 "spend time doing" 搭配，并用 "so ... that" 替代中式并列结构，语气更轻盈自然。',
+    },
+    {
+      tone: 'polite',
+      text: 'I was just wondering—do you ever feel like we get so caught up chasing the future that we forget to enjoy the present?',
+      tipZh: '用 "I was just wondering" 柔化开场，适合与朋友聊天或温和地开启一段深谈。',
+    },
+    {
+      tone: 'formal',
+      text: 'Do you ever reflect on how much of our time is spent pursuing the future, at the expense of living in the present?',
+      tipZh: '使用 "reflect on" 与 "at the expense of"，表达更克制书面，适合随笔或演讲。',
+    },
+    {
+      tone: 'concise',
+      text: 'Do we spend so much time chasing tomorrow that we forget to live today?',
+      tipZh: '收束字句，用 "tomorrow / today" 形成对称，更有留白感。',
+    },
+  ],
+};
+
+function buildSampleExplanation(revisedOpening: string): ExplanationResult {
+  return {
+    modelUsed: '本地静态示例',
+    items: [
+      {
+        category: 'grammar_tense',
+        originalSpan: 'spend too much time to chase',
+        revisedSpan: 'spend so much time chasing',
+        whyZh:
+          '英语中 "spend time" 后固定接动名词（doing），而非不定式（to do）；用 "chasing" 更符合母语习惯。',
+      },
+      {
+        category: 'sentence_structure',
+        originalSpan: 'too much time ..., and forget how to live',
+        revisedSpan: 'so much time ... that we forget to live',
+        whyZh:
+          '中文习惯用逗号和“并且”并列两层意思，英文用 "so ... that ..." 点出因果，句式更紧凑，也省去了冗余的 "how"。',
+      },
+      {
+        category: 'tone_pragmatics',
+        originalSpan: 'Do you ever feel',
+        revisedSpan: revisedOpening,
+        whyZh:
+          '根据沟通对象调整开场语气：日常聊天加 "like" 更柔和，正式书面用 "reflect on" 更克制。',
+      },
+    ],
+    reusablePatterns: [
+      {
+        pattern: 'Do you ever feel like we spend so much time [doing A] that we forget to [do B]?',
+        usageZh: '日常聊天或随笔中，引出一个温和的反思式提问',
+      },
+      {
+        pattern: 'I was just wondering—do you ever [verb] ...?',
+        usageZh: '想自然开启一段走心对话时，用来轻巧铺垫',
+      },
+    ],
+  };
+}
+
+export const SAMPLE_POLISH_EXPLANATIONS: Record<ToneKey, ExplanationResult> = {
+  natural: buildSampleExplanation('Do you ever feel like'),
+  polite: buildSampleExplanation('I was just wondering—do you ever feel like'),
+  formal: buildSampleExplanation('Do you ever reflect on'),
+  concise: buildSampleExplanation('Do we spend so much time'),
+};
 
 export const SAMPLE_LONG_EMAIL = `Subject: Urgent: EU Store POS Sync Latency & Upcoming Change Window (INC-20491)
 

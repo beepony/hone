@@ -34,7 +34,7 @@ describe('Feature: Draft isolation before clicking 润色', () => {
 
     const resultStage = await screen.findByTestId('polish-result-stage');
     expect(resultStage).toHaveTextContent('chasing');
-    expect(polishSpy).toHaveBeenCalledTimes(1);
+    expect(polishSpy).not.toHaveBeenCalled();
 
     const textarea = screen.getByPlaceholderText('输入或粘贴需要润色的原文…');
     await user.clear(textarea);
@@ -42,7 +42,7 @@ describe('Feature: Draft isolation before clicking 润色', () => {
     await user.type(textarea, unsubmittedDraft);
 
     expect(textarea).toHaveValue(unsubmittedDraft);
-    expect(polishSpy).toHaveBeenCalledTimes(1);
+    expect(polishSpy).not.toHaveBeenCalled();
     expect(screen.getByTestId('polish-result-stage')).not.toHaveTextContent(unsubmittedDraft);
     expect(screen.getByTestId('polish-result-stage')).toHaveTextContent('chasing');
   });
@@ -56,9 +56,17 @@ describe('Feature: Draft isolation before clicking 润色', () => {
       );
 
     render(<HonePanel variant="playground" />);
+    const textarea = screen.getByPlaceholderText('输入或粘贴需要润色的原文…');
+    const draftCard = screen.getByTestId('draft-input-card');
+
+    // Polish a custom sentence first
+    await user.clear(textarea);
+    await user.type(textarea, 'FIRST_POLISHED_SENTENCE');
+    await user.click(within(draftCard).getByRole('button', { name: '润色' }));
+    await waitFor(() => expect(polishSpy).toHaveBeenCalledTimes(1));
     await screen.findByTestId('polish-result-stage');
 
-    const textarea = screen.getByPlaceholderText('输入或粘贴需要润色的原文…');
+    // Edit draft without clicking 润色
     await user.clear(textarea);
     const unsubmittedDraft = 'DRAFT_NOT_CLICKED_POLISH_7781';
     await user.type(textarea, unsubmittedDraft);
@@ -70,11 +78,10 @@ describe('Feature: Draft isolation before clicking 润色', () => {
       expect(polishSpy).toHaveBeenCalledTimes(2);
     });
     expect(polishSpy).toHaveBeenLastCalledWith(
-      expect.objectContaining({ text: SAMPLE_POLISH_INPUT, tone: 'polite' })
+      expect.objectContaining({ text: 'FIRST_POLISHED_SENTENCE', tone: 'polite' })
     );
     expect(screen.getByTestId('polish-result-stage')).not.toHaveTextContent(unsubmittedDraft);
 
-    const draftCard = screen.getByTestId('draft-input-card');
     await user.click(within(draftCard).getByRole('button', { name: '润色' }));
 
     await waitFor(() => {
@@ -92,22 +99,19 @@ describe('Feature: Draft isolation before clicking 润色', () => {
 
   it('does not leak extra typing performed while a polish request is in flight', async () => {
     const user = userEvent.setup();
-    let resolveSecondPolish: ((value: PolishResult) => void) | null = null;
+    let resolvePolish: ((value: PolishResult) => void) | null = null;
 
     const polishSpy = vi
       .spyOn(honeBridge, 'polish')
-      .mockImplementationOnce(async ({ tone = 'natural' }) =>
-        makePolishResult(tone, 'Initial polished output')
-      )
       .mockImplementationOnce(
         ({ text, tone = 'natural' }) =>
           new Promise<PolishResult>((resolve) => {
-            resolveSecondPolish = () => resolve(makePolishResult(tone, `Polished: ${text}`));
+            resolvePolish = () => resolve(makePolishResult(tone, `Polished: ${text}`));
           })
       );
 
     render(<HonePanel variant="playground" />);
-    await screen.findByTestId('polish-result-stage');
+    expect(screen.getByTestId('polish-result-stage')).toBeInTheDocument();
 
     const textarea = screen.getByPlaceholderText('输入或粘贴需要润色的原文…');
     await user.clear(textarea);
@@ -116,10 +120,10 @@ describe('Feature: Draft isolation before clicking 润色', () => {
     const draftCard = screen.getByTestId('draft-input-card');
     await user.click(within(draftCard).getByRole('button', { name: '润色' }));
 
-    await waitFor(() => expect(polishSpy).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(polishSpy).toHaveBeenCalledTimes(1));
     await user.type(textarea, ' MID_FLIGHT_EXTRA_881');
 
-    resolveSecondPolish?.(makePolishResult('natural', 'Polished: Submitted sentence'));
+    resolvePolish?.(makePolishResult('natural', 'Polished: Submitted sentence'));
 
     const stage = await screen.findByTestId('polish-result-stage');
     expect(stage).toHaveTextContent('Polished: Submitted sentence');

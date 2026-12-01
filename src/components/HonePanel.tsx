@@ -23,6 +23,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SAMPLE_POLISH_INPUT,
+  SAMPLE_POLISH_RESULT,
+  SAMPLE_POLISH_EXPLANATIONS,
   ISSUE_TAG_LABELS,
   QUICK_REPLY_INTENT_PRESETS,
   TONE_META,
@@ -69,8 +71,9 @@ export function HonePanel({
   const [popoverStage, setPopoverStage] = useState<'capsule' | 'expanded'>(
     variant === 'popover' ? 'capsule' : 'expanded'
   );
+  const useStaticSample = variant === 'playground' && !initialText;
   const [inputText, setInputText] = useState<string>(
-    initialText || (variant === 'playground' ? SAMPLE_POLISH_INPUT : '')
+    useStaticSample ? SAMPLE_POLISH_INPUT : initialText
   );
   const [sourceApp, setSourceApp] = useState<string>(initialSourceApp);
   const [showDiff, setShowDiff] = useState<boolean>(true);
@@ -78,8 +81,12 @@ export function HonePanel({
 
   const [polishLoading, setPolishLoading] = useState(false);
   const [loadingTone, setLoadingTone] = useState<ToneKey | null>(null);
-  const [polishResult, setPolishResult] = useState<PolishResult | null>(null);
-  const [polishedSourceText, setPolishedSourceText] = useState<string>('');
+  const [polishResult, setPolishResult] = useState<PolishResult | null>(
+    useStaticSample ? SAMPLE_POLISH_RESULT : null
+  );
+  const [polishedSourceText, setPolishedSourceText] = useState<string>(
+    useStaticSample ? SAMPLE_POLISH_INPUT : ''
+  );
   const [selectedTone, setSelectedTone] = useState<ToneKey>('natural');
   const [polishStreamText, setPolishStreamText] = useState<string>('');
 
@@ -92,7 +99,9 @@ export function HonePanel({
 
   const [explainOpen, setExplainOpen] = useState(false);
   const [explainLoading, setExplainLoading] = useState(false);
-  const [explanationMap, setExplanationMap] = useState<Partial<Record<ToneKey, ExplanationResult>>>({});
+  const [explanationMap, setExplanationMap] = useState<Partial<Record<ToneKey, ExplanationResult>>>(
+    () => (useStaticSample ? { ...SAMPLE_POLISH_EXPLANATIONS } : {})
+  );
 
   const [summarizeLoading, setSummarizeLoading] = useState(false);
   const [summarizeResult, setSummarizeResult] = useState<SummarizeResult | null>(null);
@@ -117,8 +126,8 @@ export function HonePanel({
   const [toast, setToast] = useState<string | null>(null);
 
   const didInitPlaygroundRef = useRef(false);
-  const activePolishTextRef = useRef<string>('');
-  const lastPolishedTextRef = useRef<string>('');
+  const activePolishTextRef = useRef<string>(useStaticSample ? SAMPLE_POLISH_INPUT : '');
+  const lastPolishedTextRef = useRef<string>(useStaticSample ? SAMPLE_POLISH_INPUT : '');
   const lastReplyKeyRef = useRef<string>('');
   const lastSummarizedTextRef = useRef<string>('');
   const lastTranslatedTextRef = useRef<string>('');
@@ -474,11 +483,17 @@ export function HonePanel({
   );
 
   useEffect(() => {
-    if (variant === 'playground' && !didInitPlaygroundRef.current && inputText.trim() && !polishResult) {
+    if (
+      variant === 'playground' &&
+      !useStaticSample &&
+      !didInitPlaygroundRef.current &&
+      inputText.trim() &&
+      !polishResult
+    ) {
       didInitPlaygroundRef.current = true;
       void executePolish(inputText, sourceApp, undefined, 'natural', false);
     }
-  }, [variant]);
+  }, [variant, useStaticSample]);
 
   useEffect(() => {
     if (variant !== 'popover') return;

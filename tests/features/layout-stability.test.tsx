@@ -33,14 +33,12 @@ describe('Feature: Stable draft box & 4-tone bar layout during polish loading', 
     const user = userEvent.setup();
     let resolvePolish: ((value: PolishResult) => void) | null = null;
 
-    vi.spyOn(honeBridge, 'polish')
-      .mockResolvedValueOnce(makePolishResult('Polished initial text'))
-      .mockImplementationOnce(
-        () =>
-          new Promise<PolishResult>((resolve) => {
-            resolvePolish = resolve;
-          })
-      );
+    vi.spyOn(honeBridge, 'polish').mockImplementationOnce(
+      () =>
+        new Promise<PolishResult>((resolve) => {
+          resolvePolish = resolve;
+        })
+    );
 
     render(<HonePanel variant="playground" />);
     await screen.findByTestId('polish-result-stage');

@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.18 (2026-12-01)
+
+**English**
+- **Improved**: Converted the default workspace sample sentence, all 4 tone variants (`Natural`, `Polite`, `Formal`, `Concise`), and its analysis explanations into local static presets (`SAMPLE_POLISH_RESULT` & `SAMPLE_POLISH_EXPLANATIONS`), eliminating automatic LLM API calls and token usage on app startup while preserving live polishing whenever you explicitly click **润色**.
+- **Testing**: Added `tests/features/static-sample-preset.test.tsx` and expanded the Electron E2E suite to assert zero-API-call startup and instant 4-tone preset switching.
+
+**中文**
+- **优化**：将主窗口工作台默认示例句、对应的 4 种口吻（`Natural` / `Polite` / `Formal` / `Concise`）以及润色解析全部改为本地静态预置（`SAMPLE_POLISH_RESULT` 与 `SAMPLE_POLISH_EXPLANATIONS`），每次打开应用不再自动发起实时模型请求或消耗额度，切换 4 种口吻瞬间展示；仅在手动点击「润色」或输入新内容润色时才调用模型。
+- **测试**：新增 `tests/features/static-sample-preset.test.tsx` 新特性用例并扩展 Electron E2E 用例，验证启动零请求与 4 种静态口吻瞬切。
+
 ## v0.3.17 (2026-12-01)
 
 **English**
