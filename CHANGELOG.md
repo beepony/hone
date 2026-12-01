@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.3.17 (2026-12-01)
+
+**English**
+- **Fixed**: Decoupled the 4-tone polish output (`DiffView`, tone switching, secondary tweaks, explanations, and corpus saves) from live unsubmitted edits in the original draft box (`原文草稿`), so newly typed text never appears inside the 4-tone results until you explicitly click **润色**.
+- **Fixed**: Replaced the competing flex-grow height on the playground draft input card with a fixed viewport-clamped `shrink-0` container (`h-[clamp(164px,22vh,220px)]`) and kept the 4-tone segmented bar continuously mounted during loading, eliminating the layout jump where the draft box suddenly expanded and pushed the 4-tone bar downward while polishing.
+- **Improved**: Reordered the mode bar consistently across the workspace, popover, floating capsule, and history filters to **润色 → 翻译 → 快回 → 总结**.
+- **Testing**: Added a permanent automated test suite covering new features (`tests/features`), full regressions (`tests/regression`), and real Electron layout/geometry E2E checks (`tests/e2e/electron-e2e.cjs`) runnable via `npm run test:all`.
+
+**中文**
+- **修复**：将四种口吻输出区（差异对比、口吻切换、二次微调、润色解析与入库保存）与「原文草稿」实时输入解耦，未点击「润色」前新输入的草稿内容不再自动出现在下方四种口吻结果中。
+- **修复**：将工作台「原文草稿」卡片由弹性伸缩高度改为稳定的 `shrink-0` 视口自适应高度（`h-[clamp(164px,22vh,220px)]`），并在润色加载期间保持四种口吻切换栏常驻，彻底消除点击「润色」时草稿框突然变大把口吻栏向下挤、完成后又回弹的布局抖动问题。
+- **优化**：统一调整工作台、浮窗、悬浮胶囊及语料库筛选栏的功能顺序为 **润色、翻译、快回、总结**。
+- **测试**：沉淀长期自动化测试套件（`tests/features` 新特性测试、`tests/regression` 完整回归测试与 `tests/e2e/electron-e2e.cjs` 真实 Electron 布局与交互测试），支持通过 `npm run test:all` 一键执行。
+
 ## v0.3.16 (2026-12-01)
 
 **English**

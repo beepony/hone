@@ -79,6 +79,7 @@ export function HonePanel({
   const [polishLoading, setPolishLoading] = useState(false);
   const [loadingTone, setLoadingTone] = useState<ToneKey | null>(null);
   const [polishResult, setPolishResult] = useState<PolishResult | null>(null);
+  const [polishedSourceText, setPolishedSourceText] = useState<string>('');
   const [selectedTone, setSelectedTone] = useState<ToneKey>('natural');
   const [polishStreamText, setPolishStreamText] = useState<string>('');
 
@@ -116,6 +117,7 @@ export function HonePanel({
   const [toast, setToast] = useState<string | null>(null);
 
   const didInitPlaygroundRef = useRef(false);
+  const activePolishTextRef = useRef<string>('');
   const lastPolishedTextRef = useRef<string>('');
   const lastReplyKeyRef = useRef<string>('');
   const lastSummarizedTextRef = useRef<string>('');
@@ -224,11 +226,11 @@ export function HonePanel({
   }, []);
 
   const currentRecordSignature = useMemo(() => {
+    if (mode === 'polish' && selectedVariant && polishedSourceText) {
+      return `polish|${polishedSourceText}|${selectedVariant.tone}|${selectedVariant.text}`;
+    }
     const trimmed = inputText.trim();
     if (!trimmed) return '';
-    if (mode === 'polish' && selectedVariant) {
-      return `polish|${trimmed}|${selectedVariant.tone}|${selectedVariant.text}`;
-    }
     if (mode === 'reply' && selectedReplyVariant) {
       return `reply|${trimmed}|${replyIntent.trim()}|${selectedReplyVariant.tone}|${selectedReplyVariant.text}`;
     }
@@ -239,7 +241,16 @@ export function HonePanel({
       return `translate|${trimmed}|${translateResult.translatedText}`;
     }
     return '';
-  }, [inputText, mode, replyIntent, selectedReplyVariant, selectedVariant, summarizeResult, translateResult]);
+  }, [
+    inputText,
+    mode,
+    polishedSourceText,
+    replyIntent,
+    selectedReplyVariant,
+    selectedVariant,
+    summarizeResult,
+    translateResult,
+  ]);
 
   const isCurrentSaved = Boolean(currentRecordSignature && savedSignatures[currentRecordSignature]);
 
@@ -254,6 +265,7 @@ export function HonePanel({
       const trimmed = textToRun.trim();
       if (!trimmed) return;
       const requestId = nextRequestId('polish');
+      activePolishTextRef.current = trimmed;
       setErrorMsg(null);
       setPolishLoading(true);
       setLoadingTone(preferredTone);
@@ -262,6 +274,7 @@ export function HonePanel({
       if (!keepExistingVariants) {
         setExplanationMap({});
         setPolishResult(null);
+        setPolishedSourceText('');
       } else {
         setExplanationMap((prev) => {
           const next = { ...prev };
@@ -296,6 +309,7 @@ export function HonePanel({
           };
         });
         lastPolishedTextRef.current = trimmed;
+        setPolishedSourceText(trimmed);
         setSelectedTone(preferredTone);
       } catch (err) {
         if (activeRequestIdsRef.current.polish === requestId) {
@@ -476,10 +490,12 @@ export function HonePanel({
       setPopoverStage(nextStage);
       setMode(payload.mode);
       setPolishResult(null);
+      setPolishedSourceText('');
       setReplyResult(null);
       setReplyIntent('');
       setSummarizeResult(null);
       setTranslateResult(null);
+      activePolishTextRef.current = '';
       lastPolishedTextRef.current = '';
       lastReplyKeyRef.current = '';
       lastSummarizedTextRef.current = '';
@@ -494,14 +510,15 @@ export function HonePanel({
   }, [variant, runCurrentMode]);
 
   const handleToggleExplain = useCallback(async () => {
-    if (!selectedVariant) return;
+    const originalForExplain = polishedSourceText || lastPolishedTextRef.current;
+    if (!selectedVariant || !originalForExplain) return;
     const nextOpen = !explainOpen;
     setExplainOpen(nextOpen);
     if (nextOpen && !explanationMap[selectedVariant.tone]) {
       setExplainLoading(true);
       try {
         const exp = await honeBridge.explain({
-          originalText: inputText.trim(),
+          originalText: originalForExplain,
           adoptedText: selectedVariant.text,
           adoptedTone: selectedVariant.tone,
         });
@@ -512,10 +529,11 @@ export function HonePanel({
         setExplainLoading(false);
       }
     }
-  }, [explainOpen, explanationMap, inputText, selectedVariant]);
+  }, [explainOpen, explanationMap, polishedSourceText, selectedVariant]);
 
   const persistAdoptedRecord = useCallback(async () => {
-    if (skipHistory || !selectedVariant || !polishResult) return;
+    const originalForRecord = polishedSourceText || lastPolishedTextRef.current;
+    if (skipHistory || !selectedVariant || !polishResult || !originalForRecord) return;
     if (currentRecordSignature && savedSignatures[currentRecordSignature]) return;
     const existingExplanation = explanationMap[selectedVariant.tone];
     const record: PolishRecord = {
@@ -523,7 +541,7 @@ export function HonePanel({
       createdAt: new Date().toISOString(),
       sourceApp,
       recordType: 'polish',
-      originalText: inputText.trim(),
+      originalText: originalForRecord,
       adoptedText: selectedVariant.text,
       adoptedTone: selectedVariant.tone,
       oneLineTip: selectedVariant.tipZh,
@@ -545,13 +563,12 @@ export function HonePanel({
     savedSignatures,
     explanationMap,
     sourceApp,
-    inputText,
+    polishedSourceText,
     onRecordSaved,
   ]);
 
   const handleSaveToCorpus = useCallback(async () => {
     const trimmed = inputText.trim();
-    if (!trimmed) return;
     if (currentRecordSignature && savedSignatures[currentRecordSignature]) {
       showToast('该条内容已在语料库中');
       return;
@@ -559,12 +576,14 @@ export function HonePanel({
 
     let record: PolishRecord | null = null;
     if (mode === 'polish' && selectedVariant && polishResult) {
+      const polishOriginal = polishedSourceText || lastPolishedTextRef.current;
+      if (!polishOriginal) return;
       record = {
         id: `rec-${Date.now()}`,
         createdAt: new Date().toISOString(),
         sourceApp,
         recordType: 'polish',
-        originalText: trimmed,
+        originalText: polishOriginal,
         adoptedText: selectedVariant.text,
         adoptedTone: selectedVariant.tone,
         oneLineTip: selectedVariant.tipZh,
@@ -574,6 +593,7 @@ export function HonePanel({
         isStarred: false,
       };
     } else if (mode === 'reply' && selectedReplyVariant && replyResult) {
+      if (!trimmed && !replyIntent.trim()) return;
       record = {
         id: `rec-${Date.now()}`,
         createdAt: new Date().toISOString(),
@@ -590,6 +610,7 @@ export function HonePanel({
         isStarred: false,
       };
     } else if (mode === 'summarize' && summarizeResult) {
+      if (!trimmed) return;
       record = {
         id: `rec-${Date.now()}`,
         createdAt: new Date().toISOString(),
@@ -604,6 +625,7 @@ export function HonePanel({
         isStarred: false,
       };
     } else if (mode === 'translate' && translateResult) {
+      if (!trimmed) return;
       record = {
         id: `rec-${Date.now()}`,
         createdAt: new Date().toISOString(),
@@ -637,6 +659,7 @@ export function HonePanel({
     mode,
     selectedVariant,
     polishResult,
+    polishedSourceText,
     selectedReplyVariant,
     replyResult,
     replyIntent,
@@ -652,16 +675,18 @@ export function HonePanel({
     (tone: ToneKey) => {
       setSelectedTone(tone);
       setExplainOpen(false);
-      const trimmed = inputText.trim();
-      if (!trimmed) return;
+      const sourceText = polishLoading
+        ? activePolishTextRef.current
+        : polishedSourceText;
+      if (!sourceText) return;
       const hasCached =
-        lastPolishedTextRef.current === trimmed &&
+        lastPolishedTextRef.current === sourceText &&
         Boolean(polishResult?.variants.some((v) => v.tone === tone));
       if (!hasCached) {
-        void executePolish(inputText, sourceApp, undefined, tone, true);
+        void executePolish(sourceText, sourceApp, undefined, tone, Boolean(polishResult));
       }
     },
-    [executePolish, inputText, polishResult, sourceApp]
+    [executePolish, polishLoading, polishResult, polishedSourceText, sourceApp]
   );
 
   const handleSelectReplyTone = useCallback(
@@ -861,8 +886,8 @@ export function HonePanel({
   const activeTranslate = translateLoading && translateStream ? translateStream : translateResult;
   const isPolishUnchanged = Boolean(
     selectedVariant &&
-      inputText.trim() &&
-      selectedVariant.text.trim() === inputText.trim()
+      polishedSourceText &&
+      selectedVariant.text.trim() === polishedSourceText
   );
 
   return (
@@ -882,13 +907,16 @@ export function HonePanel({
         }`}
       >
         {/* Apple Segmented Control */}
-        <div className="app-no-drag inline-flex rounded-xl bg-black/[0.05] p-0.5">
+        <div
+          data-testid="mode-segmented-control"
+          className="app-no-drag inline-flex rounded-xl bg-black/[0.05] p-0.5"
+        >
           {(
             [
               { key: 'polish', label: '润色', icon: Sparkles },
+              { key: 'translate', label: '翻译', icon: Languages },
               { key: 'reply', label: '快回', icon: Reply },
               { key: 'summarize', label: '总结', icon: FileText },
-              { key: 'translate', label: '翻译', icon: Languages },
             ] as const
           ).map(({ key, label, icon: Icon }) => {
             const active = mode === key;
@@ -966,10 +994,11 @@ export function HonePanel({
       >
         {/* Input Area */}
         <div
+          data-testid="draft-input-card"
           className={`transition ${
             variant === 'popover'
               ? 'rounded-2xl border border-black/[0.065] bg-white/95 px-3.5 py-3 focus-within:border-[#0071E3]/40'
-              : 'flex min-h-[146px] flex-[1_1_0%] max-h-[34vh] flex-col rounded-2xl border border-black/[0.06] bg-white/80 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-black/[0.15] focus-within:bg-white'
+              : 'flex h-[clamp(164px,22vh,220px)] shrink-0 flex-col rounded-2xl border border-black/[0.06] bg-white/80 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-black/[0.15] focus-within:bg-white'
           }`}
         >
           <div className="mb-1.5 flex items-center justify-between">
@@ -1019,7 +1048,7 @@ export function HonePanel({
                 : '输入或粘贴需要总结或翻译的原文…'
             }
             className={`w-full resize-none bg-transparent leading-[1.65] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none ${
-              variant === 'popover' ? 'text-[13.5px]' : 'min-h-[76px] flex-1 text-[15px]'
+              variant === 'popover' ? 'text-[13.5px]' : 'min-h-0 flex-1 text-[15px]'
             }`}
           />
           {(inputText.length > 0 || clearedDraft) && (
@@ -1106,46 +1135,10 @@ export function HonePanel({
             className={
               variant === 'popover'
                 ? 'space-y-3'
-                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+                : 'flex flex-1 flex-col gap-3'
             }
           >
-            {polishLoading && !polishResult && (
-              polishStreamText ? (
-                <div
-                  className={`apple-card rounded-2xl bg-white ${
-                    variant === 'popover' ? 'p-4' : 'p-6'
-                  }`}
-                >
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F]">
-                      <Loader2 className="h-3 w-3 animate-spin text-[#0071E3]" />
-                      <span>
-                        {TONE_META[loadingTone || selectedTone].label} ·{' '}
-                        {TONE_META[loadingTone || selectedTone].zh}
-                      </span>
-                    </span>
-                    <span className="text-[11px] text-[#0071E3]">流式生成中…</span>
-                  </div>
-                  <p
-                    className={`whitespace-pre-wrap text-[#18181B] ${
-                      variant === 'popover'
-                        ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
-                        : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
-                    }`}
-                  >
-                    {polishStreamText}
-                    <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />
-                  </p>
-                </div>
-              ) : (
-                <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
-                  <span>正在生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
-                </div>
-              )
-            )}
-
-            {polishResult && (
+            {(polishResult || polishLoading) && (
               <div
                 className={
                   variant === 'popover'
@@ -1154,12 +1147,17 @@ export function HonePanel({
                 }
               >
                 {/* Full-width Slim 4-Tone Segmented Control — aligned with output card edges */}
-                <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1">
+                <div
+                  data-testid="polish-tone-bar"
+                  className="grid w-full shrink-0 grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1"
+                >
                   {TONE_ORDER.map((toneKey) => {
                     const meta = TONE_META[toneKey];
                     const active = selectedTone === toneKey;
-                    const isGenerated = polishResult.variants.some((v) => v.tone === toneKey);
-                    const isRecommended = polishResult.recommendedTone === toneKey;
+                    const isGenerated = Boolean(
+                      polishResult?.variants.some((v) => v.tone === toneKey)
+                    );
+                    const isRecommended = polishResult?.recommendedTone === toneKey;
                     return (
                       <button
                         key={toneKey}
@@ -1199,7 +1197,7 @@ export function HonePanel({
                   polishStreamText ? (
                     <div
                       className={`apple-card rounded-2xl bg-white ${
-                        variant === 'popover' ? 'p-4' : 'p-6'
+                        variant === 'popover' ? 'p-4' : 'flex flex-1 flex-col p-6'
                       }`}
                     >
                       <div className="mb-3 flex items-center justify-between gap-2">
@@ -1224,7 +1222,11 @@ export function HonePanel({
                       </p>
                     </div>
                   ) : (
-                    <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73]">
+                    <div
+                      className={`flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73] ${
+                        variant === 'popover' ? '' : 'flex-1'
+                      }`}
+                    >
                       <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                       <span>正在实时生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
                     </div>
@@ -1232,8 +1234,9 @@ export function HonePanel({
                 )}
 
                 {/* Hero Editorial Output Stage */}
-                {!polishLoading && selectedVariant && (
+                {!polishLoading && polishResult && selectedVariant && (
                   <div
+                    data-testid="polish-result-stage"
                     className={
                       variant === 'popover'
                         ? 'space-y-3'
@@ -1276,7 +1279,7 @@ export function HonePanel({
                       <div className={variant === 'popover' ? 'py-1' : 'flex-1 py-1'}>
                         {showDiff && !isPolishUnchanged ? (
                           <DiffView
-                            original={inputText.trim()}
+                            original={polishedSourceText}
                             revised={selectedVariant.text}
                             className={
                               variant === 'popover'
@@ -1305,24 +1308,32 @@ export function HonePanel({
                           </span>
                           <button
                             type="button"
-                            onClick={() =>
-                              void executePolish(inputText, sourceApp, '更短一点', selectedTone, true)
-                            }
+                            onClick={() => {
+                              if (!polishedSourceText) return;
+                              void executePolish(
+                                polishedSourceText,
+                                sourceApp,
+                                '更短一点',
+                                selectedTone,
+                                true
+                              );
+                            }}
                             className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
                           >
                             更短一点
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              if (!polishedSourceText) return;
                               void executePolish(
-                                inputText,
+                                polishedSourceText,
                                 sourceApp,
                                 '语气再委婉柔和一点',
                                 selectedTone,
                                 true
-                              )
-                            }
+                              );
+                            }}
                             className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
                           >
                             更委婉一点
@@ -1410,7 +1421,7 @@ export function HonePanel({
             className={
               variant === 'popover'
                 ? 'space-y-3'
-                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+                : 'flex flex-1 flex-col gap-3'
             }
           >
             {/* Reply Intent Input Card */}
@@ -1685,7 +1696,7 @@ export function HonePanel({
             className={
               variant === 'popover'
                 ? 'space-y-3'
-                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+                : 'flex flex-1 flex-col gap-3'
             }
           >
             {summarizeLoading && !activeSummarize && (
@@ -1796,7 +1807,7 @@ export function HonePanel({
             className={
               variant === 'popover'
                 ? 'space-y-3'
-                : 'flex flex-[1.45_1_0%] flex-col gap-3'
+                : 'flex flex-1 flex-col gap-3'
             }
           >
             {translateLoading && !activeTranslate?.translatedText && (

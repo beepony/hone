@@ -1,0 +1,264 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+const path = require('node:path');
+const { app, BrowserWindow } = require('electron');
+
+const DIST_DIR = path.resolve(__dirname, '../../dist');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json; charset=utf-8',
+};
+
+function startStaticServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = (req.url || '/').split('?')[0];
+      const safePath = path.normalize(urlPath === '/' ? '/index.html' : urlPath);
+      const filePath = path.join(DIST_DIR, safePath);
+      if (!filePath.startsWith(DIST_DIR) || !fs.existsSync(filePath)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(filePath);
+      res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      resolve({ server, port: address.port });
+    });
+  });
+}
+
+async function waitForSelector(win, selector, timeoutMs = 8000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const found = await win.webContents.executeJavaScript(
+      `Boolean(document.querySelector(${JSON.stringify(selector)}))`
+    );
+    if (found) return;
+    await new Promise((r) => setTimeout(r, 40));
+  }
+  throw new Error(`Timed out waiting for selector: ${selector}`);
+}
+
+async function createControlledWindow(url, width, height) {
+  const win = new BrowserWindow({
+    width,
+    height,
+    show: false,
+    webPreferences: {
+      contextIsolation: false,
+      nodeIntegration: false,
+    },
+  });
+  await win.loadURL(url);
+  return win;
+}
+
+async function runDashboardLayoutAndFeatureChecks(baseUrl, width, height) {
+  const win = await createControlledWindow(baseUrl, width, height);
+  try {
+    // Wait for initial sample polish to render
+    await waitForSelector(win, '[data-testid="polish-result-stage"]');
+
+    // 1. Verify mode segmented control visual left-to-right order
+    const modeCheck = await win.webContents.executeJavaScript(`(() => {
+      const bar = document.querySelector('[data-testid="mode-segmented-control"]');
+      const buttons = Array.from(bar.querySelectorAll('button'));
+      return buttons.map((btn) => ({
+        label: btn.textContent.trim(),
+        left: btn.getBoundingClientRect().left,
+      }));
+    })()`);
+    assert.deepEqual(
+      modeCheck.map((item) => item.label),
+      ['润色', '翻译', '快回', '总结'],
+      `[${width}x${height}] Mode bar order mismatch`
+    );
+    for (let index = 0; index < modeCheck.length - 1; index += 1) {
+      assert.ok(
+        modeCheck[index].left < modeCheck[index + 1].left,
+        `[${width}x${height}] Mode buttons must be ordered left-to-right`
+      );
+    }
+
+    // 2. Verify header non-overlap (brand, center nav, right controls)
+    const headerCheck = await win.webContents.executeJavaScript(`(() => {
+      const nav = document.querySelector('header nav');
+      const header = document.querySelector('header');
+      const grid = header.firstElementChild;
+      const children = Array.from(grid.children);
+      const rects = children.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+      });
+      return { navFound: Boolean(nav), rects };
+    })()`);
+    assert.ok(headerCheck.navFound, `[${width}x${height}] Header nav missing`);
+    assert.ok(
+      headerCheck.rects[0].right <= headerCheck.rects[1].left + 1,
+      `[${width}x${height}] Brand overlaps center nav`
+    );
+    assert.ok(
+      headerCheck.rects[1].right <= headerCheck.rects[2].left + 1,
+      `[${width}x${height}] Center nav overlaps right controls`
+    );
+
+    // 3. Verify draft isolation before clicking 润色
+    const draftIsolation = await win.webContents.executeJavaScript(`(async () => {
+      const textarea = document.querySelector('#hone-draft-input');
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      const marker = 'UNSUBMITTED_E2E_TEXT_4482';
+      setter.call(textarea, marker);
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 80));
+      const stage = document.querySelector('[data-testid="polish-result-stage"]');
+      return {
+        textareaValue: textarea.value,
+        stageText: stage ? stage.textContent : '',
+        containsMarker: stage ? stage.textContent.includes(marker) : false,
+      };
+    })()`);
+    assert.equal(draftIsolation.textareaValue, 'UNSUBMITTED_E2E_TEXT_4482');
+    assert.equal(
+      draftIsolation.containsMarker,
+      false,
+      `[${width}x${height}] Unsubmitted draft text leaked into 4-tone result stage`
+    );
+
+    // 4. Verify zero layout jump on draft box & 4-tone bar before / during / after clicking 润色
+    const layoutMetrics = await win.webContents.executeJavaScript(`(async () => {
+      const draftCard = document.querySelector('[data-testid="draft-input-card"]');
+      const toneBarBefore = document.querySelector('[data-testid="polish-tone-bar"]');
+      const beforeDraftRect = draftCard.getBoundingClientRect();
+      const beforeToneRect = toneBarBefore.getBoundingClientRect();
+
+      const polishBtn = Array.from(draftCard.querySelectorAll('button')).find(
+        (btn) => btn.textContent.trim() === '润色'
+      );
+      polishBtn.click();
+
+      // Sample layout immediately while loading/streaming is active
+      await new Promise((r) => setTimeout(r, 35));
+      const duringDraftRect = draftCard.getBoundingClientRect();
+      const toneBarDuring = document.querySelector('[data-testid="polish-tone-bar"]');
+      const duringToneRect = toneBarDuring ? toneBarDuring.getBoundingClientRect() : null;
+
+      // Wait for polish completion
+      const start = Date.now();
+      while (Date.now() - start < 5000) {
+        const stage = document.querySelector('[data-testid="polish-result-stage"]');
+        if (stage) break;
+        await new Promise((r) => setTimeout(r, 30));
+      }
+      const afterDraftRect = draftCard.getBoundingClientRect();
+      const toneBarAfter = document.querySelector('[data-testid="polish-tone-bar"]');
+      const afterToneRect = toneBarAfter.getBoundingClientRect();
+
+      return {
+        beforeDraftHeight: Math.round(beforeDraftRect.height * 10) / 10,
+        duringDraftHeight: Math.round(duringDraftRect.height * 10) / 10,
+        afterDraftHeight: Math.round(afterDraftRect.height * 10) / 10,
+        beforeToneTop: Math.round(beforeToneRect.top * 10) / 10,
+        duringToneTop: duringToneRect ? Math.round(duringToneRect.top * 10) / 10 : null,
+        afterToneTop: Math.round(afterToneRect.top * 10) / 10,
+      };
+    })()`);
+
+    assert.notEqual(
+      layoutMetrics.duringToneTop,
+      null,
+      `[${width}x${height}] 4-tone bar disappeared during loading`
+    );
+    assert.ok(
+      Math.abs(layoutMetrics.duringDraftHeight - layoutMetrics.beforeDraftHeight) <= 0.5,
+      `[${width}x${height}] Draft box height jumped during polish: before=${layoutMetrics.beforeDraftHeight}, during=${layoutMetrics.duringDraftHeight}`
+    );
+    assert.ok(
+      Math.abs(layoutMetrics.afterDraftHeight - layoutMetrics.beforeDraftHeight) <= 0.5,
+      `[${width}x${height}] Draft box height changed after polish: before=${layoutMetrics.beforeDraftHeight}, after=${layoutMetrics.afterDraftHeight}`
+    );
+    assert.ok(
+      Math.abs(layoutMetrics.duringToneTop - layoutMetrics.beforeToneTop) <= 0.5,
+      `[${width}x${height}] 4-tone bar shifted downward during polish: before=${layoutMetrics.beforeToneTop}, during=${layoutMetrics.duringToneTop}`
+    );
+    assert.ok(
+      Math.abs(layoutMetrics.afterToneTop - layoutMetrics.beforeToneTop) <= 0.5,
+      `[${width}x${height}] 4-tone bar shifted after polish: before=${layoutMetrics.beforeToneTop}, after=${layoutMetrics.afterToneTop}`
+    );
+
+    console.log(
+      `[PASS] Dashboard ${width}x${height}: draftHeight=${layoutMetrics.beforeDraftHeight}px (delta 0px), toneBarTop=${layoutMetrics.beforeToneTop}px (delta 0px), modes=${modeCheck
+        .map((m) => m.label)
+        .join(' → ')}`
+    );
+  } finally {
+    win.destroy();
+  }
+}
+
+async function runPopoverCapsuleChecks(baseUrl) {
+  const win = await createControlledWindow(`${baseUrl}?view=popover`, 436, 298);
+  try {
+    await waitForSelector(win, 'button');
+    const capsuleLabels = await win.webContents.executeJavaScript(`(() => {
+      return Array.from(document.querySelectorAll('button'))
+        .map((btn) => ({ label: btn.textContent.trim(), left: btn.getBoundingClientRect().left }))
+        .filter((item) => Boolean(item.label));
+    })()`);
+    assert.deepEqual(
+      capsuleLabels.map((item) => item.label),
+      ['润色', '翻译', '快回', '总结'],
+      'Popover CapsuleBar mode order mismatch'
+    );
+    for (let index = 0; index < capsuleLabels.length - 1; index += 1) {
+      assert.ok(
+        capsuleLabels[index].left < capsuleLabels[index + 1].left,
+        'CapsuleBar buttons must be ordered left-to-right'
+      );
+    }
+    console.log(
+      `[PASS] Popover CapsuleBar: modes=${capsuleLabels.map((m) => m.label).join(' → ')}`
+    );
+  } finally {
+    win.destroy();
+  }
+}
+
+async function main() {
+  assert.ok(fs.existsSync(path.join(DIST_DIR, 'index.html')), 'dist/index.html missing; run npm run build first');
+  const { server, port } = await startStaticServer();
+  const baseUrl = `http://127.0.0.1:${port}/`;
+  try {
+    await runDashboardLayoutAndFeatureChecks(baseUrl, 1020, 740);
+    await runDashboardLayoutAndFeatureChecks(baseUrl, 820, 600);
+    await runPopoverCapsuleChecks(baseUrl);
+    console.log('[PASS] All Electron E2E geometry and interaction checks passed!');
+  } finally {
+    server.close();
+  }
+}
+
+app.on('window-all-closed', (event) => {
+  event.preventDefault();
+});
+
+app.whenReady().then(async () => {
+  try {
+    await main();
+    app.exit(0);
+  } catch (err) {
+    console.error('[FAIL] Electron E2E check failed:', err);
+    app.exit(1);
+  }
+});

@@ -158,8 +158,8 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
           [
             { key: 'all', label: '全部' },
             { key: 'polish', label: '润色' },
-            { key: 'reply', label: '快回' },
             { key: 'translate', label: '翻译' },
+            { key: 'reply', label: '快回' },
             { key: 'summarize', label: '总结' },
           ] as Array<{ key: TypeFilter; label: string }>
         ).map(({ key, label }) => (

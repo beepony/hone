@@ -110,6 +110,19 @@ export function CapsuleBar({
         <button
           type="button"
           onMouseEnter={() => setOpen(false)}
+          onClick={onSelectTranslate}
+          title="中英互译 (T)"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
+        >
+          <Languages className="h-3.5 w-3.5 text-[#6E6E73]" />
+          <span>翻译</span>
+        </button>
+
+        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
+
+        <button
+          type="button"
+          onMouseEnter={() => setOpen(false)}
           onClick={onSelectReply}
           title="语境快回 (R)"
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
@@ -129,19 +142,6 @@ export function CapsuleBar({
         >
           <FileText className="h-3.5 w-3.5 text-[#6E6E73]" />
           <span>总结</span>
-        </button>
-
-        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
-
-        <button
-          type="button"
-          onMouseEnter={() => setOpen(false)}
-          onClick={onSelectTranslate}
-          title="中英互译 (T)"
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
-        >
-          <Languages className="h-3.5 w-3.5 text-[#6E6E73]" />
-          <span>翻译</span>
         </button>
 
         <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
