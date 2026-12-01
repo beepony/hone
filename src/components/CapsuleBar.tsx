@@ -36,6 +36,14 @@ export function CapsuleBar({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setToneMenuOpen(true);
+        onMenuOpenChange?.(true);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setToneMenuOpen(false);
+        onMenuOpenChange?.(false);
       } else if (['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         onSelectTone(TONE_ORDER[Number(e.key) - 1]);
@@ -52,30 +60,50 @@ export function CapsuleBar({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, onSelectReply, onSelectSummarize, onSelectTone, onSelectTranslate]);
+  }, [onClose, onMenuOpenChange, onSelectReply, onSelectSummarize, onSelectTone, onSelectTranslate]);
 
   return (
     <div className="flex flex-col items-center">
       {/* Minimalist Frosted Capsule Pill */}
       <div className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white/95 px-1.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] backdrop-blur-xl">
-        <button
-          type="button"
-          onClick={() => onSelectTone(recommendedTone)}
+        <div
           onMouseEnter={() => setOpen(true)}
-          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all ${
+          className={`inline-flex items-center rounded-full transition-all ${
             toneMenuOpen
               ? 'bg-[#1D1D1F] text-white shadow-sm'
               : 'text-[#1D1D1F] hover:bg-black/[0.06]'
           }`}
         >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>润色</span>
-          <ChevronDown
-            className={`h-3.5 w-3.5 transition-transform duration-150 ${
-              toneMenuOpen ? 'rotate-180' : ''
+          <button
+            type="button"
+            onClick={() => onSelectTone(recommendedTone)}
+            title="使用推荐口吻润色 (按 1–4 切换口吻)"
+            className="inline-flex items-center gap-1.5 rounded-l-full py-1.5 pl-3.5 pr-1.5 text-[13px] font-medium"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>润色</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(!toneMenuOpen);
+            }}
+            aria-label="选择润色口吻"
+            aria-expanded={toneMenuOpen}
+            aria-haspopup="menu"
+            title="选择润色口吻 (1–4 / ↓)"
+            className={`inline-flex items-center justify-center rounded-r-full py-1.5 pl-1 pr-2.5 transition ${
+              toneMenuOpen ? 'hover:bg-white/15' : 'hover:bg-black/[0.06]'
             }`}
-          />
-        </button>
+          >
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                toneMenuOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        </div>
 
         <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
 
@@ -96,6 +124,7 @@ export function CapsuleBar({
           type="button"
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectSummarize}
+          title="长文总结 (S)"
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
         >
           <FileText className="h-3.5 w-3.5 text-[#6E6E73]" />
@@ -108,6 +137,7 @@ export function CapsuleBar({
           type="button"
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectTranslate}
+          title="中英互译 (T)"
           className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
         >
           <Languages className="h-3.5 w-3.5 text-[#6E6E73]" />
@@ -120,6 +150,7 @@ export function CapsuleBar({
           type="button"
           onClick={onClose}
           title="关闭 (Esc)"
+          aria-label="关闭浮窗"
           className="rounded-full p-1.5 text-[#86868B] transition hover:bg-black/[0.06] hover:text-[#1D1D1F]"
         >
           <X className="h-3.5 w-3.5" />
@@ -128,7 +159,7 @@ export function CapsuleBar({
 
       {/* 4-Tone Submenu */}
       {toneMenuOpen && (
-        <div className="apple-popover mt-2 w-[312px] overflow-hidden rounded-2xl p-1.5">
+        <div role="menu" aria-label="润色口吻选项" className="apple-popover mt-2 w-[312px] overflow-hidden rounded-2xl p-1.5">
           {TONE_ORDER.map((tone) => {
             const meta = TONE_META[tone];
             const isRec = tone === recommendedTone;
@@ -136,6 +167,7 @@ export function CapsuleBar({
               <button
                 key={tone}
                 type="button"
+                role="menuitem"
                 onClick={() => onSelectTone(tone)}
                 className="group flex w-full items-center justify-between rounded-xl px-3 py-2 text-left transition hover:bg-[#0071E3] hover:text-white"
               >

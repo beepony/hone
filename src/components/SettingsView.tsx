@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_SETTINGS } from '../constants/presets';
+import { DEFAULT_SETTINGS, isMacPlatform } from '../constants/presets';
 import { honeBridge } from '../services/bridge';
 import type {
   PersistedState,
@@ -384,16 +384,13 @@ export function SettingsView({
     });
   };
 
+  const activeSwitchClass = isMacPlatform() ? 'bg-[#34C759]' : 'bg-[#0071E3]';
+
   return (
     <div className="space-y-5 pb-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-[20px] font-semibold tracking-tight text-[#1D1D1F]">模型与偏好设置</h2>
-          <p className="mt-0.5 text-[13px] text-[#6E6E73]">
-            API Key 仅保存在本机受限目录（仅当前用户可读），所有语料仅保存在本机
-          </p>
-        </div>
-      </div>
+      <p className="text-[12.5px] text-[#6E6E73]">
+        API Key 仅保存在本机受限目录（仅当前用户可读），所有语料仅保存在本机
+      </p>
 
       {/* Demo Mode & Privacy Toggles */}
       {/* macOS System Settings Style: Shortcuts & General */}
@@ -457,6 +454,7 @@ export function SettingsView({
               type="button"
               role="switch"
               aria-checked={state.settings.demoMode}
+              aria-label="体验模式（内置示例）"
               onClick={() =>
                 void onChangeState({
                   ...state,
@@ -464,7 +462,7 @@ export function SettingsView({
                 })
               }
               className={`apple-switch ${
-                state.settings.demoMode ? 'bg-[#34C759]' : 'bg-black/[0.14]'
+                state.settings.demoMode ? activeSwitchClass : 'bg-black/[0.14]'
               }`}
             >
               <span
@@ -489,6 +487,7 @@ export function SettingsView({
               type="button"
               role="switch"
               aria-checked={state.settings.enablePrivacyMasking}
+              aria-label="发送前自动脱敏"
               onClick={() =>
                 void onChangeState({
                   ...state,
@@ -499,7 +498,7 @@ export function SettingsView({
                 })
               }
               className={`apple-switch ${
-                state.settings.enablePrivacyMasking ? 'bg-[#34C759]' : 'bg-black/[0.14]'
+                state.settings.enablePrivacyMasking ? activeSwitchClass : 'bg-black/[0.14]'
               }`}
             >
               <span
@@ -927,7 +926,7 @@ export function SettingsView({
                         roleUndoTimerRef.current = null;
                       }, 4500);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-[#A1A1AA] transition hover:bg-black/[0.05] hover:text-[#52525B]"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-[#71717A] transition hover:bg-black/[0.05] hover:text-[#18181B]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>清空</span>

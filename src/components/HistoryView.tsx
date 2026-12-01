@@ -176,7 +176,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
             <span>{label}</span>
             <span
               className={`text-[11px] ${
-                typeFilter === key ? 'text-white/70' : 'text-[#A1A1AA]'
+                typeFilter === key ? 'text-white/70' : 'text-[#71717A]'
               }`}
             >
               {counts[key]}
@@ -194,9 +194,9 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
           {timelineGroups.map((group) => (
             <section key={group.dayKey} className="space-y-2.5">
               <div className="flex items-center gap-2 px-1">
-                <Clock className="h-3.5 w-3.5 text-[#A1A1AA]" />
+                <Clock className="h-3.5 w-3.5 text-[#71717A]" />
                 <span className="text-[12px] font-semibold text-[#52525B]">{group.label}</span>
-                <span className="text-[11px] text-[#A1A1AA]">({group.items.length})</span>
+                <span className="text-[11px] text-[#71717A]">({group.items.length})</span>
                 <div className="h-px flex-1 bg-black/[0.055]" />
               </div>
 
@@ -291,7 +291,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                       ) : (
                         <div className="space-y-2.5">
                           <div className="rounded-xl bg-[#F5F5F7]/75 px-3 py-2 text-[12.5px] leading-[1.6] text-[#6E6E73]">
-                            <div className="mb-0.5 text-[10.5px] font-medium text-[#A1A1AA]">
+                            <div className="mb-0.5 text-[10.5px] font-medium text-[#71717A]">
                               原文
                             </div>
                             <p className="line-clamp-3 whitespace-pre-wrap">{rec.originalText}</p>

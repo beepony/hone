@@ -58,6 +58,10 @@ let trayRestImage: Electron.NativeImage | null = null;
 let trayPeckImage: Electron.NativeImage | null = null;
 let trayPeckTimers: ReturnType<typeof setTimeout>[] = [];
 let isQuitting = false;
+let popoverStage: 'capsule' | 'expanded' = 'capsule';
+let popoverJustShownAt = 0;
+let isReplacingText = false;
+let popoverContextMenuOpen = false;
 
 function getWindowUrl(view: 'dashboard' | 'popover'): string {
   if (isDev) {
@@ -98,6 +102,7 @@ function createDashboardWindow(): BrowserWindow {
     height: 740,
     minWidth: 820,
     minHeight: 600,
+    show: false,
     title: 'Hone',
     icon: getAppIconPath(),
     backgroundColor: '#FAF9F7',
@@ -117,6 +122,7 @@ function createDashboardWindow(): BrowserWindow {
 
   win.loadURL(getWindowUrl('dashboard'));
   hardenWindowNavigation(win);
+  attachContextMenu(win);
   win.once('ready-to-show', () => {
     if (!win.isDestroyed()) {
       win.show();
@@ -137,7 +143,7 @@ function createDashboardWindow(): BrowserWindow {
 
 function createPopoverWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 418,
+    width: 436,
     height: 68,
     show: false,
     frame: false,
@@ -155,12 +161,59 @@ function createPopoverWindow(): BrowserWindow {
     },
   });
 
+  if (process.platform === 'darwin') {
+    win.setAlwaysOnTop(true, 'floating');
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  }
+
   win.loadURL(getWindowUrl('popover'));
   hardenWindowNavigation(win);
+  attachContextMenu(win);
   win.on('blur', () => {
-    // Keep popover lightweight; hide when clicking outside unless pinned (handled cleanly)
+    if (isReplacingText || popoverContextMenuOpen) return;
+    if (Date.now() - popoverJustShownAt < 220) return;
+    if (popoverStage === 'capsule' && !win.isDestroyed() && win.isVisible()) {
+      win.hide();
+    }
   });
   return win;
+}
+
+function attachContextMenu(win: BrowserWindow): void {
+  win.webContents.on('context-menu', (_event, params) => {
+    const template: Electron.MenuItemConstructorOptions[] = [];
+    const hasSelection = Boolean(params.selectionText && params.selectionText.trim().length > 0);
+
+    if (params.isEditable) {
+      template.push(
+        { role: 'undo', label: '撤销', enabled: params.editFlags.canUndo },
+        { role: 'redo', label: '重做', enabled: params.editFlags.canRedo },
+        { type: 'separator' },
+        { role: 'cut', label: '剪切', enabled: params.editFlags.canCut },
+        { role: 'copy', label: '复制', enabled: params.editFlags.canCopy },
+        { role: 'paste', label: '粘贴', enabled: params.editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', label: '全选', enabled: params.editFlags.canSelectAll }
+      );
+    } else if (hasSelection) {
+      template.push(
+        { role: 'copy', label: '复制', enabled: params.editFlags.canCopy },
+        { role: 'selectAll', label: '全选', enabled: params.editFlags.canSelectAll }
+      );
+    }
+
+    if (template.length === 0) return;
+
+    const isPopover = win === popoverWindow;
+    if (isPopover) popoverContextMenuOpen = true;
+    const menu = Menu.buildFromTemplate(template);
+    menu.popup({
+      window: win,
+      callback: () => {
+        if (isPopover) popoverContextMenuOpen = false;
+      },
+    });
+  });
 }
 
 function isTrustedAppUrl(rawUrl: string): boolean {
@@ -260,11 +313,17 @@ async function triggerPopover(mode: PopoverMode) {
 
   const captured = await captureSelectedText();
   const isCapsule = mode === 'polish';
+  popoverStage = isCapsule ? 'capsule' : 'expanded';
   positionPopoverNearCursor(
     popoverWindow,
-    isCapsule ? 418 : 584,
+    isCapsule ? 436 : 584,
     isCapsule ? 68 : 556
   );
+  if (process.platform === 'darwin') {
+    popoverWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    popoverWindow.setAlwaysOnTop(true, 'floating');
+  }
+  popoverJustShownAt = Date.now();
   popoverWindow.show();
   popoverWindow.focus();
   popoverWindow.webContents.send('hone:captured', {
@@ -791,9 +850,14 @@ function registerIpc() {
   });
 
   handleTrustedIpc('hone:replace-text', async (_e, text: string) => {
-    return replaceSelectedText(text, () => {
-      popoverWindow?.hide();
-    });
+    isReplacingText = true;
+    try {
+      return await replaceSelectedText(text, () => {
+        popoverWindow?.hide();
+      });
+    } finally {
+      isReplacingText = false;
+    }
   });
 
   handleTrustedIpc('hone:copy-text', async (_e, text: string) => {
@@ -828,6 +892,11 @@ function registerIpc() {
     'hone:resize-popover',
     (_e, { width, height }: { width: number; height: number }) => {
       if (!popoverWindow || popoverWindow.isDestroyed()) return;
+      if (width >= 500) {
+        popoverStage = 'expanded';
+      } else if (width <= 460) {
+        popoverStage = 'capsule';
+      }
       const bounds = popoverWindow.getBounds();
       const display = screen.getDisplayMatching(bounds);
       const { x: waX, y: waY, width: waW, height: waH } = display.workArea;

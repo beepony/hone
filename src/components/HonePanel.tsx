@@ -849,7 +849,7 @@ export function HonePanel({
           onSelectTranslate={() => handleCapsuleSelectMode('translate')}
           onClose={() => void honeBridge.hidePopover()}
           onMenuOpenChange={(open) =>
-            void honeBridge.resizePopover(418, open ? 298 : 68)
+            void honeBridge.resizePopover(436, open ? 298 : 68)
           }
         />
       </div>
@@ -1028,7 +1028,7 @@ export function HonePanel({
                 <button
                   type="button"
                   onClick={handleClearInput}
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-[#A1A1AA] transition hover:bg-black/[0.045] hover:text-[#52525B]"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-[#71717A] transition hover:bg-black/[0.045] hover:text-[#18181B]"
                 >
                   <Trash2 className="h-3 w-3" />
                   <span>清空</span>
@@ -1177,7 +1177,7 @@ export function HonePanel({
                           <span className="font-semibold tracking-tight">{meta.label}</span>
                           <span
                             className={`text-[11.5px] font-normal ${
-                              active ? 'text-[#71717A]' : 'text-[#A1A1AA]'
+                              active ? 'text-[#52525B]' : 'text-[#71717A]'
                             }`}
                           >
                             {meta.zh.slice(0, 2)}
@@ -1300,7 +1300,7 @@ export function HonePanel({
                       {/* Secondary Refinement & Copy Row */}
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="mr-0.5 text-[11px] font-medium text-[#A1A1AA]">
+                          <span className="mr-0.5 text-[11px] font-medium text-[#71717A]">
                             二次微调
                           </span>
                           <button
@@ -1537,7 +1537,7 @@ export function HonePanel({
                         <span className="font-semibold tracking-tight">{meta.label}</span>
                         <span
                           className={`text-[11.5px] font-normal ${
-                            active ? 'text-[#71717A]' : 'text-[#A1A1AA]'
+                            active ? 'text-[#52525B]' : 'text-[#71717A]'
                           }`}
                         >
                           {meta.zh.slice(0, 2)}
@@ -1629,7 +1629,7 @@ export function HonePanel({
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-0.5 text-[11px] font-medium text-[#A1A1AA]">
+                    <span className="mr-0.5 text-[11px] font-medium text-[#71717A]">
                       二次微调
                     </span>
                     {[

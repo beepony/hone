@@ -15,6 +15,11 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+
+  :focus-visible {
+    outline: 2px solid rgba(0, 113, 227, 0.45);
+    outline-offset: 2px;
+  }
 }
 
 .app-drag {

@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.14 (2026-12-01)
+
+**English**
+- **Fixed**: Auto-hide the popover in capsule mode on blur (with grace-window, text-replacement, and context-menu guards), enabled macOS floating visibility over fullscreen Spaces, and added `show: false` on the dashboard window to prevent startup flash.
+- **Improved**: Added native right-click context menus (undo/redo/cut/copy/paste/select-all) to both dashboard and popover windows, and made the capsule "Polish" tone submenu toggleable via dedicated chevron click and `↓`/`↑` keyboard navigation.
+- **Improved**: Enhanced desktop accessibility and cross-platform polish—upgraded secondary text contrast to `#71717A`, added settings modal ARIA semantics with focus trapping and restoration, unified global `:focus-visible` rings, removed the duplicate settings heading, scoped header `app-drag` to macOS, and aligned switch accent color to platform conventions (green on macOS, blue on Windows).
+
+**中文**
+- **修复**：补全胶囊态浮窗失焦自动收起（带防误触宽限、替换原文保护与右键菜单保护），支持 macOS 全屏 Space 场景下的浮窗置顶显示，并为主窗口补全 `show: false` 避免启动白屏闪烁。
+- **优化**：为主窗口与浮窗补充原生中文右键上下文菜单（撤销/重做/剪切/复制/粘贴/全选），并将胶囊「润色」按钮拆分为主操作与独立下拉箭头，支持点击和 `↓`/`↑` 键盘切换 4 种口吻子菜单。
+- **优化**：全面提升可访问性与跨平台一致性——强化弱文字对比度至 `#71717A`，为设置弹层补全 `dialog` ARIA 语义、焦点循环与关闭回焦，统一全局 `:focus-visible` 焦点环，去除设置页重复标题，仅在 macOS 启用顶部 `app-drag`，并按平台区分开关激活色（macOS 绿色 / Windows 蓝色）。
+
 ## v0.3.13 (2026-12-01)
 
 **English**

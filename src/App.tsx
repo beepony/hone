@@ -1,5 +1,5 @@
 import { ArrowDownToLine, Loader2, SlidersHorizontal, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { HistoryView } from './components/HistoryView';
 import { HonePanel } from './components/HonePanel';
 import { ReviewView } from './components/ReviewView';
@@ -35,6 +35,9 @@ export function App() {
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
+  const settingsDialogRef = useRef<HTMLDivElement | null>(null);
+  const settingsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusedRef = useRef<HTMLElement | null>(null);
 
   const refreshState = useCallback(async () => {
     const loaded = await honeBridge.getState();
@@ -103,6 +106,56 @@ export function App() {
 
   useEffect(() => {
     if (view !== 'dashboard') return;
+    if (!settingsOpen) {
+      const restoreTarget = previousFocusedRef.current || settingsTriggerRef.current;
+      if (previousFocusedRef.current && restoreTarget && document.contains(restoreTarget)) {
+        restoreTarget.focus();
+      }
+      previousFocusedRef.current = null;
+      return;
+    }
+
+    previousFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+    const dialogEl = settingsDialogRef.current;
+    if (!dialogEl) return;
+
+    const getFocusable = () =>
+      Array.from(
+        dialogEl.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+
+    const focusables = getFocusable();
+    (focusables[0] || dialogEl).focus();
+
+    const handleTrapKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return;
+      const items = getFocusable();
+      if (items.length === 0) {
+        event.preventDefault();
+        dialogEl.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    dialogEl.addEventListener('keydown', handleTrapKeyDown);
+    return () => dialogEl.removeEventListener('keydown', handleTrapKeyDown);
+  }, [view, settingsOpen]);
+
+  useEffect(() => {
+    if (view !== 'dashboard') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === ',') {
         e.preventDefault();
@@ -160,7 +213,7 @@ export function App() {
     <div className="apple-canvas relative flex h-screen w-screen flex-col overflow-hidden">
       {/* 2026 Liquid Glass Floating Top Bar — No Sidebar, Pure Canvas */}
       <header
-        className="app-drag relative z-20 flex h-16 shrink-0 items-center"
+        className={`${isMac ? 'app-drag ' : ''}relative z-20 flex h-16 shrink-0 items-center`}
         style={{
           paddingLeft: isMac
             ? 'max(92px, calc(50% - 410px))'
@@ -268,9 +321,11 @@ export function App() {
             </button>
 
             <button
+              ref={settingsTriggerRef}
               type="button"
               onClick={() => setSettingsOpen(true)}
               title={`偏好与模型设置 (${settingsShortcutLabel})`}
+              aria-label="偏好与模型设置"
               className="flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -298,11 +353,11 @@ export function App() {
           </div>
 
           {/* Whisper-Quiet Growth Pulse */}
-          <div className="mt-3 flex items-center justify-between px-1 text-[11.5px] text-[#A1A1AA]">
+          <div className="mt-3 flex items-center justify-between px-1 text-[11.5px] text-[#71717A]">
             <button
               type="button"
               onClick={() => setActiveTab('history')}
-              className="transition hover:text-[#52525B]"
+              className="transition hover:text-[#18181B]"
             >
               已沉淀 {state?.records.length ?? 0} 条真实写作语料
             </button>
@@ -338,16 +393,26 @@ export function App() {
           onClick={() => setSettingsOpen(false)}
         >
           <div
+            ref={settingsDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settings-dialog-title"
+            tabIndex={-1}
             className="flex max-h-[86vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[22px] border border-black/[0.08] bg-[#FAF9F7]/96 shadow-[0_32px_80px_rgba(0,0,0,0.22)] backdrop-blur-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-black/[0.06] px-6 py-4">
-              <span className="text-[14px] font-semibold tracking-[-0.015em] text-[#18181B]">
+              <span
+                id="settings-dialog-title"
+                className="text-[14px] font-semibold tracking-[-0.015em] text-[#18181B]"
+              >
                 偏好与模型设置
               </span>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
+                aria-label="关闭设置"
+                title="关闭设置 (Esc)"
                 className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.05] text-[#52525B] transition hover:bg-black/[0.1] hover:text-[#18181B]"
               >
                 <X className="h-3.5 w-3.5" />
