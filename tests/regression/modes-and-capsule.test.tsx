@@ -34,9 +34,12 @@ describe('Regression: Translate, Quick Reply, Summarize modes & CapsuleBar', () 
     await screen.findByTestId('polish-result-stage');
 
     const modeBar = screen.getByTestId('mode-segmented-control');
+    const draftCard = screen.getByTestId('draft-input-card');
 
-    // Translate
+    // Translate (manual click required after switching tab)
     await user.click(within(modeBar).getByRole('button', { name: '翻译' }));
+    expect(translateSpy).not.toHaveBeenCalled();
+    await user.click(within(draftCard).getByRole('button', { name: '翻译' }));
     await waitFor(() => expect(translateSpy).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('你是否也曾觉得我们花太多时间追逐未来？')).toBeInTheDocument();
 
@@ -46,8 +49,10 @@ describe('Regression: Translate, Quick Reply, Summarize modes & CapsuleBar', () 
     await waitFor(() => expect(replySpy).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Got it, I will follow up shortly.')).toBeInTheDocument();
 
-    // Summarize
+    // Summarize (manual click required after switching tab)
     await user.click(within(modeBar).getByRole('button', { name: '总结' }));
+    expect(summarizeSpy).not.toHaveBeenCalled();
+    await user.click(within(draftCard).getByRole('button', { name: '总结' }));
     await waitFor(() => expect(summarizeSpy).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('核心结论一句话')).toBeInTheDocument();
     expect(screen.getByText('要点一')).toBeInTheDocument();

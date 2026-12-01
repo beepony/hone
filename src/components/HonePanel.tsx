@@ -820,10 +820,6 @@ export function HonePanel({
     if (!trimmed) return;
     if (nextMode === 'polish' && (!polishResult || lastPolishedTextRef.current !== trimmed)) {
       void executePolish(inputText, sourceApp, undefined, 'natural', false);
-    } else if (nextMode === 'summarize' && (!summarizeResult || lastSummarizedTextRef.current !== trimmed)) {
-      void executeSummarize(inputText);
-    } else if (nextMode === 'translate' && (!translateResult || lastTranslatedTextRef.current !== trimmed)) {
-      void executeTranslate(inputText);
     }
   };
 
@@ -1721,6 +1717,16 @@ export function HonePanel({
               </div>
             )}
 
+            {!summarizeLoading && !activeSummarize && (
+              <div
+                className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[13px] text-[#71717A] ${
+                  variant === 'popover' ? '' : 'flex-1'
+                }`}
+              >
+                <span>确认原文后，点击上方「总结」按钮提炼核心结论与行动项</span>
+              </div>
+            )}
+
             {activeSummarize && (
               <div
                 className={`apple-card space-y-3 rounded-2xl bg-white p-4 ${
@@ -1787,7 +1793,14 @@ export function HonePanel({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleSwitchMode('translate')}
+                      onClick={() => {
+                        setMode('translate');
+                        setErrorMsg(null);
+                        const trimmed = inputText.trim();
+                        if (trimmed && (!translateResult || lastTranslatedTextRef.current !== trimmed)) {
+                          void executeTranslate(inputText);
+                        }
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09]"
                     >
                       <Languages className="h-3.5 w-3.5 text-[#0071E3]" />
@@ -1829,6 +1842,16 @@ export function HonePanel({
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                 <span>正在生成保留专业术语的流畅译文…</span>
+              </div>
+            )}
+
+            {!translateLoading && !activeTranslate?.translatedText && (
+              <div
+                className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[13px] text-[#71717A] ${
+                  variant === 'popover' ? '' : 'flex-1'
+                }`}
+              >
+                <span>确认原文后，点击上方「翻译」按钮生成译文</span>
               </div>
             )}
 

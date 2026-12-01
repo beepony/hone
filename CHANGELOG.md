@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.19 (2026-12-01)
+
+**English**
+- **Improved**: Switching to the **翻译** (Translate) or **总结** (Summarize) tab no longer auto-triggers generation; both modes now wait in a clean ready state until you explicitly click the **翻译** or **总结** action button.
+- **Testing**: Added `tests/features/manual-trigger-modes.test.tsx` and updated regression tests to cover manual-trigger translate/summarize behavior.
+
+**中文**
+- **优化**：切换至「翻译」或「总结」标签页时不再自动触发模型生成，等待你确认原文并手动点击对应的「翻译」或「总结」按钮后再开始处理。
+- **测试**：新增 `tests/features/manual-trigger-modes.test.tsx` 新特性用例并更新回归测试，验证切换标签不自动触发、点击对应按钮后才生成。
+
 ## v0.3.18 (2026-12-01)
 
 **English**
