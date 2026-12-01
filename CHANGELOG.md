@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.13 (2026-12-01)
+
+**English**
+- **Fixed**: Hardened "Replace Selected Text" (`替换原文` / `粘贴回复`) on macOS by tracking the exact source process PID and bundle ID (`System Events` `unix id` + bundle ID fallback) instead of `tell application "<processName>"`, fixing focus return and in-place replacement in apps like Microsoft Teams, VS Code, Slack, and Chrome.
+- **Fixed**: Verified target window focus before pasting and extended clipboard restore timing on both macOS and Windows (`AttachThreadInput` + `FocusWindow` on Windows), preventing silent paste failures in rich-text and WebView editors.
+
+**中文**
+- **修复**：重构 macOS「替换原文 / 粘贴回复」切回机制，改为记录来源应用的精确进程 PID 与 Bundle ID（通过 `System Events` 按 `unix id` 置前并以 Bundle ID 兜底），修复 Microsoft Teams、VS Code、Slack、Chrome 等进程名与应用名不一致时无法切回输入框并替换选中文本的问题。
+- **修复**：在 macOS 与 Windows（引入 `AttachThreadInput` + `FocusWindow`）粘贴前校验目标窗口已实际获得焦点，并延长富文本/WebView 编辑器的剪贴板恢复等待时间，确保在任意应用输入框内稳定完成原文替换。
+
 ## v0.3.12 (2026-12-01)
 
 **English**

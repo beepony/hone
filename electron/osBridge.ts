@@ -13,6 +13,8 @@ export interface ClipboardSnapshot {
 }
 
 let lastActiveApp = '';
+let lastActivePid: number | null = null;
+let lastActiveBundleId = '';
 let lastActiveHwnd = '';
 let clipboardOpChain: Promise<unknown> = Promise.resolve();
 
@@ -41,9 +43,41 @@ using System.Runtime.InteropServices;
 public class HoneWin32 {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+  [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+  [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+  [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
   [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
   private const uint KEYEVENTF_KEYUP = 0x0002;
+  public static bool FocusWindow(IntPtr targetHwnd) {
+    if (targetHwnd == IntPtr.Zero || !IsWindow(targetHwnd)) return false;
+    if (IsIconic(targetHwnd)) ShowWindow(targetHwnd, 9);
+    IntPtr fg = GetForegroundWindow();
+    uint fgPid = 0;
+    uint targetPid = 0;
+    uint fgThread = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out fgPid) : 0;
+    uint targetThread = GetWindowThreadProcessId(targetHwnd, out targetPid);
+    uint curThread = GetCurrentThreadId();
+    bool attachedFg = false;
+    bool attachedTarget = false;
+    try {
+      if (fgThread != 0 && fgThread != curThread) {
+        attachedFg = AttachThreadInput(curThread, fgThread, true);
+      }
+      if (targetThread != 0 && targetThread != curThread && targetThread != fgThread) {
+        attachedTarget = AttachThreadInput(curThread, targetThread, true);
+      }
+      BringWindowToTop(targetHwnd);
+      SetForegroundWindow(targetHwnd);
+    } finally {
+      if (attachedTarget) AttachThreadInput(curThread, targetThread, false);
+      if (attachedFg) AttachThreadInput(curThread, fgThread, false);
+    }
+    return GetForegroundWindow() == targetHwnd;
+  }
   public static void SendCtrlKey(byte vk) {
     keybd_event(0xA0, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
     keybd_event(0xA1, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
@@ -87,8 +121,21 @@ while (($line = [Console]::In.ReadLine()) -ne $null) {
   } elseif ($line.StartsWith("PASTE|")) {
     $hwndStr = $line.Substring(6).Trim()
     if ($hwndStr -match '^\\d+$') {
-      [void][HoneWin32]::SetForegroundWindow([IntPtr]([Int64]$hwndStr))
-      Start-Sleep -Milliseconds 35
+      $targetHwnd = [IntPtr]([Int64]$hwndStr)
+      $focused = $false
+      for ($i = 0; $i -lt 8; $i++) {
+        if ([HoneWin32]::FocusWindow($targetHwnd)) {
+          $focused = $true
+          break
+        }
+        Start-Sleep -Milliseconds 25
+      }
+      if (-not $focused) {
+        [Console]::WriteLine("ERR|FOCUS_FAILED")
+        [Console]::Out.Flush()
+        continue
+      }
+      Start-Sleep -Milliseconds 80
     }
     [HoneWin32]::SendCtrlKey(0x56)
     [Console]::WriteLine("OK")
@@ -288,16 +335,125 @@ export async function restoreClipboardSnapshot(snapshot: ClipboardSnapshot | nul
   }
 }
 
+function escapeAppleScriptString(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+const MAC_FRONTMOST_SCRIPT = `
+tell application "System Events"
+  set frontProc to first application process whose frontmost is true
+  set procName to name of frontProc
+  set procPid to unix id of frontProc
+  set procBundle to ""
+  try
+    set procBundle to bundle identifier of frontProc
+  end try
+  if procBundle is missing value then set procBundle to ""
+  return procName & "||" & (procPid as text) & "||" & procBundle
+end tell
+`.trim();
+
+function buildMacActivateAndPasteScript(target: {
+  pid: number | null;
+  bundleId: string;
+  appName: string;
+}): string {
+  const pidVal = target.pid && target.pid > 0 ? target.pid : 0;
+  const bundleVal = escapeAppleScriptString(target.bundleId);
+  const nameVal = escapeAppleScriptString(target.appName);
+  return `
+set targetPid to ${pidVal}
+set targetBundle to "${bundleVal}"
+set targetName to "${nameVal}"
+set activated to false
+
+tell application "System Events"
+  if targetPid > 0 then
+    try
+      set targetProc to first application process whose unix id is targetPid
+      set frontmost of targetProc to true
+      set activated to true
+    end try
+  end if
+  if not activated and targetBundle is not "" then
+    try
+      set targetProc to first application process whose bundle identifier is targetBundle
+      set frontmost of targetProc to true
+      set targetPid to unix id of targetProc
+      set activated to true
+    end try
+  end if
+end tell
+
+if not activated and targetBundle is not "" then
+  try
+    tell application id targetBundle to activate
+    set activated to true
+  end try
+end if
+
+if not activated and targetName is not "" then
+  try
+    tell application "System Events"
+      set targetProc to first application process whose name is targetName
+      set frontmost of targetProc to true
+      set targetPid to unix id of targetProc
+      set activated to true
+    end tell
+  end try
+end if
+
+if not activated then
+  return "ERR|ACTIVATE_FAILED"
+end if
+
+set activePid to 0
+set activeBundle to ""
+repeat 20 times
+  try
+    tell application "System Events"
+      set frontProc to first application process whose frontmost is true
+      set activePid to unix id of frontProc
+      set activeBundle to ""
+      try
+        set activeBundle to bundle identifier of frontProc
+      end try
+      if activeBundle is missing value then set activeBundle to ""
+    end tell
+  end try
+  if (targetPid > 0 and activePid is targetPid) or (targetBundle is not "" and activeBundle is targetBundle) then
+    exit repeat
+  end if
+  delay 0.025
+end repeat
+
+if (targetPid > 0 and activePid is not targetPid) and (targetBundle is "" or activeBundle is not targetBundle) then
+  return "ERR|FOCUS_TIMEOUT"
+end if
+
+delay 0.1
+tell application "System Events" to key code 9 using {command down}
+return "OK"
+`.trim();
+}
+
 export async function getFrontmostAppName(): Promise<string> {
   try {
     if (process.platform === 'darwin') {
-      const { stdout } = await execFileAsync('osascript', [
-        '-e',
-        'tell application "System Events" to get name of first application process whose frontmost is true',
-      ]);
-      const name = stdout.trim();
-      if (name && name !== 'Electron' && name !== 'Hone') {
+      const { stdout } = await execFileAsync('osascript', ['-e', MAC_FRONTMOST_SCRIPT]);
+      const [rawName = '', rawPid = '', rawBundle = ''] = stdout.trim().split('||');
+      const name = rawName.trim();
+      const parsedPid = Number.parseInt(rawPid.trim(), 10);
+      const bundleId = rawBundle.trim() === 'missing value' ? '' : rawBundle.trim();
+      const isSelf =
+        parsedPid === process.pid ||
+        name === 'Hone' ||
+        bundleId === 'com.hone.desktop' ||
+        (name === 'Electron' && !bundleId);
+      if (name && !isSelf) {
         lastActiveApp = name;
+        lastActivePid = Number.isFinite(parsedPid) && parsedPid > 0 ? parsedPid : null;
+        lastActiveBundleId = bundleId;
       }
       return name || lastActiveApp || 'Workplace App';
     }
@@ -397,36 +553,45 @@ export async function replaceSelectedText(
   hidePopoverFirst: () => void
 ): Promise<{ replaced: boolean; fallbackCopied: boolean }> {
   return enqueueClipboardOp(async () => {
+    if (process.platform === 'darwin' && !systemPreferences.isTrustedAccessibilityClient(false)) {
+      await clipboard.writeText(newText);
+      return { replaced: false, fallbackCopied: true };
+    }
+
     const previous = await saveClipboardSnapshot();
     await clipboard.writeText(newText);
     hidePopoverFirst();
-    await sleep(120);
+    await sleep(80);
 
     try {
       if (process.platform === 'darwin') {
-        if (lastActiveApp) {
-          await execFileAsync('osascript', [
-            '-e',
-            `tell application "${lastActiveApp.replace(/"/g, '\\"')}" to activate`,
-            '-e',
-            'delay 0.08',
-            '-e',
-            'tell application "System Events" to key code 9 using {command down}',
-          ]);
+        if (lastActivePid || lastActiveBundleId || lastActiveApp) {
+          const script = buildMacActivateAndPasteScript({
+            pid: lastActivePid,
+            bundleId: lastActiveBundleId,
+            appName: lastActiveApp,
+          });
+          const { stdout } = await execFileAsync('osascript', ['-e', script]);
+          if (stdout.trim() !== 'OK') {
+            return { replaced: false, fallbackCopied: true };
+          }
         } else {
           await execFileAsync('osascript', [
             '-e',
             'tell application "System Events" to key code 9 using {command down}',
           ]);
         }
-        await sleep(220);
+        await sleep(350);
         await restoreClipboardSnapshot(previous);
         return { replaced: true, fallbackCopied: false };
       }
 
       if (process.platform === 'win32') {
-        await sendWinWorkerCommand(`PASTE|${lastActiveHwnd || ''}`);
-        await sleep(150);
+        const res = await sendWinWorkerCommand(`PASTE|${lastActiveHwnd || ''}`, 3000);
+        if (res.trim() !== 'OK') {
+          return { replaced: false, fallbackCopied: true };
+        }
+        await sleep(320);
         await restoreClipboardSnapshot(previous);
         return { replaced: true, fallbackCopied: false };
       }
