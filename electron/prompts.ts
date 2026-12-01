@@ -8,14 +8,26 @@ function formatGlossary(glossary: GlossaryTerm[]): string {
 
 const TONE_INSTRUCTIONS: Record<ToneKey, string> = {
   natural:
-    '"natural": Natural, fluent, authentic native-speaker expression suited to everyday communication and general writing.',
+    '"natural" (Natural & Idiomatic — Classic Conversational Style): Sound like a fluent native writer in the exact same setting. Preserve the original warmth and closeness (do not over-formalize casual chat). Fix awkward phrasing, collocations, grammar, and translationese so it flows effortlessly. Only for "natural" (with no extra preference) should you return the draft verbatim if it is already natural and fluent.',
   polite:
-    '"polite": Warm, tactful, and considerate—ideal for requests, follow-ups, gentle refusals, or thoughtful conversation.',
+    '"polite" (Polite & Tactful — Level 2 Softened Collaboration): Actively reshape the tone to feel noticeably warmer, gentler, and recipient-first—never settle for swapping only 1–2 words. (1) Use inclusive, courteous address (e.g., "Hi guys" -> "Hi everyone" / "各位"). (2) Open with a gentle cushion or past-tense softener (e.g., "I just wanted to give you a quick heads-up...", "When you have a moment, would you mind...", "跟大家提前同步一下", "方便的时候麻烦帮忙看下"). (3) Replace blunt pivots ("But") and direct imperatives ("ping me") with low-pressure, supportive phrasing ("Please don\'t hesitate to reach out anytime", "I\'d be more than happy to assist", "Thanks so much" / "有需要随时联系我，我很乐意帮忙").',
   formal:
-    '"formal": Polished, well-structured, professional or literary register—ideal for formal emails, articles, announcements, or official writing.',
+    '"formal" (Formal & Professional — Structured Written Register): Actively elevate into crisp, composed, structured written prose. (1) Eliminate slang, casual idioms, contractions, vague quantifiers, and exclamation marks (e.g., "Hi guys" -> "Hello team", "I\'ll" -> "I will", "a bunch of" -> "several", "ping me" -> "contact me", "!" -> "."). (2) Lead with clear status or conclusion, followed by arrangement and formal closing ("Please note that...", "Should you require any assistance, please feel free to contact me at any time." / "特此同步…", "如需协助，请随时联系。").',
   concise:
-    '"concise": Crisp, direct, and tightly edited—removes redundancy while keeping the core message clear and scannable.',
+    '"concise" (Concise & Direct — Smart Brevity): Cut length aggressively by 30%–50% while keeping every essential fact. (1) Strip greetings, throat-clearing, repeated subjects, weak verb chains (e.g., "will start working through a bunch of" -> "handling"), and filler words. (2) Front-load the core status or action (BLUF) with strong verbs and tight, scannable clauses.',
 };
+
+function formatTweakInstruction(tweakInstruction?: string): string {
+  const raw = tweakInstruction?.trim();
+  if (!raw) return '';
+  if (raw.includes('委婉') || raw.includes('柔和')) {
+    return `${raw} — Upgrade to Level 3 Deep Politeness (empathy + cushioning + proactive reassurance): open with a warm brief check-in or advance notice (e.g., "I hope you're all having a good day. Just wanted to let you know in advance..." / "打扰一下，提前跟大家同步一下…"), include a light preventative apology or consideration for potential inconvenience (e.g., "sorry for any inconvenience this might cause" / "sorry to bother you" / "如有不便请多包涵"), use high-consideration phrasing ("whenever it's convenient for you", "would it be possible to..."), and close with warm reassurance ("please don't hesitate to drop me a message anytime, and I'll gladly jump in" / "有需要随时留言，我一定第一时间协助").`;
+  }
+  if (raw.includes('更短') || raw.includes('精简')) {
+    return `${raw} — Compress further by ~30% while keeping the current tone and core meaning: trim filler words, merge overlapping clauses, and use crisp verbs.`;
+  }
+  return raw;
+}
 
 export function buildPolishPrompts(params: {
   text: string;
@@ -57,8 +69,9 @@ Return ONLY valid JSON (no markdown fences):
   "issueTags": ["chinglish" | "chinglish_politeness" | "collocation" | "grammar_tense" | "article_plural" | "sentence_structure" | "tone_harsh" | "word_choice" | "wordiness"]
 }`;
 
-  const user = params.tweakInstruction
-    ? `Draft:\n${params.text}\n\nAdditional preference: ${params.tweakInstruction}`
+  const formattedTweak = formatTweakInstruction(params.tweakInstruction);
+  const user = formattedTweak
+    ? `Draft:\n${params.text}\n\nAdditional preference: ${formattedTweak}`
     : `Draft:\n${params.text}`;
 
   return { system, user };
@@ -81,7 +94,8 @@ Polish naturally like a native writer of that language:
 - Chinese: refine fluency, word choice, conciseness, punctuation, and register.
 - Japanese/Korean/other languages: fix grammar, particles, phrasing, and honorific/politeness level to match the requested tone.
 Preserve exact meaning, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
-If the draft is already natural, fluent, and well-written for the requested tone, return the original draft verbatim without unnecessary edits, and set tipZh to "原文表达已经很自然清晰，无需额外修改。".
+Follow the requested Tone and Preference rules decisively so each tone (natural, polite, formal, concise) has a distinct, unmistakable voice.
+Only when Tone is "natural" and no Preference is given: if the draft is already natural, fluent, and well-written, return the original draft verbatim without unnecessary edits and set tipZh to "原文表达已经很自然清晰，无需额外修改。".
 
 STRICT output format (no markdown fences or preamble):
 1. Output ONLY the polished text in the draft's original language directly.
@@ -93,10 +107,11 @@ STRICT output format (no markdown fences or preamble):
 User Background (use only if relevant): ${params.roleProfile || 'General user'}
 Protected Terms: ${formatGlossary(params.glossary)}`;
 
+  const formattedTweak = formatTweakInstruction(params.tweakInstruction);
   const user = [
     `App: ${params.sourceApp || 'General App'}`,
     `Tone: ${TONE_INSTRUCTIONS[targetTone]}`,
-    params.tweakInstruction ? `Preference: ${params.tweakInstruction}` : '',
+    formattedTweak ? `Preference: ${formattedTweak}` : '',
     `Draft:\n${params.text}`,
   ]
     .filter(Boolean)
@@ -128,12 +143,13 @@ STRICT output format (no markdown fences or preamble):
 User Profile: ${params.roleProfile}
 Protected Terms: ${formatGlossary(params.glossary)}`;
 
+  const formattedTweak = formatTweakInstruction(params.tweakInstruction);
   const user = [
     `App: ${params.sourceApp || 'Workplace App'}`,
     `Tone: ${TONE_INSTRUCTIONS[targetTone]}`,
     `Received Message:\n${params.receivedMessage}`,
     `My Reply Intent:\n${params.replyIntent}`,
-    params.tweakInstruction ? `Additional preference: ${params.tweakInstruction}` : '',
+    formattedTweak ? `Additional preference: ${formattedTweak}` : '',
   ]
     .filter(Boolean)
     .join('\n\n');

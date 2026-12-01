@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.12 (2026-12-01)
+
+**English**
+- **Improved**: Upgraded all 4 polish & quick-reply tone rules into a structured communication framework (Classic Style for `Natural`, Level 2 Politeness Theory + Softeners for `Polite`, Structured Business Register for `Formal`, and Smart Brevity 30–50% compression for `Concise`) so each tone produces a clearly distinct voice.
+- **Improved**: Upgraded the secondary refinement action「更委婉一点」to Level 3 Deep Politeness (warm check-in/advance notice, light preventative apology, high-consideration phrasing, and proactive reassurance), and scoped the "no polish needed" passthrough strictly to `Natural` tone.
+
+**中文**
+- **优化**：基于经典沟通与写作框架重构 4 种口吻规则（`Natural` 对话式自然写作、`Polite` Level 2 礼貌理论与柔化器、`Formal` 专业书面语域、`Concise` Smart Brevity 压缩 30%–50%），明显拉开各口吻语气区分度。
+- **优化**：将二次微调「更委婉一点」升级为 Level 3 深度委婉（增加温暖开场/提前报备、预防性致歉缓冲与主动承接安抚），并将「原文已自然则不改动」的判定限定在 `Natural` 档位，确保切换其他口吻时充分改写。
+
 ## v0.3.11 (2026-12-01)
 
 **English**
