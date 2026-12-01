@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.11 (2026-12-01)
+
+**English**
+- **Fixed**: Dynamically scaled `max_tokens` (up to `8192`) for long texts and reasoning models, and guarded against empty model outputs so long translations no longer render blank and polish no longer marks the entire original text as deleted.
+- **Improved**: Added explicit "already natural — no polish needed" handling (`无需润色 · 原文已很自然`) when the polished text matches the original, with clearer prompt guidance and clean non-diff display.
+
+**中文**
+- **修复**：按输入长度动态提升长文本与思考模型的 `max_tokens`（最高 `8192`），并增加空输出拦截与明确错误提示，修复长文本翻译结果空白以及润色返回空串时全文被标红删除的问题。
+- **优化**：润色结果与原文一致时自动显示「无需润色 · 原文已很自然」提示并直接展示原文，同时优化润色提示词引导模型对已流畅的句子不做冗余改写。
+
 ## v0.3.10 (2026-11-30)
 
 **English**

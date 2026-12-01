@@ -67,6 +67,26 @@ interface StreamCallResult {
   text: string;
   ttftMs: number;
   totalMs: number;
+  sawReasoning?: boolean;
+  finishReason?: string;
+}
+
+function estimateDynamicMaxTokens(inputText: string, minTokens: number, maxCap = 8192): number {
+  const estimated = Math.ceil((inputText || '').length * 3.5) + 1200;
+  return Math.min(maxCap, Math.max(minTokens, estimated));
+}
+
+function assertNonEmptyStreamOutput(content: string, streamResult: StreamCallResult): void {
+  if (content.trim()) return;
+  if (streamResult.sawReasoning && streamResult.finishReason === 'length') {
+    throw new Error(
+      '模型思考过程占满了输出额度，未返回正文内容。建议缩短文本或在设置中切换为非思考模型后重试。'
+    );
+  }
+  if (streamResult.finishReason === 'length') {
+    throw new Error('文本较长导致模型输出被截断，未返回完整内容，请分段处理或重试。');
+  }
+  throw new Error('模型未返回有效内容，请稍后重试或切换其他模型。');
 }
 
 function formatLatencySuffix(totalMs: number, ttftMs?: number): string {
@@ -566,19 +586,32 @@ async function callProviderStream(
     const errBody = await res.text();
     throw new Error(`${provider.name} API (${res.status}): ${errBody.slice(0, 240)}`);
   }
+  let sawReasoning = false;
+  let finishReason: string | undefined;
   const text = await readSseStream(
     res,
     (payload) => {
       const p = payload as {
-        choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+        choices?: Array<{
+          delta?: { content?: string; reasoning_content?: string; reasoning?: string };
+          message?: { content?: string; reasoning_content?: string; reasoning?: string };
+          finish_reason?: string | null;
+        }>;
       };
-      return p.choices?.[0]?.delta?.content || p.choices?.[0]?.message?.content || '';
+      const choice = p.choices?.[0];
+      if (choice?.delta?.reasoning_content || choice?.delta?.reasoning || choice?.message?.reasoning_content || choice?.message?.reasoning) {
+        sawReasoning = true;
+      }
+      if (choice?.finish_reason) {
+        finishReason = choice.finish_reason;
+      }
+      return choice?.delta?.content || choice?.message?.content || '';
     },
     trackedOnDelta,
     controller
   );
   const totalMs = Math.max(1, Date.now() - startedAt);
-  return { text, ttftMs: ttftMs || totalMs, totalMs };
+  return { text, ttftMs: ttftMs || totalMs, totalMs, sawReasoning, finishReason };
   } catch (err) {
     if (controller.signal.aborted && !(err instanceof Error && err.message.includes('超时'))) {
       throw new Error(`模型响应超时（>${Math.round(timeoutMs / 1000)}s）`);
@@ -958,7 +991,7 @@ export async function runPolish(params: {
     system,
     user,
     temperature: params.temperature,
-    maxTokens: 1024,
+    maxTokens: estimateDynamicMaxTokens(maskedText, 2048, 8192),
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -972,6 +1005,7 @@ export async function runPolish(params: {
 
   const { body, meta } = parseDelimitedMetaResponse(streamResult.text);
   const restoredText = masker.restore(body);
+  assertNonEmptyStreamOutput(restoredText, streamResult);
 
   return {
     variants: [
@@ -1045,7 +1079,7 @@ export async function runQuickReply(params: {
     system,
     user,
     temperature: params.temperature,
-    maxTokens: 1024,
+    maxTokens: estimateDynamicMaxTokens(`${maskedMessage}\n${maskedIntent}`, 1536, 4096),
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -1058,11 +1092,13 @@ export async function runQuickReply(params: {
   });
 
   const { body, meta } = parseDelimitedMetaResponse(streamResult.text);
+  const restoredBody = masker.restore(body);
+  assertNonEmptyStreamOutput(restoredBody, streamResult);
   return {
     variants: [
       {
         tone: targetTone,
-        text: masker.restore(body),
+        text: restoredBody,
         tipZh: masker.restore(
           meta.tipZh || '结合对方上下文与你的回复意图，采用地道自然的职场回复方式。'
         ),
@@ -1179,7 +1215,7 @@ export async function runSummarize(params: {
     system,
     user,
     temperature: params.temperature,
-    maxTokens: 1600,
+    maxTokens: estimateDynamicMaxTokens(maskedText, 2048, 4096),
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -1194,6 +1230,10 @@ export async function runSummarize(params: {
   });
 
   const parsed = parseSummarizeStreamSections(streamResult.text);
+  assertNonEmptyStreamOutput(
+    [parsed.tldr, ...parsed.keyPoints, ...parsed.actionItems].join(' ').trim(),
+    streamResult
+  );
   return {
     tldr: masker.restore(parsed.tldr || ''),
     keyPoints: parsed.keyPoints.map((p) => masker.restore(p)),
@@ -1257,7 +1297,7 @@ export async function runTranslate(params: {
     system,
     user,
     temperature: params.temperature,
-    maxTokens: 2048,
+    maxTokens: estimateDynamicMaxTokens(maskedText, 3072, 8192),
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -1273,9 +1313,11 @@ export async function runTranslate(params: {
   });
 
   const parsed = parseTranslateStreamText(streamResult.text, direction);
+  const restoredTranslation = masker.restore(parsed.translatedText || '');
+  assertNonEmptyStreamOutput(restoredTranslation, streamResult);
   return {
     detectedDirection: parsed.detectedDirection,
-    translatedText: masker.restore(parsed.translatedText || ''),
+    translatedText: restoredTranslation,
     modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
   };
 }

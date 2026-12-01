@@ -81,6 +81,7 @@ Polish naturally like a native writer of that language:
 - Chinese: refine fluency, word choice, conciseness, punctuation, and register.
 - Japanese/Korean/other languages: fix grammar, particles, phrasing, and honorific/politeness level to match the requested tone.
 Preserve exact meaning, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
+If the draft is already natural, fluent, and well-written for the requested tone, return the original draft verbatim without unnecessary edits, and set tipZh to "原文表达已经很自然清晰，无需额外修改。".
 
 STRICT output format (no markdown fences or preamble):
 1. Output ONLY the polished text in the draft's original language directly.

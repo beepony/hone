@@ -859,6 +859,11 @@ export function HonePanel({
   const isLoading = polishLoading || replyLoading || summarizeLoading || translateLoading;
   const activeSummarize = summarizeLoading && summarizeStream ? summarizeStream : summarizeResult;
   const activeTranslate = translateLoading && translateStream ? translateStream : translateResult;
+  const isPolishUnchanged = Boolean(
+    selectedVariant &&
+      inputText.trim() &&
+      selectedVariant.text.trim() === inputText.trim()
+  );
 
   return (
     <div
@@ -1247,22 +1252,29 @@ export function HonePanel({
                           {TONE_META[selectedVariant.tone].zh}
                         </span>
 
-                        <button
-                          type="button"
-                          onClick={() => setShowDiff((v) => !v)}
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
-                            showDiff
-                              ? 'bg-[#0071E3]/10 text-[#0071E3]'
-                              : 'bg-black/[0.04] text-[#6E6E73] hover:text-[#1D1D1F]'
-                          }`}
-                        >
-                          <ArrowRightLeft className="h-3 w-3" />
-                          <span>对比差异</span>
-                        </button>
+                        {isPolishUnchanged ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
+                            <Check className="h-3 w-3" />
+                            <span>无需润色 · 原文已很自然</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setShowDiff((v) => !v)}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                              showDiff
+                                ? 'bg-[#0071E3]/10 text-[#0071E3]'
+                                : 'bg-black/[0.04] text-[#6E6E73] hover:text-[#1D1D1F]'
+                            }`}
+                          >
+                            <ArrowRightLeft className="h-3 w-3" />
+                            <span>对比差异</span>
+                          </button>
+                        )}
                       </div>
 
                       <div className={variant === 'popover' ? 'py-1' : 'flex-1 py-1'}>
-                        {showDiff ? (
+                        {showDiff && !isPolishUnchanged ? (
                           <DiffView
                             original={inputText.trim()}
                             revised={selectedVariant.text}
@@ -1274,7 +1286,7 @@ export function HonePanel({
                           />
                         ) : (
                           <p
-                            className={`text-[#18181B] ${
+                            className={`whitespace-pre-wrap text-[#18181B] ${
                               variant === 'popover'
                                 ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
                                 : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
