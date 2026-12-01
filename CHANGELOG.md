@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.16 (2026-12-01)
+
+**English**
+- **Fixed**: Replaced the absolutely-positioned top navigation bar with a 3-column responsive CSS grid (`minmax(max-content,1fr) auto minmax(max-content,1fr)`) and shortened the header update button label to `更新` (keeping the exact version in hover tooltip and Settings) so the update button never overlaps the `复盘` tab at any window size.
+
+**中文**
+- **修复**：将主窗口顶栏由绝对定位改为三列自适应 Grid 布局，并将顶部更新按钮文案精简为「更新」（具体版本号仍可通过悬停提示与设置页查看），彻底解决窗口缩放时更新按钮与「复盘」标签重叠的问题。
+
 ## v0.3.15 (2026-12-01)
 
 **English**

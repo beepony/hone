@@ -221,9 +221,9 @@ export function App() {
           paddingRight: 'max(24px, calc(50% - 410px))',
         }}
       >
-        <div className="flex w-full items-center justify-between">
+        <div className="grid w-full grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3">
           {/* Brand Lockup — woodpecker logo anchored left of Hone wordmark, aligned with workspace */}
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 justify-self-start">
             <WoodpeckerLogo size={30} className="shrink-0" />
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5">
@@ -247,7 +247,7 @@ export function App() {
           </div>
 
           {/* Centered Liquid Glass Floating Pill Navigation */}
-          <nav className="app-no-drag liquid-pill absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 rounded-full p-1">
+          <nav className="app-no-drag liquid-pill flex shrink-0 items-center gap-0.5 justify-self-center rounded-full p-1">
             {(
               [
                 { key: 'playground', label: '工作台' },
@@ -261,7 +261,7 @@ export function App() {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium transition-all ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium transition-all ${
                     active
                       ? 'bg-[#18181B] text-white shadow-sm'
                       : 'text-[#52525B] hover:bg-black/[0.045] hover:text-[#18181B]'
@@ -274,7 +274,7 @@ export function App() {
           </nav>
 
           {/* Right Quiet Controls: Live Shortcut Pill + Settings Sheet Trigger */}
-          <div className="app-no-drag flex items-center gap-2">
+          <div className="app-no-drag flex shrink-0 items-center gap-2 justify-self-end">
             {updateInfo?.hasUpdate && (
               <button
                 type="button"
@@ -285,7 +285,7 @@ export function App() {
                 }
                 onClick={() => void handleInstallUpdate()}
                 title={`一键下载并安装 Hone v${updateInfo.latestVersion}`}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3 py-1 text-[11.5px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0071E3] px-3 text-[12px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75"
               >
                 {updateProgress?.stage === 'downloading' ||
                 updateProgress?.stage === 'installing' ||
@@ -296,11 +296,11 @@ export function App() {
                 )}
                 <span>
                   {updateProgress?.stage === 'downloading'
-                    ? `下载中 ${updateProgress.percent ?? 0}%`
+                    ? `${updateProgress.percent ?? 0}%`
                     : updateProgress?.stage === 'installing' ||
                       updateProgress?.stage === 'restarting'
-                    ? '正在安装…'
-                    : `更新 v${updateInfo.latestVersion}`}
+                    ? '安装中'
+                    : '更新'}
                 </span>
               </button>
             )}
@@ -309,12 +309,12 @@ export function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               title="当前全局划词快捷键（点击自定义）"
-              className="hidden h-8 items-center gap-2 rounded-full border border-black/[0.11] bg-white/95 pl-3 pr-2 text-[12px] font-medium text-[#3F3F46] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:border-black/[0.2] hover:bg-white hover:text-[#18181B] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] sm:inline-flex"
+              className="hidden h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-black/[0.11] bg-white/95 pl-2.5 pr-2 text-[12px] font-medium text-[#3F3F46] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:border-black/[0.2] hover:bg-white hover:text-[#18181B] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] sm:inline-flex"
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3] shadow-[0_0_0_2px_rgba(0,113,227,0.16)]" />
-                <span>
-                  划词<span className="hidden md:inline">快捷键</span>
+                <span className="hidden lg:inline">
+                  划词<span className="hidden xl:inline">快捷键</span>
                 </span>
               </span>
               <ShortcutKeycaps keys={polishKeys} size="sm" variant="pill" />
@@ -326,7 +326,7 @@ export function App() {
               onClick={() => setSettingsOpen(true)}
               title={`偏好与模型设置 (${settingsShortcutLabel})`}
               aria-label="偏好与模型设置"
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B]"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
             </button>
