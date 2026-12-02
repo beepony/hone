@@ -31,4 +31,12 @@ describe('Static Website (GitHub Pages)', () => {
     expect(js).toContain('./latest.json');
     expect(js).toContain('beepony/hone');
   });
+
+  it('links to the GitHub Pages website in both Chinese and English READMEs', () => {
+    const readmeZh = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
+    const readmeEn = fs.readFileSync(path.resolve(process.cwd(), 'README.en.md'), 'utf8');
+
+    expect(readmeZh).toContain('https://beepony.github.io/hone/');
+    expect(readmeEn).toContain('https://beepony.github.io/hone/');
+  });
 });

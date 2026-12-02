@@ -7,7 +7,7 @@
 <p align="center">Words shape worlds.</p>
 
 <p align="center">
-  <strong>简体中文</strong> · <a href="./README.en.md">English</a>
+  <strong>简体中文</strong> · <a href="./README.en.md">English</a> · <a href="https://beepony.github.io/hone/">官网主页</a>
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@ Hone 是一款轻量级桌面英文写作与润色工具，支持 macOS 和 Wind
 
 ## 安装
 
-前往 [Releases](../../releases) 下载最新版本：
+前往 [官网](https://beepony.github.io/hone/) 或 [Releases](../../releases) 下载最新版本：
 
 - **macOS**：Apple 芯片选择 `Hone-x.y.z-mac-arm64.dmg`，Intel 芯片选择 `Hone-x.y.z-mac-x64.dmg`，将 Hone 拖入「应用程序」。
 - **Windows**：下载并运行 `Hone-x.y.z-win-x64-setup.exe`。

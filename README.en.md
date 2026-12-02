@@ -7,7 +7,7 @@
 <p align="center">Words shape worlds.</p>
 
 <p align="center">
-  <a href="./README.md">简体中文</a> · <strong>English</strong>
+  <a href="./README.md">简体中文</a> · <strong>English</strong> · <a href="https://beepony.github.io/hone/">Website</a>
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@ Your corpus and settings stay on your machine, and API keys are encrypted in the
 
 ## Install
 
-Download the latest build from [Releases](../../releases):
+Download the latest build from the [Website](https://beepony.github.io/hone/) or [Releases](../../releases):
 
 - **macOS** — `Hone-x.y.z-mac-arm64.dmg` (Apple silicon) or `Hone-x.y.z-mac-x64.dmg` (Intel). Drag Hone into **Applications**.
 - **Windows** — Run `Hone-x.y.z-win-x64-setup.exe`.
