@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4.1 (2026-12-02)
+
+**English**
+- **Fixed**: Completed end-to-end localization for **Writing Review (`ReviewView`)** across English, Japanese, and Korean—demo review reports (Top Issues, Phrasebook blue `scenario` badges & tips, Next Focus suggestions, period label, and model badge) now dynamically switch to the active UI language immediately, while historical real-AI reports generated in another language display a mismatch banner with a 1-click regenerate button.
+- **Fixed**: Replaced `*Zh`-suffixed JSON keys (`diagnosisZh`, `tipZh`, `whyZh`, `usageZh`) in LLM prompts with language-neutral keys (`diagnosis`, `tip`, `why`, `usage`) plus explicit output-language rules while keeping backward-compatible parsing, preventing real LLMs from defaulting to Chinese when UI is set to English, Japanese, or Korean.
+- **Fixed**: Completed full-app localization audit across History seed records, Settings built-in provider names & glossary notes, HonePanel quick-tweak instructions, latency suffixes, LLM/IPC/updater error & status diagnostics, and web-fallback messages.
+- **Testing**: Expanded `tests/features/i18n-and-theme.test.tsx` and `tests/e2e/electron-e2e.cjs` to verify Review, History, Settings, prompts, and updater diagnostics across all 4 locales with zero stray Chinese in English/Korean modes.
+
+**中文**
+- **修复**：彻底补齐 **复盘页（`ReviewView`）** 在英语、日语、韩语下的完整本地化——体验模式复盘报告中的高频问题、个人常用句库（含蓝色场景标签 `scenario` 与使用提示）、下周重点改进建议、周期与模型标签均会随界面语言实时切换；若是历史真实 AI 生成的跨语言复盘报告，则会展示语言提示条并支持一键按当前语言重新生成。
+- **修复**：将 AI 提示词中的 `*Zh` 后缀 JSON 字段（`diagnosisZh`、`tipZh`、`whyZh`、`usageZh`）升级为语言中性键名（`diagnosis`、`tip`、`why`、`usage`）并强化输出语言约束（同时向后兼容解析历史字段），避免真实大模型在非中文界面下仍倾向输出中文。
+- **修复**：全面排查并补齐语料库内置示例记录、设置页内置模型商名称与默认术语表备注、快捷微调指令（更短/更柔和/更直接）、耗时标注、模型测速/拉取列表提示、IPC 与自动更新错误文案的多语言支持。
+- **测试**：扩充 `tests/features/i18n-and-theme.test.tsx` 与 `tests/e2e/electron-e2e.cjs`，覆盖复盘/语料库/设置/Prompt/更新诊断的 4 语种校验，确保英语与韩语模式下无残留中文。
+
 ## v0.4.0 (2026-12-02)
 
 **English**

@@ -428,6 +428,67 @@ async function runI18nAndThemeChecks(baseUrl, width, height) {
       );
     }
 
+    // Verify Review view generates & dynamically re-localizes demo report in English & Korean without stray Chinese
+    const reviewI18nCheck = await win.webContents.executeJavaScript(`(async () => {
+      const flush = () => new Promise((r) => requestAnimationFrame(() => r()));
+      document.querySelector('[data-testid="language-switcher"]').click();
+      await flush();
+      document.querySelector('[data-testid="language-option-en"]').click();
+      await new Promise((r) => setTimeout(r, 40));
+      await flush();
+
+      const navBtns = Array.from(document.querySelectorAll('header nav button'));
+      const reviewBtn = navBtns.find((b) => b.textContent.trim() === 'Review');
+      if (!reviewBtn) throw new Error('Review nav button not found in English');
+      reviewBtn.click();
+      await new Promise((r) => setTimeout(r, 50));
+
+      const genBtn = Array.from(document.querySelectorAll('main button')).find((b) =>
+        b.textContent.includes('Generate Review Report')
+      );
+      if (!genBtn) throw new Error('Generate Review Report button not found');
+      genBtn.click();
+      const started = Date.now();
+      while (Date.now() - started < 3000) {
+        const txt = document.querySelector('main')?.textContent || '';
+        if (txt.includes('Quick follow-up in chat')) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await flush();
+      const enText = document.querySelector('main')?.textContent || '';
+
+      // Switch to Korean and verify report content re-localizes immediately
+      document.querySelector('[data-testid="language-switcher"]').click();
+      await flush();
+      document.querySelector('[data-testid="language-option-ko"]').click();
+      await new Promise((r) => setTimeout(r, 60));
+      await flush();
+      const koText = document.querySelector('main')?.textContent || '';
+
+      // Switch back to Studio + zh-CN for subsequent theme checks
+      document.querySelector('[data-testid="language-switcher"]').click();
+      await flush();
+      document.querySelector('[data-testid="language-option-zh-CN"]').click();
+      await new Promise((r) => setTimeout(r, 40));
+      const studioBtn = Array.from(document.querySelectorAll('header nav button')).find(
+        (b) => b.textContent.trim() === '工作台'
+      );
+      if (studioBtn) studioBtn.click();
+      await new Promise((r) => setTimeout(r, 40));
+      await flush();
+
+      return {
+        enHasScenario: enText.includes('Quick follow-up in chat'),
+        enHasHanzi: /[\\u4E00-\\u9FFF]/.test(enText),
+        koHasScenario: koText.includes('메신저 확인 요청'),
+        koHasHanzi: /[\\u4E00-\\u9FFF]/.test(koText),
+      };
+    })()`);
+    assert.equal(reviewI18nCheck.enHasScenario, true, `[${width}x${height}] Review English phrasebook scenario missing`);
+    assert.equal(reviewI18nCheck.enHasHanzi, false, `[${width}x${height}] Review English view contains stray Chinese`);
+    assert.equal(reviewI18nCheck.koHasScenario, true, `[${width}x${height}] Review Korean phrasebook scenario missing`);
+    assert.equal(reviewI18nCheck.koHasHanzi, false, `[${width}x${height}] Review Korean view contains stray Chinese`);
+
     // Verify Dark Mode and Light Mode computed styles
     const themeCheck = await win.webContents.executeJavaScript(`(async () => {
       const flush = () => new Promise((r) => requestAnimationFrame(() => r()));

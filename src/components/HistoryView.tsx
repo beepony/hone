@@ -1,6 +1,12 @@
 import { BookOpen, Clock, FileText, Languages, Reply, Search, Sparkles, Star, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { formatDateLocalized, getIssueTagLabel, getToneMeta, translate } from '../i18n';
+import {
+  formatDateLocalized,
+  getIssueTagLabel,
+  getToneMeta,
+  localizeRecordForDisplay,
+  translate,
+} from '../i18n';
 import { useI18n } from '../i18n/I18nProvider';
 import type { AppLocale, PolishRecord, PopoverMode } from '../types';
 import { DiffView } from './DiffView';
@@ -72,6 +78,11 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const { locale, t } = useI18n();
 
+  const localizedRecords = useMemo(
+    () => records.map((rec) => localizeRecordForDisplay(rec, locale)),
+    [records, locale]
+  );
+
   const counts = useMemo(() => {
     const res = { all: records.length, polish: 0, reply: 0, translate: 0, summarize: 0 };
     for (const rec of records) {
@@ -83,7 +94,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return [...records]
+    return [...localizedRecords]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .filter((rec) => {
         const recType: PopoverMode = rec.recordType || 'polish';
@@ -97,7 +108,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
           rec.sourceApp.toLowerCase().includes(q)
         );
       });
-  }, [records, query, typeFilter, onlyStarred]);
+  }, [localizedRecords, query, typeFilter, onlyStarred]);
 
   const timelineGroups = useMemo(() => {
     const groups: Array<{ dayKey: string; label: string; items: PolishRecord[] }> = [];

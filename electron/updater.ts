@@ -4,7 +4,8 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { UpdateCheckResult, UpdateProgress } from '../src/types';
+import { normalizeLocale, translate } from '../src/i18n';
+import type { AppLocale, UpdateCheckResult, UpdateProgress } from '../src/types';
 import {
   compareSemver,
   resolveUpdateCheck,
@@ -144,13 +145,14 @@ const electronTransport: UpdaterHttpTransport = {
   resolveRedirectLocation: resolveRedirectViaNetRequest,
 };
 
-export async function checkForUpdates(): Promise<UpdateCheckResult> {
+export async function checkForUpdates(locale?: AppLocale): Promise<UpdateCheckResult> {
   const currentVersion = app.getVersion();
   const { result, verifiedAsset } = await resolveUpdateCheck({
     currentVersion,
     platform: process.platform,
     arch: process.arch,
     transport: electronTransport,
+    locale: normalizeLocale(locale),
   });
   lastVerifiedUpdate = verifiedAsset;
   return result;
@@ -171,22 +173,28 @@ export async function downloadAndInstallUpdate(params: {
   assetName: string;
   onProgress: (progress: UpdateProgress) => void;
   onRequestQuit: () => void;
+  locale?: AppLocale;
 }): Promise<{ ok: boolean; message: string }> {
   const { onProgress, onRequestQuit } = params;
+  const locale = normalizeLocale(params.locale);
   let tmpDir = '';
 
   try {
     const verified = lastVerifiedUpdate;
     if (!verified) {
-      throw new Error('请先执行检查更新以获取官方版本信息');
+      throw new Error(translate(locale, 'updater.checkFirst'));
     }
     if (params.downloadUrl && params.downloadUrl !== verified.downloadUrl) {
-      throw new Error('更新请求地址与已校验的官方发布信息不匹配');
+      throw new Error(translate(locale, 'updater.urlMismatch'));
     }
-    const safeDownloadUrl = validateTrustedDownloadUrl(verified.downloadUrl);
-    const safeAssetName = sanitizeUpdateAssetName(verified.assetName);
+    const safeDownloadUrl = validateTrustedDownloadUrl(verified.downloadUrl, false, locale);
+    const safeAssetName = sanitizeUpdateAssetName(verified.assetName, locale);
 
-    onProgress({ stage: 'downloading', percent: 0, message: `正在下载 ${safeAssetName}…` });
+    onProgress({
+      stage: 'downloading',
+      percent: 0,
+      message: translate(locale, 'updater.downloadingAsset', { name: safeAssetName }),
+    });
 
     const controller = new AbortController();
     const downloadTimer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
@@ -197,24 +205,24 @@ export async function downloadAndInstallUpdate(params: {
     });
     if (!res.ok || !res.body) {
       clearTimeout(downloadTimer);
-      const msg = `下载失败（HTTP ${res.status}）`;
+      const msg = translate(locale, 'updater.downloadHttpError', { status: res.status });
       onProgress({ stage: 'error', message: msg });
       return { ok: false, message: msg };
     }
     if (res.url) {
-      validateTrustedDownloadUrl(res.url, true);
+      validateTrustedDownloadUrl(res.url, true, locale);
     }
 
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hone-update-'));
     const filePath = path.resolve(tmpDir, safeAssetName);
     if (!filePath.startsWith(path.resolve(tmpDir) + path.sep)) {
       clearTimeout(downloadTimer);
-      throw new Error('检测到非法更新路径，已中止下载');
+      throw new Error(translate(locale, 'updater.illegalPath'));
     }
     const totalBytes = Number(res.headers.get('content-length') || 0);
     if (totalBytes > MAX_UPDATE_BYTES) {
       clearTimeout(downloadTimer);
-      throw new Error('更新包体积超过安全限制，已中止下载');
+      throw new Error(translate(locale, 'updater.sizeLimit'));
     }
 
     const fileStream = fs.createWriteStream(filePath, { mode: 0o600 });
@@ -235,7 +243,7 @@ export async function downloadAndInstallUpdate(params: {
           received += value.byteLength;
           if (received > MAX_UPDATE_BYTES) {
             controller.abort();
-            throw new Error('更新包体积超过安全限制，已中止下载');
+            throw new Error(translate(locale, 'updater.sizeLimit'));
           }
           const canContinue = fileStream.write(Buffer.from(value));
           if (!canContinue) {
@@ -248,7 +256,7 @@ export async function downloadAndInstallUpdate(params: {
               onProgress({
                 stage: 'downloading',
                 percent,
-                message: `正在下载更新 ${percent}%…`,
+                message: translate(locale, 'updater.downloadingPercent', { percent }),
               });
             }
           }
@@ -269,16 +277,17 @@ export async function downloadAndInstallUpdate(params: {
     });
 
     if (received <= 0) {
-      throw new Error('下载的更新包为空，请稍后重试');
+      throw new Error(translate(locale, 'updater.emptyPackage'));
     }
 
-    onProgress({ stage: 'installing', percent: 100, message: '下载完成，正在安装并重启…' });
+    onProgress({ stage: 'installing', percent: 100, message: translate(locale, 'updater.installing') });
 
     if (process.platform === 'darwin') {
       if (!app.isPackaged) {
         await shell.openPath(filePath);
-        onProgress({ stage: 'idle', message: '开发模式已打开 DMG 安装包' });
-        return { ok: true, message: '开发模式已打开 DMG 安装包' };
+        const devMsg = translate(locale, 'updater.devOpenedDmg');
+        onProgress({ stage: 'idle', message: devMsg });
+        return { ok: true, message: devMsg };
       }
 
       const currentApp = resolveCurrentMacAppBundlePath();
@@ -301,23 +310,31 @@ export async function downloadAndInstallUpdate(params: {
       });
       child.unref();
 
-      onProgress({ stage: 'restarting', percent: 100, message: '正在应用更新并重启 Hone…' });
+      onProgress({
+        stage: 'restarting',
+        percent: 100,
+        message: translate(locale, 'updater.restartingMac'),
+      });
       setTimeout(() => onRequestQuit(), 350);
-      return { ok: true, message: '正在安装更新并重启' };
+      return { ok: true, message: translate(locale, 'updater.restartingMacShort') };
     }
 
     if (process.platform === 'win32') {
       const openError = await shell.openPath(filePath);
       if (openError) {
-        throw new Error(`启动 Windows 安装程序失败：${openError}`);
+        throw new Error(translate(locale, 'updater.winLaunchFailed', { error: openError }));
       }
-      onProgress({ stage: 'restarting', percent: 100, message: '已启动安装程序，正在退出旧版本…' });
+      onProgress({
+        stage: 'restarting',
+        percent: 100,
+        message: translate(locale, 'updater.restartingWin'),
+      });
       setTimeout(() => onRequestQuit(), 500);
-      return { ok: true, message: '已启动更新安装程序' };
+      return { ok: true, message: translate(locale, 'updater.restartingWinShort') };
     }
 
     await shell.openPath(filePath);
-    return { ok: true, message: '已下载安装包' };
+    return { ok: true, message: translate(locale, 'updater.downloaded') };
   } catch (err) {
     if (tmpDir && fs.existsSync(tmpDir)) {
       try {
@@ -326,7 +343,7 @@ export async function downloadAndInstallUpdate(params: {
         // ignore cleanup error
       }
     }
-    const msg = err instanceof Error ? err.message : '更新安装失败';
+    const msg = err instanceof Error ? err.message : translate(locale, 'updater.installFailed');
     onProgress({ stage: 'error', message: msg });
     return { ok: false, message: msg };
   }

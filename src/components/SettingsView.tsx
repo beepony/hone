@@ -21,6 +21,8 @@ import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, DOMESTIC_PROVIDER_IDS, isMacPlatform } from '../constants/presets';
 import {
   LOCALE_OPTIONS,
+  getLocalizedGlossaryNote,
+  getLocalizedProviderName,
   getLocalizedProviderNote,
   getThemeLabel,
   normalizeLocale,
@@ -242,8 +244,12 @@ export function SettingsView({
       }, 1800);
       flashSaved(
         shouldDisableDemo
-          ? t('settings.toast.providerSavedDemoOff', { name: activeProvider.name })
-          : t('settings.toast.providerSaved', { name: activeProvider.name })
+          ? t('settings.toast.providerSavedDemoOff', {
+              name: getLocalizedProviderName(locale, activeProvider.id, activeProvider.name),
+            })
+          : t('settings.toast.providerSaved', {
+              name: getLocalizedProviderName(locale, activeProvider.id, activeProvider.name),
+            })
       );
     } finally {
       setSavingProvider(false);
@@ -795,7 +801,9 @@ export function SettingsView({
                         : 'text-[#1D1D1F] hover:bg-black/[0.04] dark:text-[#E5E5EA] dark:hover:bg-white/[0.06]'
                     }`}
                   >
-                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {getLocalizedProviderName(locale, p.id, p.name)}
+                    </span>
                     {p.connectionStatus === 'error' ? (
                       <span
                         className="h-2 w-2 shrink-0 rounded-full bg-rose-500"
@@ -847,7 +855,7 @@ export function SettingsView({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
-                    {activeProvider.name}
+                    {getLocalizedProviderName(locale, activeProvider.id, activeProvider.name)}
                   </div>
                   <div className="mt-0.5 text-[12px] leading-[1.45] text-[#6E6E73] dark:text-[#A1A1AA]">
                     {getLocalizedProviderNote(locale, activeProvider.id, activeProvider.note)}
@@ -1078,7 +1086,7 @@ export function SettingsView({
                   >
                     {state.providers.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name}
+                        {getLocalizedProviderName(locale, p.id, p.name)}
                       </option>
                     ))}
                   </select>
@@ -1198,7 +1206,9 @@ export function SettingsView({
               >
                 <span className="font-medium">{g.term}</span>
                 {g.note && (
-                  <span className="text-[11px] text-[#86868B] dark:text-[#A1A1AA]">· {g.note}</span>
+                  <span className="text-[11px] text-[#86868B] dark:text-[#A1A1AA]">
+                    · {getLocalizedGlossaryNote(locale, g.id, g.note)}
+                  </span>
                 )}
                 <button
                   type="button"

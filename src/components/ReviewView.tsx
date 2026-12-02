@@ -1,6 +1,14 @@
-import { BarChart3, Check, Copy, Loader2, Sparkles, Target } from 'lucide-react';
+import { BarChart3, Check, Copy, Languages, Loader2, Sparkles, Target } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { formatDateTimeLocalized, getIssueTagLabel, getToneMeta } from '../i18n';
+import {
+  buildLocalizedDemoReviewReport,
+  formatDateTimeLocalized,
+  getIssueTagLabel,
+  getLocaleOption,
+  getToneMeta,
+  inferReviewReportLocale,
+  isDemoReviewReport,
+} from '../i18n';
 import { useI18n } from '../i18n/I18nProvider';
 import { honeBridge } from '../services/bridge';
 import type { PolishRecord, ReviewReport, ToneKey } from '../types';
@@ -31,10 +39,43 @@ export function ReviewView({ records, reports, onReportGenerated }: ReviewViewPr
       .sort((a, b) => b[1] - a[1])
       .slice(0, 4);
     const topTone = Object.entries(toneCounts).sort((a, b) => b[1] - a[1])[0];
-    return { topTags, topTone };
+    return { topTags, topTone, polishCount: polishRecords.length };
   }, [records]);
 
-  const latestReport = reports[0] || null;
+  const { latestReport, reportLocale, hasLocaleMismatch } = useMemo(() => {
+    if (reports.length === 0) {
+      return { latestReport: null, reportLocale: null, hasLocaleMismatch: false };
+    }
+    const newest = reports[0];
+    const matchingRealReport = reports.find(
+      (report) =>
+        !isDemoReviewReport(report) &&
+        inferReviewReportLocale(report) === locale &&
+        report.recordCount >= newest.recordCount
+    );
+    const selectedRaw = matchingRealReport || newest;
+    if (isDemoReviewReport(selectedRaw)) {
+      const totalRecords = stats.polishCount || records.length;
+      const sampledRecords = selectedRaw.recordCount || totalRecords;
+      return {
+        latestReport: buildLocalizedDemoReviewReport({
+          locale,
+          totalRecords,
+          sampledRecords,
+          id: selectedRaw.id,
+          createdAt: selectedRaw.createdAt,
+        }),
+        reportLocale: locale,
+        hasLocaleMismatch: false,
+      };
+    }
+    const detectedLocale = inferReviewReportLocale(selectedRaw);
+    return {
+      latestReport: selectedRaw,
+      reportLocale: detectedLocale,
+      hasLocaleMismatch: detectedLocale !== locale,
+    };
+  }, [reports, locale, stats.polishCount, records.length]);
 
   const handleGenerate = async () => {
     setError(null);
@@ -164,6 +205,40 @@ export function ReviewView({ records, reports, onReportGenerated }: ReviewViewPr
             </span>
             <span>{formatDateTimeLocalized(locale, latestReport.createdAt)}</span>
           </div>
+
+          {hasLocaleMismatch && reportLocale && (
+            <div
+              data-testid="review-locale-mismatch"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/85 px-4 py-2.5 text-[12.5px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/12 dark:text-amber-200"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <Languages className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+                <span>
+                  {t('review.mismatchNotice', {
+                    reportLang: getLocaleOption(reportLocale).nativeLabel,
+                    currentLang: getLocaleOption(locale).nativeLabel,
+                  })}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={generating || records.length === 0}
+                onClick={() => void handleGenerate()}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1 text-[12px] font-medium text-white transition hover:bg-amber-700 disabled:opacity-40 dark:bg-amber-500 dark:text-[#111113] dark:hover:bg-amber-400"
+              >
+                {generating ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
+                <span>
+                  {t('review.regenerateInLocale', {
+                    currentLang: getLocaleOption(locale).nativeLabel,
+                  })}
+                </span>
+              </button>
+            </div>
+          )}
 
           {/* Top Issues */}
           <div className="apple-card space-y-3 rounded-2xl bg-white p-5 dark:bg-[#1A1A1E]">

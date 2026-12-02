@@ -3,23 +3,31 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { CapsuleBar } from '../../src/components/CapsuleBar';
+import { HistoryView } from '../../src/components/HistoryView';
+import { ReviewView } from '../../src/components/ReviewView';
 import { I18nProvider } from '../../src/i18n/I18nProvider';
 import { ThemeProvider } from '../../src/theme/ThemeProvider';
 import {
   buildExplanationPrompts,
   buildPolishPrompts,
+  buildPolishStreamPrompts,
   buildReviewPrompts,
   buildSummarizePrompts,
   buildTranslatePrompts,
 } from '../../electron/prompts';
 import {
   detectTranslationDirection,
+  fetchProviderModels,
   generateDemoExplanation,
   generateDemoPolish,
   generateDemoSummarize,
   generateDemoTranslate,
+  testProviderConnection,
 } from '../../electron/llm';
-import type { AppLocale } from '../../src/types';
+import { formatUpdateCheckError } from '../../electron/updater-core';
+import { DEFAULT_PROVIDERS, SEED_RECORDS } from '../../src/constants/presets';
+import { buildLocalizedDemoReviewReport } from '../../src/i18n';
+import type { AppLocale, ReviewReport } from '../../src/types';
 
 interface MockMediaQueryList {
   matches: boolean;
@@ -321,5 +329,227 @@ describe('Feature: Multilingual UI (zh-CN / en / ja / ko) & Dark Mode', () => {
 
     const koDemoTrans = generateDemoTranslate('Hello team, update attached.', 'ko');
     expect(koDemoTrans.detectedDirection).toBe('en_to_ko');
+  });
+
+  it('dynamically localizes demo ReviewReport content (Top Issues, Phrasebook scenario/tips, Next Focus) across all locales', () => {
+    // Start with a legacy Chinese demo report (no locale/isDemo metadata)
+    const legacyZhDemoReport: ReviewReport = {
+      ...buildLocalizedDemoReviewReport({
+        locale: 'zh-CN',
+        totalRecords: 4,
+        sampledRecords: 4,
+        id: 'legacy-demo-1',
+        createdAt: '2026-04-01T10:00:00.000Z',
+      }),
+      locale: undefined,
+      isDemo: undefined,
+    };
+
+    const { rerender, container } = render(
+      <I18nProvider locale="en">
+        <ReviewView records={SEED_RECORDS} reports={[legacyZhDemoReport]} onReportGenerated={() => {}} />
+      </I18nProvider>
+    );
+
+    // In English: Top Issues, Phrasebook blue scenario pills, tips, and Next Focus must be in English with zero Chinese
+    expect(screen.getByText(/Literal request phrasing \("please help to\.\.\."\)/)).toBeInTheDocument();
+    expect(screen.getByText('Quick follow-up in chat')).toBeInTheDocument();
+    expect(screen.getByText('Confirming rollout completion')).toBeInTheDocument();
+    expect(screen.getByText('Proposing a schedule shift')).toBeInTheDocument();
+    expect(screen.getByText(/Swap "please help to..."/)).toBeInTheDocument();
+    expect(screen.queryByTestId('review-locale-mismatch')).not.toBeInTheDocument();
+    expect(container.textContent || '').not.toMatch(/[\u4E00-\u9FFF]/);
+
+    // In Japanese
+    rerender(
+      <I18nProvider locale="ja">
+        <ReviewView records={SEED_RECORDS} reports={[legacyZhDemoReport]} onReportGenerated={() => {}} />
+      </I18nProvider>
+    );
+    expect(screen.getByText('チャットでの確認依頼')).toBeInTheDocument();
+    expect(screen.getByText('リリース・変更完了の確認')).toBeInTheDocument();
+    expect(screen.getByText(/日々のチャットで "please help to..."/)).toBeInTheDocument();
+
+    // In Korean (zero Hanzi)
+    rerender(
+      <I18nProvider locale="ko">
+        <ReviewView records={SEED_RECORDS} reports={[legacyZhDemoReport]} onReportGenerated={() => {}} />
+      </I18nProvider>
+    );
+    expect(screen.getByText('메신저 확인 요청')).toBeInTheDocument();
+    expect(screen.getByText('배포·변경 완료 확인')).toBeInTheDocument();
+    expect(screen.getByText('일정 연기 제안')).toBeInTheDocument();
+    expect(screen.getByText(/메신저에서 "please help to..."/)).toBeInTheDocument();
+    expect(container.textContent || '').not.toMatch(/[\u4E00-\u9FFF]/);
+  });
+
+  it('shows a locale mismatch notice and 1-click regenerate button for historical AI ReviewReports in another language', () => {
+    const realZhReport: ReviewReport = {
+      id: 'real-ai-zh-1',
+      createdAt: '2026-04-02T10:00:00.000Z',
+      periodLabel: '最近 5 条润色语料复盘',
+      recordCount: 5,
+      modelUsed: 'DeepSeek / deepseek-chat',
+      locale: 'zh-CN',
+      isDemo: false,
+      topIssues: [
+        {
+          title: '高频中式请求句式',
+          count: 3,
+          diagnosisZh: '建议用 Could you 替代 please help to。',
+          examples: [{ original: 'please help to check', revised: 'could you check' }],
+        },
+      ],
+      phrasebook: [
+        {
+          scenario: '请求排查',
+          expression: 'Could you take a quick look?',
+          tipZh: '礼貌自然',
+        },
+      ],
+      nextFocus: ['本周多用 Could you 开头。'],
+    };
+
+    const { rerender } = render(
+      <I18nProvider locale="en">
+        <ReviewView records={SEED_RECORDS} reports={[realZhReport]} onReportGenerated={() => {}} />
+      </I18nProvider>
+    );
+    const bannerEn = screen.getByTestId('review-locale-mismatch');
+    expect(bannerEn).toHaveTextContent('简体中文');
+    expect(bannerEn).toHaveTextContent('Regenerate in English');
+
+    // No mismatch when viewing in zh-CN
+    rerender(
+      <I18nProvider locale="zh-CN">
+        <ReviewView records={SEED_RECORDS} reports={[realZhReport]} onReportGenerated={() => {}} />
+      </I18nProvider>
+    );
+    expect(screen.queryByTestId('review-locale-mismatch')).not.toBeInTheDocument();
+  });
+
+  it('dynamically localizes built-in History seed records, Settings provider names, and glossary notes', async () => {
+    const user = userEvent.setup();
+
+    // HistoryView seed records in English and Korean
+    const { rerender, unmount, container } = render(
+      <I18nProvider locale="en">
+        <HistoryView records={SEED_RECORDS} onToggleStar={() => {}} onDelete={() => {}} />
+      </I18nProvider>
+    );
+    expect(
+      screen.getByText('Replace literal "please help to check" with natural "could you check"')
+    ).toBeInTheDocument();
+    expect(container.textContent || '').not.toMatch(/[\u4E00-\u9FFF]/);
+
+    rerender(
+      <I18nProvider locale="ko">
+        <HistoryView records={SEED_RECORDS} onToggleStar={() => {}} onDelete={() => {}} />
+      </I18nProvider>
+    );
+    expect(
+      screen.getByText('직역투 "please help to check" 대신 자연스러운 "could you check" 사용')
+    ).toBeInTheDocument();
+    expect(container.textContent || '').not.toMatch(/[\u4E00-\u9FFF]/);
+    unmount();
+
+    // App SettingsView in English: built-in provider names & glossary notes must not contain Chinese
+    render(<App />);
+    await screen.findByTestId('language-switcher');
+    await user.click(screen.getByTestId('language-switcher'));
+    await user.click(screen.getByTestId('language-option-en'));
+    await user.click(screen.getByTestId('panel-settings-btn'));
+
+    const providerList = await screen.findByTestId('provider-list-scroll');
+    expect(within(providerList).getByText('SiliconFlow')).toBeInTheDocument();
+    expect(within(providerList).getByText('Ollama (Local)')).toBeInTheDocument();
+    expect(providerList.textContent || '').not.toMatch(/[\u4E00-\u9FFF]/);
+    expect(screen.getByText(/Keep original English term/)).toBeInTheDocument();
+    expect(screen.getByText(/Service Level Agreement/)).toBeInTheDocument();
+  });
+
+  it('uses language-neutral prompt JSON keys and localizes updater/provider diagnostics', async () => {
+    (['en', 'ja', 'ko'] as AppLocale[]).forEach((locale) => {
+      const reviewPrompts = buildReviewPrompts({
+        records: SEED_RECORDS,
+        roleProfile: 'Engineer',
+        locale,
+      });
+      expect(reviewPrompts.system).toContain('CRITICAL OUTPUT LANGUAGE RULE');
+      expect(reviewPrompts.system).toContain('"diagnosis"');
+      expect(reviewPrompts.system).toContain('"tip"');
+      expect(reviewPrompts.system).not.toContain('diagnosisZh');
+      expect(reviewPrompts.system).not.toContain('tipZh');
+
+      const polishStreamPrompts = buildPolishStreamPrompts({
+        text: 'Please help check this.',
+        sourceApp: 'Slack',
+        roleProfile: 'Engineer',
+        glossary: [],
+        tone: 'natural',
+        locale,
+      });
+      expect(polishStreamPrompts.system).toContain('CRITICAL METADATA LANGUAGE RULE');
+      expect(polishStreamPrompts.system).not.toContain('tipZh');
+
+      const explainPrompts = buildExplanationPrompts({
+        originalText: 'Please help check this.',
+        adoptedText: 'Could you check this?',
+        adoptedTone: 'natural',
+        locale,
+      });
+      expect(explainPrompts.system).toContain('"why"');
+      expect(explainPrompts.system).toContain('"usage"');
+      expect(explainPrompts.system).not.toContain('whyZh');
+      expect(explainPrompts.system).not.toContain('usageZh');
+    });
+
+    // Updater error localization
+    const rateLimitEn = formatUpdateCheckError(['HTTP 403'], 'en');
+    expect(rateLimitEn).toContain('rate-limited by GitHub');
+    expect(rateLimitEn).not.toMatch(/[\u4E00-\u9FFF]/);
+    expect(formatUpdateCheckError(['HTTP 403'], 'ja')).toContain('GitHub');
+    const rateLimitKo = formatUpdateCheckError(['HTTP 403'], 'ko');
+    expect(rateLimitKo).toContain('GitHub');
+    expect(rateLimitKo).not.toMatch(/[\u4E00-\u9FFF]/);
+
+    // Localized connection & model-fetch status messages across en/ko
+    const deepseek = DEFAULT_PROVIDERS.find((p) => p.id === 'deepseek')!;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/models')) {
+        return new Response(
+          JSON.stringify({ data: [{ id: 'deepseek-chat' }, { id: 'deepseek-reasoner' }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{"status":"ok"}' } }],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const connEn = await testProviderConnection({
+      provider: deepseek,
+      apiKey: 'sk-test',
+      model: deepseek.models[0],
+      locale: 'en',
+    });
+    expect(connEn.ok).toBe(true);
+    expect(connEn.message).toContain('Connected');
+    expect(connEn.message).not.toMatch(/[\u4E00-\u9FFF]/);
+
+    const modelsKo = await fetchProviderModels({
+      provider: deepseek,
+      apiKey: 'sk-test',
+      locale: 'ko',
+    });
+    expect(modelsKo.ok).toBe(true);
+    expect(modelsKo.models).toEqual(['deepseek-chat', 'deepseek-reasoner']);
+    expect(modelsKo.message).toContain('2');
+    expect(modelsKo.message).not.toMatch(/[\u4E00-\u9FFF]/);
+    fetchSpy.mockRestore();
   });
 });

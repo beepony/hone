@@ -1,5 +1,6 @@
 import path from 'node:path';
-import type { UpdateCheckResult } from '../src/types';
+import { normalizeLocale, translate } from '../src/i18n';
+import type { AppLocale, UpdateCheckResult } from '../src/types';
 
 export const GITHUB_REPO = 'beepony/hone';
 export const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
@@ -72,30 +73,34 @@ export function isTrustedGitHubDownloadHost(hostname: string): boolean {
   );
 }
 
-export function validateTrustedDownloadUrl(rawUrl: string, allowRedirectHost = false): string {
+export function validateTrustedDownloadUrl(
+  rawUrl: string,
+  allowRedirectHost = false,
+  locale: AppLocale = 'zh-CN'
+): string {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
-    throw new Error('更新下载地址格式无效');
+    throw new Error(translate(locale, 'updater.invalidDownloadUrl'));
   }
   if (parsed.protocol !== 'https:') {
-    throw new Error('为保障安全，更新仅允许通过 HTTPS 下载');
+    throw new Error(translate(locale, 'updater.httpsOnly'));
   }
   if (!allowRedirectHost) {
     if (!parsed.href.startsWith(TRUSTED_DOWNLOAD_PREFIX)) {
-      throw new Error('更新下载地址不在官方 GitHub Release 白名单内');
+      throw new Error(translate(locale, 'updater.untrustedPrefix'));
     }
   } else if (!isTrustedGitHubDownloadHost(parsed.hostname)) {
-    throw new Error(`拒绝从非可信域名下载更新：${parsed.hostname}`);
+    throw new Error(translate(locale, 'updater.untrustedHost', { host: parsed.hostname }));
   }
   return parsed.href;
 }
 
-export function sanitizeUpdateAssetName(rawName: string): string {
+export function sanitizeUpdateAssetName(rawName: string, locale: AppLocale = 'zh-CN'): string {
   const base = path.basename(rawName || '').trim();
   if (!base || base !== rawName.trim() || !/^Hone-[0-9A-Za-z._-]+\.(dmg|exe)$/i.test(base)) {
-    throw new Error('更新包文件名不合法，已中止安装');
+    throw new Error(translate(locale, 'updater.invalidAssetName'));
   }
   return base;
 }
@@ -411,19 +416,19 @@ async function finalizeWebResolvedTag(params: {
   });
 }
 
-export function formatUpdateCheckError(errors: string[]): string {
+export function formatUpdateCheckError(errors: string[], locale: AppLocale = 'zh-CN'): string {
   const combined = errors.join(' | ');
   if (/HTTP 403|HTTP 429|rate limit/i.test(combined)) {
-    return '检查更新受限（GitHub 访问频率受限或被拦截），请稍后重试或点击「更新日志」手动下载';
+    return translate(locale, 'updater.rateLimited');
   }
   if (/abort|timeout|timed out/i.test(combined)) {
-    return '检查更新超时，请检查网络连接或代理设置后重试';
+    return translate(locale, 'updater.checkTimeout');
   }
   const firstMeaningful = errors.find((msg) => msg.trim().length > 0);
   if (firstMeaningful) {
-    return `检查更新失败（${firstMeaningful}），请稍后重试或点击「更新日志」查看`;
+    return translate(locale, 'updater.checkFailedReason', { reason: firstMeaningful });
   }
-  return '检查更新失败，请检查网络连接后重试';
+  return translate(locale, 'updater.checkFailedGeneric');
 }
 
 export async function resolveUpdateCheck(options: {
@@ -432,6 +437,7 @@ export async function resolveUpdateCheck(options: {
   arch?: string;
   transport: UpdaterHttpTransport;
   timeoutMs?: number;
+  locale?: AppLocale;
 }): Promise<ResolveUpdateCheckOutput> {
   const {
     currentVersion,
@@ -440,6 +446,7 @@ export async function resolveUpdateCheck(options: {
     transport,
     timeoutMs = 10000,
   } = options;
+  const locale = normalizeLocale(options.locale);
   const userAgent = `Hone/${currentVersion}`;
   const errors: string[] = [];
 
@@ -480,12 +487,12 @@ export async function resolveUpdateCheck(options: {
           timeoutMs,
         });
       }
-      errors.push('未能解析最新版本标签');
+      errors.push(translate(locale, 'updater.parseTagFailed'));
     } else {
       errors.push(`Web JSON HTTP ${res.status}`);
     }
   } catch (err) {
-    errors.push(err instanceof Error ? err.message : 'Web JSON 请求失败');
+    errors.push(err instanceof Error ? err.message : translate(locale, 'updater.webJsonFailed'));
   }
 
   if (transport.resolveRedirectLocation) {
@@ -508,7 +515,7 @@ export async function resolveUpdateCheck(options: {
         });
       }
     } catch (err) {
-      errors.push(err instanceof Error ? err.message : '重定向检测失败');
+      errors.push(err instanceof Error ? err.message : translate(locale, 'updater.redirectFailed'));
     }
   }
 
@@ -543,7 +550,7 @@ export async function resolveUpdateCheck(options: {
       errors.push(`Web HTML HTTP ${res.status}`);
     }
   } catch (err) {
-    errors.push(err instanceof Error ? err.message : 'Web HTML 请求失败');
+    errors.push(err instanceof Error ? err.message : translate(locale, 'updater.webHtmlFailed'));
   }
 
   try {
@@ -577,7 +584,7 @@ export async function resolveUpdateCheck(options: {
       errors.push(`Atom HTTP ${res.status}`);
     }
   } catch (err) {
-    errors.push(err instanceof Error ? err.message : 'Atom Feed 请求失败');
+    errors.push(err instanceof Error ? err.message : translate(locale, 'updater.atomFailed'));
   }
 
   try {
@@ -611,7 +618,7 @@ export async function resolveUpdateCheck(options: {
       errors.push(`HTTP ${res.status}`);
     }
   } catch (err) {
-    errors.push(err instanceof Error ? err.message : '网络请求失败');
+    errors.push(err instanceof Error ? err.message : translate(locale, 'updater.networkFailed'));
   }
 
   return {
@@ -620,7 +627,7 @@ export async function resolveUpdateCheck(options: {
       latestVersion: currentVersion,
       hasUpdate: false,
       releaseUrl: RELEASES_PAGE_URL,
-      error: formatUpdateCheckError(errors),
+      error: formatUpdateCheckError(errors, locale),
     },
     verifiedAsset: null,
   };

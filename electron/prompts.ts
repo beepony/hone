@@ -93,6 +93,19 @@ function formatTweakInstruction(tweakInstruction?: string): string {
   ) {
     return `${raw} — Compress further by ~30% while keeping the current tone and core meaning: trim filler words, merge overlapping clauses, and use crisp verbs.`;
   }
+  if (
+    raw.includes('直接') ||
+    raw.includes('结论先行') ||
+    lower.includes('direct') ||
+    lower.includes('main point') ||
+    lower.includes('bluf') ||
+    raw.includes('端的') ||
+    raw.includes('結論') ||
+    raw.includes('직접') ||
+    raw.includes('결론')
+  ) {
+    return `${raw} — Lead immediately with the conclusion or core ask (BLUF), remove hedging and preamble, and make the next action unmistakable.`;
+  }
   return raw;
 }
 
@@ -133,15 +146,15 @@ Return ONLY valid JSON (no markdown fences):
   "variant": {
     "tone": "${targetTone}",
     "text": "...",
-    "tipZh": "${lang.tipLengthRule} in ${lang.name}, explaining the key improvement"
+    "tip": "${lang.tipLengthRule} written strictly in ${lang.name}, explaining the key improvement"
   },
   "issueTags": ["chinglish" | "chinglish_politeness" | "collocation" | "grammar_tense" | "article_plural" | "sentence_structure" | "tone_harsh" | "word_choice" | "wordiness"]
 }`;
 
   const formattedTweak = formatTweakInstruction(params.tweakInstruction);
   const user = formattedTweak
-    ? `Draft:\n${params.text}\n\nAdditional preference: ${formattedTweak}`
-    : `Draft:\n${params.text}`;
+    ? `Draft:\n${params.text}\n\nAdditional preference: ${formattedTweak}\n\nReminder: Write "tip" strictly in ${lang.name}.`
+    : `Draft:\n${params.text}\n\nReminder: Write "tip" strictly in ${lang.name}.`;
 
   return { system, user };
 }
@@ -166,14 +179,15 @@ Polish naturally like a native writer of that language:
 - Japanese/Korean/other languages: fix grammar, particles, phrasing, and honorific/politeness level to match the requested tone.
 Preserve exact meaning, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
 Follow the requested Tone and Preference rules decisively so each tone (natural, polite, formal, concise) has a distinct, unmistakable voice.
-Only when Tone is "natural" and no Preference is given: if the draft is already natural, fluent, and well-written, return the original draft verbatim without unnecessary edits and set tipZh to "${lang.unchangedTip}".
+Only when Tone is "natural" and no Preference is given: if the draft is already natural, fluent, and well-written, return the original draft verbatim without unnecessary edits and set "tip" to "${lang.unchangedTip}".
+CRITICAL METADATA LANGUAGE RULE: The "tip" field in the JSON metadata MUST be written strictly in ${lang.name} (never default to Chinese unless ${lang.name} is Simplified Chinese).
 
 STRICT output format (no markdown fences or preamble):
 1. Output ONLY the polished text in the draft's original language directly.
 2. New line:
 ---META---
 3. Next line — single JSON object:
-{"tipZh":"${lang.tipLengthRule} in ${lang.name}","issueTags":["chinglish"|"chinglish_politeness"|"collocation"|"grammar_tense"|"article_plural"|"sentence_structure"|"tone_harsh"|"word_choice"|"wordiness"]}
+{"tip":"${lang.tipLengthRule} strictly in ${lang.name}","issueTags":["chinglish"|"chinglish_politeness"|"collocation"|"grammar_tense"|"article_plural"|"sentence_structure"|"tone_harsh"|"word_choice"|"wordiness"]}
 
 User Background (use only if relevant): ${params.roleProfile || 'General user'}
 Protected Terms: ${formatGlossary(params.glossary)}`;
@@ -183,6 +197,7 @@ Protected Terms: ${formatGlossary(params.glossary)}`;
     `App: ${params.sourceApp || 'General App'}`,
     `Tone: ${TONE_INSTRUCTIONS[targetTone]}`,
     formattedTweak ? `Preference: ${formattedTweak}` : '',
+    `Metadata tip language: ${lang.name}`,
     `Draft:\n${params.text}`,
   ]
     .filter(Boolean)
@@ -205,13 +220,14 @@ export function buildQuickReplyStreamPrompts(params: {
   const lang = getOutputLanguageSpec(params.locale);
   const system = `You are a native-English workplace coach crafting a ready-to-send English reply from the user's intent (in any language).
 Match the medium (conversational for chat; greeting/sign-off for email), avoid Chinglish clichés, and preserve protected terms and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]).
+CRITICAL METADATA LANGUAGE RULE: The "tip" field in the JSON metadata MUST be written strictly in ${lang.name}.
 
 STRICT output format (no markdown fences or preamble):
 1. Output ONLY the ready-to-send English reply directly.
 2. New line:
 ---META---
 3. Next line — single JSON object:
-{"tipZh":"${lang.tipLengthRule} in ${lang.name} explaining the tone strategy"}
+{"tip":"${lang.tipLengthRule} strictly in ${lang.name} explaining the tone strategy"}
 
 User Profile: ${params.roleProfile}
 Protected Terms: ${formatGlossary(params.glossary)}`;
@@ -220,6 +236,7 @@ Protected Terms: ${formatGlossary(params.glossary)}`;
   const user = [
     `App: ${params.sourceApp || 'Workplace App'}`,
     `Tone: ${TONE_INSTRUCTIONS[targetTone]}`,
+    `Metadata tip language: ${lang.name}`,
     `Received Message:\n${params.receivedMessage}`,
     `My Reply Intent:\n${params.replyIntent}`,
     formattedTweak ? `Additional preference: ${formattedTweak}` : '',
@@ -241,6 +258,8 @@ export function buildExplanationPrompts(params: {
   const system = `You are a patient, practical multilingual writing coach helping the user understand WHY their draft was revised so they can write more naturally in any scenario.
 User Background (light context, use only when relevant): ${params.roleProfile || 'General user'}
 
+CRITICAL OUTPUT LANGUAGE RULE: Write every "why" and "usage" explanation strictly in ${lang.name} (never default to Chinese unless ${lang.name} is Simplified Chinese). Only quoted spans and reusable templates stay in the draft's language.
+
 Compare the Original Draft and the Revised Version (${params.adoptedTone} tone), which are in the same language.
 Explain concretely in clear, friendly ${lang.name} (quoting inline snippets in the draft's language) WHY the original sounds awkward or less effective and WHY the revised version reads more naturally and accurately. Include only applicable categories:
 - "grammar_tense": grammar, tense, particles/prepositions, agreement, articles, plurals, or punctuation
@@ -257,15 +276,15 @@ Return ONLY valid JSON (no markdown fences):
       "category": "grammar_tense|word_choice|sentence_structure|tone_pragmatics",
       "originalSpan": "excerpt from original",
       "revisedSpan": "excerpt from revised",
-      "whyZh": "clear, practical explanation written in ${lang.name}"
+      "why": "clear, practical explanation written strictly in ${lang.name}"
     }
   ],
   "reusablePatterns": [
-    { "pattern": "reusable template in the draft's language", "usageZh": "when to reuse this pattern, written in ${lang.name}" }
+    { "pattern": "reusable template in the draft's language", "usage": "when to reuse this pattern, written strictly in ${lang.name}" }
   ]
 }`;
 
-  const user = `Original Draft:\n${params.originalText}\n\nRevised Version (${params.adoptedTone}):\n${params.adoptedText}`;
+  const user = `Output explanation language: ${lang.name}\n\nOriginal Draft:\n${params.originalText}\n\nRevised Version (${params.adoptedTone}):\n${params.adoptedText}`;
   return { system, user };
 }
 
@@ -282,6 +301,7 @@ Protected Terms (preserve verbatim): ${formatGlossary(params.glossary)}
 Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
 
 Summarize the email or long text into crisp, scannable ${lang.name}.
+CRITICAL OUTPUT LANGUAGE RULE: Write tldr, keyPoints, and actionItems strictly in ${lang.name} (keeping protected terms verbatim).
 Return ONLY valid JSON (no markdown fences):
 {
   "tldr": "1-2 sentence core takeaway in ${lang.name}",
@@ -300,6 +320,7 @@ export function buildSummarizeStreamPrompts(params: {
 }) {
   const lang = getOutputLanguageSpec(params.locale);
   const system = `Summarize the text into crisp ${lang.name}. Keep protected terms and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
+CRITICAL OUTPUT LANGUAGE RULE: Write TLDR, KEY_POINTS, and ACTION_ITEMS strictly in ${lang.name}.
 Use EXACTLY this plain-text format (no markdown fences or bold headers):
 TLDR:
 <1-2 sentence core takeaway in ${lang.name}>
@@ -392,6 +413,11 @@ export function buildReviewPrompts(params: {
   const system = `You are a senior communication coach reviewing a professional's real workplace writing history.
 User Profile: ${params.roleProfile}
 
+CRITICAL OUTPUT LANGUAGE RULE:
+- Write EVERY analytical field strictly in ${lang.name}: every topIssues[].title, topIssues[].diagnosis, phrasebook[].scenario, phrasebook[].tip, and nextFocus[] item MUST be in ${lang.name}.
+- Even if the user's writing history or quoted drafts contain Chinese or other languages, NEVER fall back to Chinese (or any other language) unless ${lang.name} is Simplified Chinese.
+- Keep quoted examples (examples[].original / examples[].revised) and reusable workplace expressions (phrasebook[].expression) in their natural target writing language.
+
 Analyze the provided original-vs-adopted records and generate an actionable, encouraging review report written in ${lang.name}:
 - Identify Top 3-5 recurring writing habits/issues with real examples quoted directly from the records.
 - Distill a practical Phrasebook (5-8 reusable workplace expressions grouped by scenario).
@@ -403,18 +429,18 @@ Return ONLY valid JSON (no markdown fences):
     {
       "title": "issue title in ${lang.name}",
       "count": 3,
-      "diagnosisZh": "root cause and actionable rule in ${lang.name}",
+      "diagnosis": "root cause and actionable rule strictly in ${lang.name}",
       "examples": [{ "original": "...", "revised": "..." }]
     }
   ],
   "phrasebook": [
-    { "scenario": "scenario label in ${lang.name}", "expression": "...", "tipZh": "brief usage note in ${lang.name}" }
+    { "scenario": "scenario label strictly in ${lang.name}", "expression": "...", "tip": "brief usage note strictly in ${lang.name}" }
   ],
-  "nextFocus": ["concrete practice goal 1 in ${lang.name}", "concrete practice goal 2 in ${lang.name}"]
+  "nextFocus": ["concrete practice goal 1 strictly in ${lang.name}", "concrete practice goal 2 strictly in ${lang.name}"]
 }`;
 
   return {
     system,
-    user: `Writing History (${compactRecords.length} records):\n${JSON.stringify(compactRecords, null, 2)}`,
+    user: `Required report language: ${lang.name} (ALL titles, diagnosis, phrasebook scenario labels, tips, and nextFocus suggestions MUST be in ${lang.name}).\n\nWriting History (${compactRecords.length} records):\n${JSON.stringify(compactRecords, null, 2)}`,
   };
 }

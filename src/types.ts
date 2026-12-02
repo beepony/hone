@@ -161,6 +161,8 @@ export interface ReviewReport {
   periodLabel: string;
   recordCount: number;
   modelUsed: string;
+  locale?: AppLocale;
+  isDemo?: boolean;
   topIssues: Array<{
     title: string;
     count: number;

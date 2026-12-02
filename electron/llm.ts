@@ -1,4 +1,7 @@
 import {
+  buildLocalizedDemoReviewReport,
+  formatReviewPeriodLabel,
+  getLocalizedProviderName,
   getLocalizedSampleExplanations,
   getLocalizedSamplePolish,
   normalizeLocale,
@@ -37,6 +40,7 @@ interface LlmCallParams {
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
+  locale?: AppLocale;
 }
 
 const DEFAULT_JSON_TIMEOUT_MS = 45_000;
@@ -55,7 +59,8 @@ function maskGlossaryTerms(glossary: GlossaryTerm[], masker: PrivacyMasker): Glo
 async function fetchWithTimeout(
   url: string,
   init: RequestInit,
-  timeoutMs: number
+  timeoutMs: number,
+  locale: AppLocale = 'zh-CN'
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -63,7 +68,9 @@ async function fetchWithTimeout(
     return await activeFetch(url, { ...init, signal: controller.signal });
   } catch (err) {
     if (controller.signal.aborted) {
-      throw new Error(`请求超时（>${Math.round(timeoutMs / 1000)}s）`);
+      throw new Error(
+        translate(locale, 'llm.requestTimeout', { seconds: Math.round(timeoutMs / 1000) })
+      );
     }
     throw err;
   } finally {
@@ -84,24 +91,26 @@ function estimateDynamicMaxTokens(inputText: string, minTokens: number, maxCap =
   return Math.min(maxCap, Math.max(minTokens, estimated));
 }
 
-function assertNonEmptyStreamOutput(content: string, streamResult: StreamCallResult): void {
+function assertNonEmptyStreamOutput(
+  content: string,
+  streamResult: StreamCallResult,
+  locale: AppLocale = 'zh-CN'
+): void {
   if (content.trim()) return;
   if (streamResult.sawReasoning && streamResult.finishReason === 'length') {
-    throw new Error(
-      '模型思考过程占满了输出额度，未返回正文内容。建议缩短文本或在设置中切换为非思考模型后重试。'
-    );
+    throw new Error(translate(locale, 'llm.thinkingOverflow'));
   }
   if (streamResult.finishReason === 'length') {
-    throw new Error('文本较长导致模型输出被截断，未返回完整内容，请分段处理或重试。');
+    throw new Error(translate(locale, 'llm.truncatedOutput'));
   }
-  throw new Error('模型未返回有效内容，请稍后重试或切换其他模型。');
+  throw new Error(translate(locale, 'llm.emptyOutput'));
 }
 
-function formatLatencySuffix(totalMs: number, ttftMs?: number): string {
+function formatLatencySuffix(totalMs: number, ttftMs?: number, locale: AppLocale = 'zh-CN'): string {
   const totalSec = (totalMs / 1000).toFixed(1);
   if (typeof ttftMs === 'number' && ttftMs > 0) {
     const ttftSec = (ttftMs / 1000).toFixed(1);
-    return `首字 ${ttftSec}s · 共 ${totalSec}s`;
+    return translate(locale, 'llm.latencyTtft', { ttft: ttftSec, total: totalSec });
   }
   return `${totalSec}s`;
 }
@@ -177,6 +186,7 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
     user,
     temperature = 0.3,
     timeoutMs = DEFAULT_JSON_TIMEOUT_MS,
+    locale = 'zh-CN',
   } = params;
   const baseUrl = provider.baseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
@@ -202,7 +212,8 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
         messages: [{ role: 'user', content: user }],
       }),
       },
-      timeoutMs
+      timeoutMs,
+      locale
     );
     if (!res.ok) {
       const errBody = await res.text();
@@ -226,7 +237,8 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
         },
       }),
       },
-      timeoutMs
+      timeoutMs,
+      locale
     );
     if (!res.ok) {
       const errBody = await res.text();
@@ -254,7 +266,8 @@ async function callProviderJson<T>(params: LlmCallParams): Promise<T> {
         ],
       }),
       },
-      timeoutMs
+      timeoutMs,
+      locale
     );
     if (!res.ok) {
       const errBody = await res.text();
@@ -298,10 +311,17 @@ function parseDelimitedMetaResponse(raw: string): {
     const metaRaw = trimmed.slice(idx + META_DELIMITER.length).trim();
     try {
       const parsed = JSON.parse(extractJsonString(metaRaw)) as {
+        tip?: string;
         tipZh?: string;
         issueTags?: string[];
       };
-      return { body, meta: parsed };
+      return {
+        body,
+        meta: {
+          tipZh: parsed.tip || parsed.tipZh,
+          issueTags: parsed.issueTags,
+        },
+      };
     } catch {
       return { body, meta: {} };
     }
@@ -310,9 +330,10 @@ function parseDelimitedMetaResponse(raw: string): {
   if (trimmed.startsWith('{') || trimmed.startsWith('```')) {
     try {
       const parsed = JSON.parse(extractJsonString(trimmed)) as {
-        variant?: { text?: string; tipZh?: string };
-        variants?: Array<{ text?: string; tipZh?: string }>;
+        variant?: { text?: string; tip?: string; tipZh?: string };
+        variants?: Array<{ text?: string; tip?: string; tipZh?: string }>;
         text?: string;
+        tip?: string;
         tipZh?: string;
         issueTags?: string[];
       };
@@ -322,8 +343,11 @@ function parseDelimitedMetaResponse(raw: string): {
         parsed.text ||
         trimmed;
       const tipZh =
+        parsed.variant?.tip ||
         parsed.variant?.tipZh ||
+        parsed.variants?.[0]?.tip ||
         parsed.variants?.[0]?.tipZh ||
+        parsed.tip ||
         parsed.tipZh ||
         '';
       return { body, meta: { tipZh, issueTags: parsed.issueTags } };
@@ -434,7 +458,8 @@ async function readSseStream(
   extractDelta: (jsonPayload: unknown) => string,
   onDelta: (delta: string) => void,
   controller?: AbortController,
-  idleTimeoutMs = DEFAULT_STREAM_IDLE_TIMEOUT_MS
+  idleTimeoutMs = DEFAULT_STREAM_IDLE_TIMEOUT_MS,
+  locale: AppLocale = 'zh-CN'
 ): Promise<string> {
   const contentType = (res.headers.get('content-type') || '').toLowerCase();
   if (!res.body || (contentType.includes('application/json') && !contentType.includes('event-stream'))) {
@@ -487,7 +512,13 @@ async function readSseStream(
       ? new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
           idleTimer = setTimeout(() => {
             controller?.abort();
-            reject(new Error(`流式响应空闲超时（>${Math.round(idleTimeoutMs / 1000)}s）`));
+          reject(
+            new Error(
+              translate(locale, 'llm.streamIdleTimeout', {
+                seconds: Math.round(idleTimeoutMs / 1000),
+              })
+            )
+          );
           }, idleTimeoutMs);
           readPromise.then(resolve, reject);
         })
@@ -519,6 +550,7 @@ async function callProviderStream(
     temperature = 0.3,
     maxTokens = 1600,
     timeoutMs = DEFAULT_STREAM_TOTAL_TIMEOUT_MS,
+    locale = 'zh-CN',
     onDelta,
   } = params;
   const startedAt = Date.now();
@@ -568,7 +600,9 @@ async function callProviderStream(
         return '';
       },
       trackedOnDelta,
-      controller
+      controller,
+      DEFAULT_STREAM_IDLE_TIMEOUT_MS,
+      locale
     );
     const totalMs = Math.max(1, Date.now() - startedAt);
     return { text, ttftMs: ttftMs || totalMs, totalMs };
@@ -602,7 +636,9 @@ async function callProviderStream(
         return p.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
       },
       trackedOnDelta,
-      controller
+      controller,
+      DEFAULT_STREAM_IDLE_TIMEOUT_MS,
+      locale
     );
     const totalMs = Math.max(1, Date.now() - startedAt);
     return { text, ttftMs: ttftMs || totalMs, totalMs };
@@ -652,13 +688,23 @@ async function callProviderStream(
       return choice?.delta?.content || choice?.message?.content || '';
     },
     trackedOnDelta,
-    controller
+    controller,
+    DEFAULT_STREAM_IDLE_TIMEOUT_MS,
+    locale
   );
   const totalMs = Math.max(1, Date.now() - startedAt);
   return { text, ttftMs: ttftMs || totalMs, totalMs, sawReasoning, finishReason };
   } catch (err) {
-    if (controller.signal.aborted && !(err instanceof Error && err.message.includes('超时'))) {
-      throw new Error(`模型响应超时（>${Math.round(timeoutMs / 1000)}s）`);
+    const isIdleTimeout =
+      err instanceof Error &&
+      err.message ===
+        translate(locale, 'llm.streamIdleTimeout', {
+          seconds: Math.round(DEFAULT_STREAM_IDLE_TIMEOUT_MS / 1000),
+        });
+    if (controller.signal.aborted && !isIdleTimeout) {
+      throw new Error(
+        translate(locale, 'llm.modelTimeout', { seconds: Math.round(timeoutMs / 1000) })
+      );
     }
     throw err;
   } finally {
@@ -1196,6 +1242,7 @@ export async function runPolish(params: {
     user,
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(maskedText, 2048, 8192),
+    locale,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -1209,7 +1256,8 @@ export async function runPolish(params: {
 
   const { body, meta } = parseDelimitedMetaResponse(streamResult.text);
   const restoredText = masker.restore(body);
-  assertNonEmptyStreamOutput(restoredText, streamResult);
+  assertNonEmptyStreamOutput(restoredText, streamResult, locale);
+  const providerDisplayName = getLocalizedProviderName(locale, params.provider.id, params.provider.name);
 
   return {
     variants: [
@@ -1217,19 +1265,12 @@ export async function runPolish(params: {
         tone: targetTone,
         text: restoredText,
         tipZh: masker.restore(
-          meta.tipZh ||
-            (locale === 'en'
-              ? 'Refined phrasing for natural flow and clarity.'
-              : locale === 'ja'
-              ? '選択したトーンに合わせて自然で分かりやすく整えました。'
-              : locale === 'ko'
-              ? '선택한 톤에 맞춰 자연스럽고 명확하게 다듬었습니다.'
-              : '已按目标口吻优化表达自然度与清晰度。')
+          meta.tipZh || translate(locale, 'llm.polishFallbackTip')
         ),
       },
     ],
     issueTags: Array.isArray(meta.issueTags) ? meta.issueTags : [],
-    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
+    modelUsed: `${providerDisplayName} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs, locale)}`,
     recommendedTone: inferRecommendedTone(params.sourceApp),
   };
 }
@@ -1297,6 +1338,7 @@ export async function runQuickReply(params: {
     user,
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(`${maskedMessage}\n${maskedIntent}`, 1536, 4096),
+    locale,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -1310,18 +1352,19 @@ export async function runQuickReply(params: {
 
   const { body, meta } = parseDelimitedMetaResponse(streamResult.text);
   const restoredBody = masker.restore(body);
-  assertNonEmptyStreamOutput(restoredBody, streamResult);
+  assertNonEmptyStreamOutput(restoredBody, streamResult, locale);
+  const providerDisplayName = getLocalizedProviderName(locale, params.provider.id, params.provider.name);
   return {
     variants: [
       {
         tone: targetTone,
         text: restoredBody,
         tipZh: masker.restore(
-          meta.tipZh || '结合对方上下文与你的回复意图，采用地道自然的职场回复方式。'
+          meta.tipZh || translate(locale, 'llm.replyFallbackTip')
         ),
       },
     ],
-    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
+    modelUsed: `${providerDisplayName} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs, locale)}`,
     recommendedTone: inferRecommendedTone(params.sourceApp),
   };
 }
@@ -1364,27 +1407,42 @@ export async function runExplain(params: {
   });
 
   const startedAt = Date.now();
-  const raw = await callProviderJson<Omit<ExplanationResult, 'modelUsed'>>({
+  const raw = await callProviderJson<{
+    items?: Array<{
+      category: ExplanationResult['items'][number]['category'];
+      originalSpan: string;
+      revisedSpan: string;
+      why?: string;
+      whyZh?: string;
+    }>;
+    reusablePatterns?: Array<{
+      pattern: string;
+      usage?: string;
+      usageZh?: string;
+    }>;
+  }>({
     provider: params.provider,
     apiKey: params.apiKey,
     model: params.model,
     system,
     user,
     temperature: params.temperature,
+    locale,
   });
+  const providerDisplayName = getLocalizedProviderName(locale, params.provider.id, params.provider.name);
 
   return {
     items: (raw.items || []).map((item) => ({
-      ...item,
+      category: item.category,
       originalSpan: masker.restore(item.originalSpan),
       revisedSpan: masker.restore(item.revisedSpan),
-      whyZh: masker.restore(item.whyZh),
+      whyZh: masker.restore(item.why || item.whyZh || ''),
     })),
     reusablePatterns: (raw.reusablePatterns || []).map((pat) => ({
       pattern: masker.restore(pat.pattern),
-      usageZh: masker.restore(pat.usageZh),
+      usageZh: masker.restore(pat.usage || pat.usageZh || ''),
     })),
-    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt))}`,
+    modelUsed: `${providerDisplayName} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt), undefined, locale)}`,
   };
 }
 
@@ -1444,6 +1502,7 @@ export async function runSummarize(params: {
     user,
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(maskedText, 2048, 4096),
+    locale,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -1460,16 +1519,18 @@ export async function runSummarize(params: {
   const parsed = parseSummarizeStreamSections(streamResult.text);
   assertNonEmptyStreamOutput(
     [parsed.tldr, ...parsed.keyPoints, ...parsed.actionItems].join(' ').trim(),
-    streamResult
+    streamResult,
+    locale
   );
+  const providerDisplayName = getLocalizedProviderName(locale, params.provider.id, params.provider.name);
   return {
     tldr: masker.restore(parsed.tldr || ''),
     keyPoints: parsed.keyPoints.map((p) => masker.restore(p)),
     actionItems:
       parsed.actionItems.length > 0
         ? parsed.actionItems.map((a) => masker.restore(a))
-        : ['暂无需你方直接跟进的明确待办'],
-    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
+        : [translate(locale, 'llm.noActionItems')],
+    modelUsed: `${providerDisplayName} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs, locale)}`,
   };
 }
 
@@ -1528,6 +1589,7 @@ export async function runTranslate(params: {
     user,
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(maskedText, 3072, 8192),
+    locale,
     onDelta: (delta) => {
       accumulated += delta;
       if (params.onStream) {
@@ -1544,11 +1606,12 @@ export async function runTranslate(params: {
 
   const parsed = parseTranslateStreamText(streamResult.text, direction);
   const restoredTranslation = masker.restore(parsed.translatedText || '');
-  assertNonEmptyStreamOutput(restoredTranslation, streamResult);
+  assertNonEmptyStreamOutput(restoredTranslation, streamResult, locale);
+  const providerDisplayName = getLocalizedProviderName(locale, params.provider.id, params.provider.name);
   return {
     detectedDirection: parsed.detectedDirection,
     translatedText: restoredTranslation,
-    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs)}`,
+    modelUsed: `${providerDisplayName} · ${params.model} · ${formatLatencySuffix(streamResult.totalMs, streamResult.ttftMs, locale)}`,
   };
 }
 
@@ -1569,190 +1632,16 @@ export async function runWeeklyReview(params: {
   );
   const sampledRecords = polishOnlyRecords.slice(0, 60);
   const now = new Date();
-  const periodLabel =
-    locale === 'en'
-      ? polishOnlyRecords.length > sampledRecords.length
-        ? `Last ${sampledRecords.length} entries (of ${polishOnlyRecords.length})`
-        : `Last ${sampledRecords.length} polished entries`
-      : locale === 'ja'
-      ? polishOnlyRecords.length > sampledRecords.length
-        ? `直近 ${sampledRecords.length} 件の振り返り（全 ${polishOnlyRecords.length} 件）`
-        : `直近 ${sampledRecords.length} 件の振り返り`
-      : locale === 'ko'
-      ? polishOnlyRecords.length > sampledRecords.length
-        ? `최근 ${sampledRecords.length}건 회고 (전체 ${polishOnlyRecords.length}건)`
-        : `최근 ${sampledRecords.length}건 회고`
-      : polishOnlyRecords.length > sampledRecords.length
-      ? `最近 ${sampledRecords.length} 条润色语料复盘（共 ${polishOnlyRecords.length} 条）`
-      : `最近 ${sampledRecords.length} 条润色语料复盘`;
+  const periodLabel = formatReviewPeriodLabel(locale, sampledRecords.length, polishOnlyRecords.length);
 
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     await new Promise((r) => setTimeout(r, 500));
-    const demoModel = translate(locale, 'demo.modelUsed');
-    if (locale !== 'zh-CN') {
-      const localizedDemo: Record<
-        Exclude<AppLocale, 'zh-CN'>,
-        Pick<ReviewReport, 'topIssues' | 'phrasebook' | 'nextFocus'>
-      > = {
-        en: {
-          topIssues: [
-            {
-              title: 'Literal request phrasing ("please help to...")',
-              count: Math.max(2, Math.ceil(params.records.length * 0.5)),
-              diagnosisZh:
-                'Replace literal "please help to check" with "Could you take a look at..." or "Would you mind checking..." for natural workplace phrasing.',
-              examples: [
-                {
-                  original: 'Hi Alex, please help to check if the rollback is finished.',
-                  revised: 'Hi Alex, could you check if the rollback is complete?',
-                },
-              ],
-            },
-          ],
-          phrasebook: [
-            {
-              scenario: 'Quick follow-up in chat',
-              expression: 'Could you take a quick look at [issue] when you have a moment?',
-              tipZh: 'Polite, low-pressure ask suited for cross-team messaging.',
-            },
-            {
-              scenario: 'Proposing a schedule shift',
-              expression: 'Given the tight Change Window, we recommend postponing [item] to [time].',
-              tipZh: 'Crisp, structured email phrasing.',
-            },
-          ],
-          nextFocus: [
-            'Swap "please help to..." with "Could you..." or "Would you mind..." in daily chats.',
-            'Lead formal emails with "Given [constraint], ..." instead of chaining "Because ... so ...".',
-          ],
-        },
-        ja: {
-          topIssues: [
-            {
-              title: '直訳的な依頼表現（"please help to..."）',
-              count: Math.max(2, Math.ceil(params.records.length * 0.5)),
-              diagnosisZh:
-                '「please help to check」よりも「Could you take a look at...」や「Would you mind checking...」の方が自然です。',
-              examples: [
-                {
-                  original: 'Hi Alex, please help to check if the rollback is finished.',
-                  revised: 'Hi Alex, could you check if the rollback is complete?',
-                },
-              ],
-            },
-          ],
-          phrasebook: [
-            {
-              scenario: 'チャットでの確認依頼',
-              expression: 'Could you take a quick look at [issue] when you have a moment?',
-              tipZh: '相手にプレッシャーを与えずに確認を依頼できる表現です。',
-            },
-            {
-              scenario: 'スケジュール調整の提案',
-              expression: 'Given the tight Change Window, we recommend postponing [item] to [time].',
-              tipZh: 'フォーマルなメールで簡潔に理由と提案を伝えられます。',
-            },
-          ],
-          nextFocus: [
-            '日々のチャットで "please help to..." を "Could you..." に置き換える練習をする。',
-            'メールで背景を述べる際は "Given [状況], ..." の型を活用する。',
-          ],
-        },
-        ko: {
-          topIssues: [
-            {
-              title: '직역투 요청 표현 ("please help to...")',
-              count: Math.max(2, Math.ceil(params.records.length * 0.5)),
-              diagnosisZh:
-                '"please help to check" 대신 "Could you take a look at..." 또는 "Would you mind checking..."을 쓰면 훨씬 자연스럽습니다.',
-              examples: [
-                {
-                  original: 'Hi Alex, please help to check if the rollback is finished.',
-                  revised: 'Hi Alex, could you check if the rollback is complete?',
-                },
-              ],
-            },
-          ],
-          phrasebook: [
-            {
-              scenario: '메신저 확인 요청',
-              expression: 'Could you take a quick look at [issue] when you have a moment?',
-              tipZh: '부담 없이 협업을 요청할 때 유용한 자연스러운 표현입니다.',
-            },
-            {
-              scenario: '일정 연기 제안',
-              expression: 'Given the tight Change Window, we recommend postponing [item] to [time].',
-              tipZh: '공식 이메일에서 배경과 제안을 간결하게 전달합니다.',
-            },
-          ],
-          nextFocus: [
-            '메신저에서 "please help to..." 대신 "Could you..." 표현을 의식적으로 사용해 보기.',
-            '이메일에서 이유를 설명할 때 "Given [상황], ..." 구문을 활용해 보기.',
-          ],
-        },
-      };
-      const demo = localizedDemo[locale];
-      return {
-        id: `report-${Date.now()}`,
-        createdAt: now.toISOString(),
-        periodLabel,
-        recordCount: sampledRecords.length,
-        modelUsed: demoModel,
-        ...demo,
-      };
-    }
-    return {
-      id: `report-${Date.now()}`,
+    return buildLocalizedDemoReviewReport({
+      locale,
+      totalRecords: polishOnlyRecords.length || params.records.length,
+      sampledRecords: sampledRecords.length,
       createdAt: now.toISOString(),
-      periodLabel,
-      recordCount: sampledRecords.length,
-      modelUsed: demoModel,
-      topIssues: [
-        {
-          title: '高频中式请求句式（"please help to..."）',
-          count: Math.max(2, Math.ceil(params.records.length * 0.5)),
-          diagnosisZh: '在中文里“请帮忙看下/处理下”很礼貌，但直译为 "please help to check" 在英文职场中偏中式。改用 "Could you take a look at..." 或 "Would you mind checking..." 会立刻自然很多。',
-          examples: [
-            {
-              original: 'Hi Alex, please help to check if the rollback is finished.',
-              revised: 'Hi Alex, could you check if the rollback is complete?',
-            },
-          ],
-        },
-        {
-          title: '关联词冗余与动词搭配（Because...so / suggest to do）',
-          count: Math.max(1, Math.floor(params.records.length * 0.3)),
-          diagnosisZh: '受中文“因为……所以……”习惯影响，偶发在同一句中连用 because 和 so；此外 suggest / recommend 后应接动名词（-ing）而非 to do。',
-          examples: [
-            {
-              original: 'Because the change window is tight, so we suggest to postpone...',
-              revised: 'Given the tight Change Window, we recommend postponing...',
-            },
-          ],
-        },
-      ],
-      phrasebook: [
-        {
-          scenario: 'Teams 请求排查',
-          expression: 'Could you take a quick look at [issue] when you have a moment?',
-          tipZh: '自然且不带压迫感，适合跨团队日常协作',
-        },
-        {
-          scenario: '确认变更/发布完成',
-          expression: 'Could you confirm once the [rollback/deployment] is complete?',
-          tipZh: '用 complete 替代 finished 更贴合运维语境',
-        },
-        {
-          scenario: '提议延期 / 调整窗口',
-          expression: 'Given the tight Change Window, we recommend postponing [item] to [time].',
-          tipZh: 'Outlook 正式邮件高分句式，简洁克制',
-        },
-      ],
-      nextFocus: [
-        '本周在 Teams 发消息时，刻意把所有 "please help to..." 替换为 "Could you..." 或 "Would you mind..."。',
-        '写 Outlook 邮件解释原因时，尝试用 "Given [名词短语], ..." 开头，避免 because/so 连用。',
-      ],
-    };
+    });
   }
 
   const masker = createPrivacyMasker(Boolean(params.enableMasking));
@@ -1769,9 +1658,20 @@ export async function runWeeklyReview(params: {
 
   const startedAt = Date.now();
   const raw = await callProviderJson<{
-    topIssues: ReviewReport['topIssues'];
-    phrasebook: ReviewReport['phrasebook'];
-    nextFocus: string[];
+    topIssues?: Array<{
+      title: string;
+      count: number;
+      diagnosis?: string;
+      diagnosisZh?: string;
+      examples?: Array<{ original: string; revised: string }>;
+    }>;
+    phrasebook?: Array<{
+      scenario: string;
+      expression: string;
+      tip?: string;
+      tipZh?: string;
+    }>;
+    nextFocus?: string[];
   }>({
     provider: params.provider,
     apiKey: params.apiKey,
@@ -1780,18 +1680,22 @@ export async function runWeeklyReview(params: {
     user,
     temperature: params.temperature,
     timeoutMs: 60_000,
+    locale,
   });
+  const providerDisplayName = getLocalizedProviderName(locale, params.provider.id, params.provider.name);
 
   return {
     id: `report-${Date.now()}`,
     createdAt: now.toISOString(),
     periodLabel,
     recordCount: sampledRecords.length,
-    modelUsed: `${params.provider.name} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt))}`,
+    modelUsed: `${providerDisplayName} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt), undefined, locale)}`,
+    locale,
+    isDemo: false,
     topIssues: (raw.topIssues || []).map((issue) => ({
-      ...issue,
+      count: issue.count,
       title: masker.restore(issue.title),
-      diagnosisZh: masker.restore(issue.diagnosisZh),
+      diagnosisZh: masker.restore(issue.diagnosis || issue.diagnosisZh || ''),
       examples: (issue.examples || []).map((ex) => ({
         original: masker.restore(ex.original),
         revised: masker.restore(ex.revised),
@@ -1800,7 +1704,7 @@ export async function runWeeklyReview(params: {
     phrasebook: (raw.phrasebook || []).map((item) => ({
       scenario: masker.restore(item.scenario),
       expression: masker.restore(item.expression),
-      tipZh: masker.restore(item.tipZh),
+      tipZh: masker.restore(item.tip || item.tipZh || ''),
     })),
     nextFocus: (raw.nextFocus || []).map((f) => masker.restore(f)),
   };
@@ -1810,7 +1714,9 @@ export async function testProviderConnection(params: {
   provider: ProviderConfig;
   apiKey: string;
   model: string;
+  locale?: AppLocale;
 }): Promise<{ ok: boolean; latencyMs: number; message: string }> {
+  const locale = normalizeLocale(params.locale);
   const start = Date.now();
   try {
     await callProviderJson<{ status: string }>({
@@ -1821,11 +1727,13 @@ export async function testProviderConnection(params: {
       user: 'ping',
       temperature: 0,
       timeoutMs: 20_000,
+      locale,
     });
+    const elapsed = Date.now() - start;
     return {
       ok: true,
-      latencyMs: Date.now() - start,
-      message: `连接成功 · ${params.model} (${Date.now() - start}ms)`,
+      latencyMs: elapsed,
+      message: translate(locale, 'llm.connectSuccess', { model: params.model, ms: elapsed }),
     };
   } catch (err) {
     return {
@@ -1839,8 +1747,10 @@ export async function testProviderConnection(params: {
 export async function fetchProviderModels(params: {
   provider: ProviderConfig;
   apiKey: string;
+  locale?: AppLocale;
 }): Promise<{ ok: boolean; models: string[]; message: string }> {
   const { provider, apiKey } = params;
+  const locale = normalizeLocale(params.locale);
   const baseUrl = provider.baseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -1850,7 +1760,7 @@ export async function fetchProviderModels(params: {
   try {
     if (provider.protocol === 'gemini') {
       const url = `${baseUrl}/models?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetchWithTimeout(url, { headers }, DEFAULT_FETCH_MODELS_TIMEOUT_MS);
+      const res = await fetchWithTimeout(url, { headers }, DEFAULT_FETCH_MODELS_TIMEOUT_MS, locale);
       if (!res.ok) {
         const errBody = await res.text();
         throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
@@ -1859,7 +1769,11 @@ export async function fetchProviderModels(params: {
       const models = (data.models || [])
         .map((m) => (m.name || '').replace(/^models\//, ''))
         .filter(Boolean);
-      return { ok: true, models, message: `已拉取 ${models.length} 个可用模型` };
+      return {
+        ok: true,
+        models,
+        message: translate(locale, 'llm.fetchedModels', { count: models.length }),
+      };
     }
 
     if (provider.protocol === 'anthropic') {
@@ -1869,7 +1783,12 @@ export async function fetchProviderModels(params: {
       headers['Authorization'] = `Bearer ${apiKey}`;
     }
 
-    const res = await fetchWithTimeout(`${baseUrl}/models`, { headers }, DEFAULT_FETCH_MODELS_TIMEOUT_MS);
+    const res = await fetchWithTimeout(
+      `${baseUrl}/models`,
+      { headers },
+      DEFAULT_FETCH_MODELS_TIMEOUT_MS,
+      locale
+    );
     if (!res.ok) {
       const errBody = await res.text();
       throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 200)}`);
@@ -1888,14 +1807,18 @@ export async function fetchProviderModels(params: {
       .filter((id): id is string => Boolean(id));
 
     if (models.length === 0) {
-      return { ok: false, models: [], message: '接口未返回模型列表，请手动填写模型 ID' };
+      return { ok: false, models: [], message: translate(locale, 'llm.noModelsReturned') };
     }
-    return { ok: true, models, message: `已拉取 ${models.length} 个可用模型` };
+    return {
+      ok: true,
+      models,
+      message: translate(locale, 'llm.fetchedModels', { count: models.length }),
+    };
   } catch (err) {
     return {
       ok: false,
       models: [],
-      message: `拉取模型失败：${formatFetchError(err)}`,
+      message: translate(locale, 'llm.fetchModelsFailed', { error: formatFetchError(err) }),
     };
   }
 }

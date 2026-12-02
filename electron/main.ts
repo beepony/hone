@@ -14,7 +14,7 @@ import {
   Tray,
 } from 'electron';
 import path from 'node:path';
-import { normalizeLocale, translate } from '../src/i18n';
+import { getLocalizedProviderName, normalizeLocale, translate } from '../src/i18n';
 import { normalizeThemeMode } from '../src/theme/ThemeProvider';
 import type {
   AppLocale,
@@ -303,11 +303,11 @@ function assertTrustedIpcSender(event: Electron.IpcMainInvokeEvent): void {
     (mainWindow && !mainWindow.isDestroyed() && sender === mainWindow.webContents) ||
     (popoverWindow && !popoverWindow.isDestroyed() && sender === popoverWindow.webContents);
   if (!isKnownWindow) {
-    throw new Error('拒绝来自未知窗口的 IPC 调用');
+    throw new Error(translate(normalizeLocale(loadState().settings.language), 'ipc.unknownWindow'));
   }
   const frame = event.senderFrame;
   if (!frame || frame !== sender.mainFrame || !isTrustedAppUrl(frame.url)) {
-    throw new Error('拒绝来自非受信任页面的 IPC 调用');
+    throw new Error(translate(normalizeLocale(loadState().settings.language), 'ipc.untrustedFrame'));
   }
 }
 
@@ -639,6 +639,7 @@ async function executeWithProviderFallback<T>(
     });
   }
 
+  const locale = normalizeLocale(state.settings.language);
   const errors: string[] = [];
   for (const candidate of candidates) {
     try {
@@ -650,13 +651,22 @@ async function executeWithProviderFallback<T>(
       return result;
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      errors.push(`${candidate.provider.name}: ${message}`);
+      const providerName = getLocalizedProviderName(
+        locale,
+        candidate.provider.id,
+        candidate.provider.name
+      );
+      errors.push(`${providerName}: ${message}`);
       updateProviderConnectionStatus(candidate.provider.id, 'error', message);
       notifyStateChanged();
     }
   }
 
-  throw new Error(`所有已配置模型均调用失败（${errors.join('；')}）`);
+  throw new Error(
+    translate(locale, 'llm.allProvidersFailed', {
+      errors: errors.join(locale === 'zh-CN' ? '；' : '; '),
+    })
+  );
 }
 
 function registerIpc() {
@@ -695,6 +705,7 @@ function registerIpc() {
         provider: resolved.provider,
         apiKey: resolved.apiKey,
         model,
+        locale: loadState().settings.language,
       });
     }
   );
@@ -709,6 +720,7 @@ function registerIpc() {
       return fetchProviderModels({
         provider: resolved.provider,
         apiKey: resolved.apiKey,
+        locale: loadState().settings.language,
       });
     }
   );
@@ -1010,7 +1022,9 @@ function registerIpc() {
 
   handleTrustedIpc('hone:get-app-version', () => app.getVersion());
 
-  handleTrustedIpc('hone:check-updates', () => checkForUpdates());
+  handleTrustedIpc('hone:check-updates', () =>
+    checkForUpdates(loadState().settings.language)
+  );
 
   handleTrustedIpc(
     'hone:install-update',
@@ -1018,6 +1032,7 @@ function registerIpc() {
       downloadAndInstallUpdate({
         downloadUrl: payload.downloadUrl,
         assetName: payload.assetName,
+        locale: loadState().settings.language,
         onProgress: (progress) => {
           if (mainWindow && !mainWindow.isDestroyed()) {
             mainWindow.webContents.send('hone:update-progress', progress);
@@ -1031,14 +1046,15 @@ function registerIpc() {
   );
 
   handleTrustedIpc('hone:open-external', async (_e, rawUrl: string) => {
+    const locale = normalizeLocale(loadState().settings.language);
     let parsed: URL;
     try {
       parsed = new URL(rawUrl);
     } catch {
-      throw new Error('无效的外部链接');
+      throw new Error(translate(locale, 'ipc.invalidUrl'));
     }
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      throw new Error(`不允许打开该协议链接：${parsed.protocol}`);
+      throw new Error(translate(locale, 'ipc.disallowedProtocol', { protocol: parsed.protocol }));
     }
     await shell.openExternal(parsed.href);
   });

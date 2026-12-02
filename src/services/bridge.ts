@@ -7,6 +7,7 @@ import {
   SEED_RECORDS,
   mergeBuiltInProviders,
 } from '../constants/presets';
+import { translate } from '../i18n';
 import type {
   CapturePayload,
   ExplanationResult,
@@ -135,14 +136,16 @@ const webFallbackApi: HoneDesktopApi = {
   },
   async testProvider() {
     await new Promise((r) => setTimeout(r, 300));
-    return { ok: true, latencyMs: 280, message: '浏览器预览模式：请在桌面端中测试真实 API 连通性' };
+    const locale = loadWebState().settings.language;
+    return { ok: true, latencyMs: 280, message: translate(locale, 'bridge.webTestProvider') };
   },
   async fetchModels(provider) {
     await new Promise((r) => setTimeout(r, 200));
+    const locale = loadWebState().settings.language;
     return {
       ok: true,
       models: provider.models,
-      message: '浏览器预览模式：请在桌面端中实时拉取模型列表',
+      message: translate(locale, 'bridge.webFetchModels'),
     };
   },
   async polish({ text, sourceApp, tone, tweakInstruction, requestId }) {
@@ -297,7 +300,8 @@ const webFallbackApi: HoneDesktopApi = {
     };
   },
   async installUpdate() {
-    return { ok: false, message: '浏览器预览模式不支持自动安装，请在桌面端更新' };
+    const locale = loadWebState().settings.language;
+    return { ok: false, message: translate(locale, 'bridge.webInstallUpdate') };
   },
   async openExternal(url: string) {
     window.open(url, '_blank', 'noopener,noreferrer');

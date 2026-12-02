@@ -1371,7 +1371,7 @@ export function HonePanel({
                               void executePolish(
                                 polishedSourceText,
                                 sourceApp,
-                                '更短一点',
+                                t('panel.tweakShorterInstruction'),
                                 selectedTone,
                                 true
                               );
@@ -1387,7 +1387,7 @@ export function HonePanel({
                               void executePolish(
                                 polishedSourceText,
                                 sourceApp,
-                                '语气再委婉柔和一点',
+                                t('panel.tweakSofterInstruction'),
                                 selectedTone,
                                 true
                               );
@@ -1712,12 +1712,24 @@ export function HonePanel({
                       {t('panel.tweakLabel')}
                     </span>
                     {[
-                      { label: t('panel.tweakShorter'), instruction: '更短一点' },
-                      { label: t('panel.tweakSofter'), instruction: '语气再委婉柔和一点' },
-                      { label: t('panel.tweakDirect'), instruction: '结论先行、更直接明确' },
+                      {
+                        key: 'shorter',
+                        label: t('panel.tweakShorter'),
+                        instruction: t('panel.tweakShorterInstruction'),
+                      },
+                      {
+                        key: 'softer',
+                        label: t('panel.tweakSofter'),
+                        instruction: t('panel.tweakSofterInstruction'),
+                      },
+                      {
+                        key: 'direct',
+                        label: t('panel.tweakDirect'),
+                        instruction: t('panel.tweakDirectInstruction'),
+                      },
                     ].map((item) => (
                       <button
-                        key={item.instruction}
+                        key={item.key}
                         type="button"
                         onClick={() =>
                           void executeQuickReply(
