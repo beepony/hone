@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hone — Words shape worlds.</title>
+    <meta
+      name="description"
+      content="Hone — Words shape worlds. macOS 与 Windows 桌面英文润色、总结与翻译工具。"
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="site-nav-wrap">
+      <header class="site-nav liquid-pill">
+        <div class="brand-group">
+          <button
+            type="button"
+            class="logo-btn"
+            data-peck-logo
+            aria-label="Hone Woodpecker Logo"
+            title="点我啄两下"
+          >
+            <svg width="26" height="26" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" style="overflow: visible">
+              <g class="woodpecker-group" style="transform-origin: 20px 30px">
+                <path
+                  fill="currentColor"
+                  fill-rule="evenodd"
+                  d="M14.2 5.4 C18.4 4.8 23.6 5.4 27.6 7.0 C30.2 8.1 31.6 9.8 32.0 11.5 L40.4 11.8 L31.6 15.2 C30.8 16.4 30.0 17.4 29.8 18.6 C31.2 22.0 30.4 27.0 26.4 31.2 C22.4 35.4 15.8 37.6 5.8 38.4 C8.6 34.2 10.6 30.2 11.8 26.4 C13.0 22.4 14.8 18.8 18.0 16.0 C19.2 14.8 19.6 13.6 18.8 12.0 C17.8 10.4 16.0 9.4 13.4 8.8 C15.0 7.8 15.4 6.8 14.2 5.4 Z M28.9 11.6 A1.9 1.9 0 1 0 25.1 11.6 A1.9 1.9 0 1 0 28.9 11.6 Z M24.0 18.0 C18.2 19.4 13.8 23.0 11.4 27.6 C16.6 26.6 21.8 23.6 25.0 19.2 Z"
+                />
+              </g>
+            </svg>
+          </button>
+          <a href="#" class="brand-stack">
+            <span class="brand-name">Hone</span>
+            <span class="brand-slogan">Words shape worlds</span>
+          </a>
+        </div>
+
+        <nav class="nav-links" aria-label="主导航">
+          <a href="#highlights">亮点</a>
+          <a href="#growth">语料与复盘</a>
+          <a href="#speed">效率</a>
+          <a href="#download">下载</a>
+        </nav>
+
+        <div class="nav-actions">
+          <span class="version-pill" data-version-text>v0.3.21</span>
+          <a
+            id="navDownloadBtn"
+            class="btn-primary btn-sm"
+            href="https://github.com/beepony/hone/releases/download/v0.3.21/Hone-0.3.21-mac-arm64.dmg"
+            data-download-trigger
+            data-asset-name="Hone-0.3.21-mac-arm64.dmg"
+          >
+            下载
+          </a>
+        </div>
+      </header>
+    </div>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <p class="hero-slogan">Words shape worlds.</p>
+
+          <h1 class="hero-title">
+            每一句英文，<br />
+            <span class="hero-title-accent">都恰如其分。</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            任意应用划词，按
+            <span data-shortcut-polish><span class="kbd-cap">⌘</span><span class="kbd-cap">⇧</span><span class="kbd-cap">R</span></span>，一秒润色、总结、翻译。
+          </p>
+
+          <div class="hero-cta-row">
+            <a
+              id="heroDownloadBtn"
+              class="btn-primary btn-lg"
+              href="https://github.com/beepony/hone/releases/download/v0.3.21/Hone-0.3.21-mac-arm64.dmg"
+              data-download-trigger
+              data-asset-name="Hone-0.3.21-mac-arm64.dmg"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span id="heroDownloadLabel">下载 macOS 版</span>
+            </a>
+
+            <a class="hero-link" href="#download">全部平台 ›</a>
+          </div>
+
+          <div class="demo-stage" aria-label="Hone 交互体验">
+            <div class="demo-toolbar">
+              <button type="button" class="scenario-pill active" data-scenario="notes">日常表达</button>
+              <button type="button" class="scenario-pill" data-scenario="teams">Teams 协作</button>
+              <button type="button" class="scenario-pill" data-scenario="outlook">Outlook 邮件</button>
+            </div>
+
+            <div class="hone-popover-shell apple-popover">
+              <div class="popover-topbar">
+                <div class="popover-left">
+                  <div class="popover-brand-mini">
+                    <svg width="19" height="19" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                      <path
+                        fill="#18181B"
+                        fill-rule="evenodd"
+                        d="M14.2 5.4 C18.4 4.8 23.6 5.4 27.6 7.0 C30.2 8.1 31.6 9.8 32.0 11.5 L40.4 11.8 L31.6 15.2 C30.8 16.4 30.0 17.4 29.8 18.6 C31.2 22.0 30.4 27.0 26.4 31.2 C22.4 35.4 15.8 37.6 5.8 38.4 C8.6 34.2 10.6 30.2 11.8 26.4 C13.0 22.4 14.8 18.8 18.0 16.0 C19.2 14.8 19.6 13.6 18.8 12.0 C17.8 10.4 16.0 9.4 13.4 8.8 C15.0 7.8 15.4 6.8 14.2 5.4 Z M28.9 11.6 A1.9 1.9 0 1 0 25.1 11.6 A1.9 1.9 0 1 0 28.9 11.6 Z M24.0 18.0 C18.2 19.4 13.8 23.0 11.4 27.6 C16.6 26.6 21.8 23.6 25.0 19.2 Z"
+                      />
+                    </svg>
+                    <span>Hone</span>
+                  </div>
+                  <div class="mode-tabs" role="tablist" aria-label="功能模式">
+                    <button type="button" class="mode-tab active" data-mode="polish">润色</button>
+                    <button type="button" class="mode-tab" data-mode="summarize">总结</button>
+                    <button type="button" class="mode-tab" data-mode="translate">翻译</button>
+                  </div>
+                </div>
+
+                <div class="popover-right">
+                  <span class="source-app-badge" id="demoSourceApp">
+                    <span class="source-dot"></span>
+                    <span>Notes</span>
+                  </span>
+                  <button type="button" class="privacy-chip" id="demoPrivacyBtn" title="本次不写入语料库">隐私</button>
+                  <span class="kbd-cap" title="关闭">Esc</span>
+                </div>
+              </div>
+
+              <div class="popover-body" id="demoBody"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="proof-strip" aria-label="核心数字">
+        <div class="container">
+          <div class="proof-grid">
+            <div class="proof-card apple-card">
+              <div class="proof-num">1<span> 秒</span></div>
+              <div class="proof-title">划词原地替换</div>
+            </div>
+            <div class="proof-card apple-card">
+              <div class="proof-num">4<span> 档</span></div>
+              <div class="proof-title">口吻瞬息切换</div>
+            </div>
+            <div class="proof-card apple-card">
+              <div class="proof-num">8<span>+</span></div>
+              <div class="proof-title">模型自由路由</div>
+            </div>
+            <div class="proof-card apple-card">
+              <div class="proof-num">¥0</div>
+              <div class="proof-title">自带密钥，零月费</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="highlights" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">核心亮点</div>
+            <h2 class="section-title">顺手到，几乎忘了它的存在。</h2>
+          </div>
+
+          <div class="bento-grid">
+            <article class="sell-card apple-card span-2">
+              <div>
+                <div class="sell-kicker">原地工作流</div>
+                <h3 class="sell-title">不切窗口。选中，即换好。</h3>
+                <p class="sell-copy">替换完成，原剪贴板自动还原。</p>
+              </div>
+              <div class="sell-visual">
+                <div class="workflow-steps">
+                  <span class="workflow-chip">划词</span>
+                  <span class="workflow-arrow">→</span>
+                  <span class="workflow-chip">
+                    <span data-shortcut-polish><span class="kbd-cap">⌘</span><span class="kbd-cap">⇧</span><span class="kbd-cap">R</span></span>
+                  </span>
+                  <span class="workflow-arrow">→</span>
+                  <span class="workflow-chip">按 <span class="kbd-cap">1</span>–<span class="kbd-cap">4</span></span>
+                  <span class="workflow-arrow">→</span>
+                  <span class="workflow-chip"><span class="kbd-cap">↵</span> 原地替换</span>
+                </div>
+                <div class="app-strip">
+                  <span class="mini-tag">Teams</span>
+                  <span class="mini-tag">Outlook</span>
+                  <span class="mini-tag">Slack</span>
+                  <span class="mini-tag">Notion</span>
+                  <span class="mini-tag">飞书</span>
+                  <span class="mini-tag">任意浏览器</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="sell-card apple-card">
+              <div>
+                <div class="sell-kicker">四档口吻</div>
+                <h3 class="sell-title">一句英文，四种分寸。</h3>
+                <p class="sell-copy">还能一键更短，或更委婉。</p>
+              </div>
+              <div class="sell-visual">
+                <div class="mini-tags">
+                  <span class="mini-tag blue">1 Natural · 自然</span>
+                  <span class="mini-tag">2 Polite · 委婉</span>
+                  <span class="mini-tag">3 Formal · 正式</span>
+                  <span class="mini-tag">4 Concise · 简明</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="sell-card apple-card">
+              <div>
+                <div class="sell-kicker">总结与翻译</div>
+                <h3 class="sell-title">长邮件秒读。术语绝不翻错。</h3>
+                <p class="sell-copy">
+                  按
+                  <span data-shortcut-summary><span class="kbd-cap">⌘</span><span class="kbd-cap">⇧</span><span class="kbd-cap">T</span></span>
+                  直出 TL;DR 与精准译文。
+                </p>
+              </div>
+              <div class="sell-visual">
+                <div class="mini-tags">
+                  <span class="mini-tag blue">P1 Incident</span>
+                  <span class="mini-tag">Change Window</span>
+                  <span class="mini-tag">Rollback</span>
+                  <span class="mini-tag">SLA</span>
+                  <span class="mini-tag">RCA</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="sell-card apple-card span-2">
+              <div>
+                <div class="sell-kicker">多模型与隐私</div>
+                <h3 class="sell-title">你的模型。你的隐私。</h3>
+                <p class="sell-copy">按场景自由分配，亦可接入 Ollama 全离线运行。</p>
+              </div>
+              <div class="dual-visual">
+                <div class="mini-panel">
+                  <div class="mini-row">
+                    <span class="mini-row-key">实时润色</span>
+                    <span class="mini-row-val">DeepSeek / Claude</span>
+                  </div>
+                  <div class="mini-row">
+                    <span class="mini-row-key">总结与翻译</span>
+                    <span class="mini-row-val">Kimi / Gemini / GPT</span>
+                  </div>
+                  <div class="mini-row">
+                    <span class="mini-row-key">深度复盘</span>
+                    <span class="mini-row-val">Opus / Reasoner</span>
+                  </div>
+                  <div class="mini-row">
+                    <span class="mini-row-key">完全离线</span>
+                    <span class="mini-row-val">Ollama / Copilot Bridge</span>
+                  </div>
+                </div>
+                <div class="mini-panel">
+                  <div class="privacy-stack">
+                    <span class="privacy-pill-item">✓ 全部数据本地存储</span>
+                    <span class="privacy-pill-item">✓ 系统钥匙串加密 Key</span>
+                    <span class="privacy-pill-item">✓ 单次隐私不记录</span>
+                    <span class="privacy-pill-item">✓ 可选发送前脱敏</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="growth" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">个人语料库 × 定期复盘</div>
+            <h2 class="section-title">别人改完就忘。<br />Hone 让你越写越好。</h2>
+            <p class="section-sub">把每一次真实润色变成自己的英文私教库。</p>
+          </div>
+
+          <div class="growth-steps">
+            <div class="growth-step apple-card">
+              <span class="growth-step-num">01</span>
+              <div>
+                <div class="growth-step-title">一键加入语料库</div>
+                <div class="growth-step-desc">按时间线本地归档，支持润色 / 翻译 / 总结与星标筛选</div>
+              </div>
+            </div>
+            <div class="growth-step apple-card">
+              <span class="growth-step-num">02</span>
+              <div>
+                <div class="growth-step-title">四维诊断易错习惯</div>
+                <div class="growth-step-desc">自动统计口吻偏好与高频中式表达，定位真正盲区</div>
+              </div>
+            </div>
+            <div class="growth-step apple-card">
+              <span class="growth-step-num">03</span>
+              <div>
+                <div class="growth-step-title">生成专属复盘报告</div>
+                <div class="growth-step-desc">提炼个人 Phrasebook 地道句式库与下一阶段重点</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="growth-grid">
+            <div class="growth-panel apple-card">
+              <div class="growth-panel-head">
+                <div>
+                  <h3 class="growth-panel-title">个人写作语料库</h3>
+                  <p class="growth-panel-sub">时间线沉淀 · 全文检索 · 随时回看逐词解析</p>
+                </div>
+                <div class="corpus-filters" role="tablist" aria-label="语料分类筛选">
+                  <button type="button" class="corpus-filter-btn active" data-corpus-filter="all">全部</button>
+                  <button type="button" class="corpus-filter-btn" data-corpus-filter="polish">润色</button>
+                  <button type="button" class="corpus-filter-btn" data-corpus-filter="translate">翻译</button>
+                  <button type="button" class="corpus-filter-btn" data-corpus-filter="summarize">总结</button>
+                  <button type="button" class="corpus-filter-btn" data-corpus-filter="starred">★ 星标</button>
+                </div>
+              </div>
+
+              <div class="timeline-label">今天 · 真实工作沉淀</div>
+              <div class="corpus-list" id="corpusShowcaseList"></div>
+
+              <div class="corpus-foot-tags">
+                <span class="cat-badge cat-grammar">语法与时态</span>
+                <span class="cat-badge cat-word">用词与搭配</span>
+                <span class="cat-badge cat-structure">句式与结构</span>
+                <span class="cat-badge cat-tone">语气与得体度</span>
+              </div>
+            </div>
+
+            <div class="growth-panel apple-card">
+              <div class="growth-panel-head">
+                <div>
+                  <h3 class="growth-panel-title">周期复盘与成长洞察</h3>
+                  <p class="growth-panel-sub">基于真实语料，定期归纳专属表达进阶清单</p>
+                </div>
+                <button type="button" class="btn-primary btn-sm" id="demoGenerateReviewBtn">
+                  一键生成复盘
+                </button>
+              </div>
+
+              <div class="review-stats">
+                <div class="review-stat">
+                  <div class="review-stat-label">累计语料</div>
+                  <div class="review-stat-val">28</div>
+                  <div class="review-stat-sub">真实写作沉淀</div>
+                </div>
+                <div class="review-stat">
+                  <div class="review-stat-label">最常用口吻</div>
+                  <div class="review-stat-val">Natural</div>
+                  <div class="review-stat-sub">占比 64%</div>
+                </div>
+                <div class="review-stat">
+                  <div class="review-stat-label">高频盲区</div>
+                  <div class="review-stat-val">中式直译</div>
+                  <div class="review-stat-sub">本周出现 9 次</div>
+                </div>
+              </div>
+
+              <div class="review-block">
+                <div class="review-block-head">
+                  <span>高频写作问题诊断</span>
+                  <span class="review-count-pill">出现 9 次</span>
+                </div>
+                <div class="review-example">
+                  <div class="review-example-bad">please help to check if it is finished</div>
+                  <div class="review-example-good">→ could you check if it is complete?</div>
+                </div>
+              </div>
+
+              <div>
+                <div class="review-block-head" style="margin-bottom: 8px">
+                  <span>个人地道句式库（Phrasebook · 点击复制）</span>
+                </div>
+                <div class="phrasebook-grid">
+                  <button
+                    type="button"
+                    class="phrase-card"
+                    data-copy-phrase="Could you check if [task] is complete?"
+                  >
+                    <span class="phrase-scene">Teams 确认进度</span>
+                    <p class="phrase-expr">Could you check if [task] is complete?</p>
+                  </button>
+                  <button
+                    type="button"
+                    class="phrase-card"
+                    data-copy-phrase="Given [constraint], we recommend [verb-ing]..."
+                  >
+                    <span class="phrase-scene">Outlook 提出延期</span>
+                    <p class="phrase-expr">Given [constraint], we recommend [verb-ing]...</p>
+                  </button>
+                </div>
+              </div>
+
+              <div class="review-focus">
+                <div class="review-focus-title">下一阶段改进重点</div>
+                <ol class="review-focus-list">
+                  <li>用 Could you... 替代 please help to... 中式直译</li>
+                  <li>正式邮件用 Given... 前置约束，避免 Because...so...</li>
+                </ol>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="speed" class="section">
+        <div class="container">
+          <div class="section-head">
+            <div class="section-kicker">快得不一样</div>
+            <h2 class="section-title">把六步折腾，缩成一次快捷键。</h2>
+          </div>
+
+          <div class="flow-compare">
+            <div class="flow-card apple-card">
+              <div class="flow-card-head">
+                <h3>过去</h3>
+                <span class="flow-stat-bad">6 步 · 打断心流</span>
+              </div>
+              <div class="flow-chain">
+                <span class="flow-node">复制</span>
+                <span class="workflow-arrow">→</span>
+                <span class="flow-node">切浏览器</span>
+                <span class="workflow-arrow">→</span>
+                <span class="flow-node">写 Prompt</span>
+                <span class="workflow-arrow">→</span>
+                <span class="flow-node">调语气</span>
+                <span class="workflow-arrow">→</span>
+                <span class="flow-node">再复制</span>
+                <span class="workflow-arrow">→</span>
+                <span class="flow-node">切回粘贴</span>
+              </div>
+            </div>
+
+            <div class="flow-card hone-side">
+              <div class="flow-card-head">
+                <h3>Hone</h3>
+                <span class="flow-stat-good">1 步 · 原地完成</span>
+              </div>
+              <div class="flow-chain">
+                <span class="flow-node">划词</span>
+                <span class="workflow-arrow">→</span>
+                <span class="flow-node">
+                  <span data-shortcut-polish><span class="kbd-cap">⌘</span><span class="kbd-cap">⇧</span><span class="kbd-cap">R</span></span>
+                </span>
+                <span class="workflow-arrow">→</span>
+                <span class="flow-node"><span class="kbd-cap">↵</span> 原地替换</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="download" class="section">
+        <div class="container">
+          <div class="download-shell apple-card">
+            <div class="download-center-head">
+              <img src="./icon.png" alt="Hone" class="app-icon-img" width="68" height="68" />
+              <p class="download-slogan">Words shape worlds.</p>
+              <h2 class="download-heading">下载 Hone</h2>
+              <p class="download-meta">
+                <span><span class="release-live-dot"></span> <strong data-version-text>v0.3.21</strong></span>
+                <span>·</span>
+                <span>macOS &amp; Windows</span>
+                <span>·</span>
+                <span>自带体验模式，打开即试</span>
+              </p>
+            </div>
+
+            <div class="download-grid">
+              <div class="dl-card recommended" data-dl-card="macArm64">
+                <span class="dl-rec-badge">推荐</span>
+                <div>
+                  <div class="dl-platform-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1 2.97 1.07.08 2.15-.54 2.82-1.34z" />
+                    </svg>
+                  </div>
+                  <h3 class="dl-title">macOS · Apple 芯片</h3>
+                  <p class="dl-sub">M1 – M4</p>
+                  <div class="dl-filename" data-dl-file="macArm64">Hone-0.3.21-mac-arm64.dmg</div>
+                </div>
+                <a
+                  class="btn-primary dl-btn"
+                  href="https://github.com/beepony/hone/releases/download/v0.3.21/Hone-0.3.21-mac-arm64.dmg"
+                  data-dl-link="macArm64"
+                  data-download-trigger
+                  data-asset-name="Hone-0.3.21-mac-arm64.dmg"
+                >
+                  下载 .dmg
+                </a>
+              </div>
+
+              <div class="dl-card" data-dl-card="macX64">
+                <span class="dl-rec-badge">推荐</span>
+                <div>
+                  <div class="dl-platform-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.33c.67-.81 1.12-1.94 1-3.08-.96.04-2.13.64-2.82 1.45-.61.71-1.15 1.86-1 2.97 1.07.08 2.15-.54 2.82-1.34z" />
+                    </svg>
+                  </div>
+                  <h3 class="dl-title">macOS · Intel</h3>
+                  <p class="dl-sub">x64</p>
+                  <div class="dl-filename" data-dl-file="macX64">Hone-0.3.21-mac-x64.dmg</div>
+                </div>
+                <a
+                  class="btn-primary dl-btn"
+                  href="https://github.com/beepony/hone/releases/download/v0.3.21/Hone-0.3.21-mac-x64.dmg"
+                  data-dl-link="macX64"
+                  data-download-trigger
+                  data-asset-name="Hone-0.3.21-mac-x64.dmg"
+                >
+                  下载 .dmg
+                </a>
+              </div>
+
+              <div class="dl-card" data-dl-card="winX64">
+                <span class="dl-rec-badge">推荐</span>
+                <div>
+                  <div class="dl-platform-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M3 5.55 10.35 4.5v7.1H3V5.55zm0 12.9 7.35 1.05v-7.05H3v6zm8.2 1.18L21 21v-8.55h-9.8v7.18zm0-15.26v7.23H21V3l-9.8 1.37z" />
+                    </svg>
+                  </div>
+                  <h3 class="dl-title">Windows</h3>
+                  <p class="dl-sub">Windows 10 / 11 (64 位)</p>
+                  <div class="dl-filename" data-dl-file="winX64">Hone-0.3.21-win-x64-setup.exe</div>
+                </div>
+                <a
+                  class="btn-primary dl-btn"
+                  href="https://github.com/beepony/hone/releases/download/v0.3.21/Hone-0.3.21-win-x64-setup.exe"
+                  data-dl-link="winX64"
+                  data-download-trigger
+                  data-asset-name="Hone-0.3.21-win-x64-setup.exe"
+                >
+                  下载 .exe
+                </a>
+              </div>
+            </div>
+
+            <div class="install-disclosure">
+              <details>
+                <summary>macOS 首次打开提示放行说明 ›</summary>
+                <p>前往「系统设置 → 隐私与安全性」点击「仍要打开」，并在首次划词时授予辅助功能权限即可启用原地替换。</p>
+              </details>
+              <a
+                href="https://github.com/beepony/hone/releases/latest"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-release-url
+              >
+                GitHub Releases &amp; 更新日志 ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-inner">
+          <div class="brand-group">
+            <button
+              type="button"
+              class="logo-btn"
+              data-peck-logo
+              aria-label="Hone Woodpecker Logo"
+              title="点我啄两下"
+            >
+              <svg width="22" height="22" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" style="overflow: visible">
+                <g class="woodpecker-group" style="transform-origin: 20px 30px">
+                  <path
+                    fill="currentColor"
+                    fill-rule="evenodd"
+                    d="M14.2 5.4 C18.4 4.8 23.6 5.4 27.6 7.0 C30.2 8.1 31.6 9.8 32.0 11.5 L40.4 11.8 L31.6 15.2 C30.8 16.4 30.0 17.4 29.8 18.6 C31.2 22.0 30.4 27.0 26.4 31.2 C22.4 35.4 15.8 37.6 5.8 38.4 C8.6 34.2 10.6 30.2 11.8 26.4 C13.0 22.4 14.8 18.8 18.0 16.0 C19.2 14.8 19.6 13.6 18.8 12.0 C17.8 10.4 16.0 9.4 13.4 8.8 C15.0 7.8 15.4 6.8 14.2 5.4 Z M28.9 11.6 A1.9 1.9 0 1 0 25.1 11.6 A1.9 1.9 0 1 0 28.9 11.6 Z M24.0 18.0 C18.2 19.4 13.8 23.0 11.4 27.6 C16.6 26.6 21.8 23.6 25.0 19.2 Z"
+                  />
+                </g>
+              </svg>
+            </button>
+            <div class="brand-stack">
+              <span class="brand-name">Hone</span>
+              <span class="brand-slogan">Words shape worlds.</span>
+            </div>
+          </div>
+
+          <div class="footer-links">
+            <a href="#highlights">亮点</a>
+            <a href="#growth">语料与复盘</a>
+            <a href="#speed">效率</a>
+            <a href="#download">下载</a>
+            <a
+              href="https://github.com/beepony/hone/releases/latest"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-release-url
+            >
+              Releases (<span data-version-text>v0.3.21</span>)
+            </a>
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>
