@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.20 (2026-12-02)
+
+**English**
+- **Added**: Built-in presets for four fast, direct-connect Chinese LLM providers—**SiliconFlow (硅基流动)**, **Volcengine Doubao Ark (火山引擎)**, **Alibaba Cloud DashScope (阿里云百炼)**, and **Zhipu BigModel (智谱)**—with automatic state migration so existing users receive the new providers without losing saved keys or custom endpoints.
+- **Improved**: Redesigned the Settings provider manager into a balanced fixed-height (`388px`) scrollable list with **全部 / 国内直连 / 国际·本地** region filters, pinned **新增自定义模型** button, and uniform fixed-width task-routing dropdowns so 12+ providers stay cleanly aligned with zero overflow or height mismatch.
+- **Testing**: Added `tests/features/domestic-providers.test.tsx` and real Electron E2E Settings geometry checks (`tests/e2e/electron-e2e.cjs`) verifying provider list/editor alignment and task-routing dropdown alignment at both `1020×740` and `820×600`.
+
+**中文**
+- **新增**：内置四家国内免代理高速模型提供商预设——**硅基流动 (SiliconFlow)**、**火山引擎 (豆包 Ark)**、**阿里云百炼 (DashScope)** 与 **智谱 BigModel**，并支持老用户配置自动无感合并，不丢失已有密钥与自定义模型。
+- **优化**：重排「模型提供商管理」与「分场景模型路由」布局——左侧升级为与右侧编辑卡片等高（`388px`）的可滚动列表，新增「全部 / 国内直连 / 国际/本地」筛选与底部固定「新增自定义模型」按钮，并统一分场景路由下拉框宽度，避免提供商增多后出现高度错位或选项挤压。
+- **测试**：新增 `tests/features/domestic-providers.test.tsx` 功能测试并在 `tests/e2e/electron-e2e.cjs` 中加入真实 Electron 设置页几何对齐校验（覆盖 `1020×740` 与 `820×600` 视口）。
+
 ## v0.3.19 (2026-12-01)
 
 **English**

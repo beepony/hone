@@ -14,7 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_SETTINGS, isMacPlatform } from '../constants/presets';
+import { DEFAULT_SETTINGS, DOMESTIC_PROVIDER_IDS, isMacPlatform } from '../constants/presets';
 import { honeBridge } from '../services/bridge';
 import type {
   PersistedState,
@@ -58,6 +58,9 @@ export function SettingsView({
   const [selectedProviderId, setSelectedProviderId] = useState<string>(
     state.providers[0]?.id || 'deepseek'
   );
+  const [providerRegionFilter, setProviderRegionFilter] = useState<'all' | 'domestic' | 'global'>(
+    'all'
+  );
   const [apiKeyDraft, setApiKeyDraft] = useState<string>('');
   const [isEditingKey, setIsEditingKey] = useState<boolean>(false);
   const initialProvider =
@@ -93,6 +96,12 @@ export function SettingsView({
 
   const activeProvider =
     state.providers.find((p) => p.id === selectedProviderId) || state.providers[0];
+
+  const filteredProviders = state.providers.filter((p) => {
+    if (providerRegionFilter === 'domestic') return DOMESTIC_PROVIDER_IDS.has(p.id);
+    if (providerRegionFilter === 'global') return !DOMESTIC_PROVIDER_IDS.has(p.id);
+    return true;
+  });
 
   useEffect(() => {
     if (activeProvider) {
@@ -516,7 +525,7 @@ export function SettingsView({
         <div className="mb-3">
           <h3 className="text-[15px] font-semibold text-[#1D1D1F]">模型提供商管理</h3>
           <p className="mt-0.5 text-[12px] text-[#6E6E73]">
-            内置 DeepSeek / GitHub Copilot / Kimi / MiniMax / ChatGPT / Claude / Gemini / Ollama，支持无限扩展
+            内置 12 家常用模型服务（含硅基流动 / 火山引擎 / 阿里云百炼 / 智谱 BigModel 等国内免代理高速节点），支持无限扩展
           </p>
         </div>
 
@@ -586,67 +595,113 @@ export function SettingsView({
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {/* Provider List */}
-          <div className="space-y-1">
-            {state.providers.map((p) => {
-              const active = p.id === activeProvider?.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => handleSelectProvider(p)}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] transition ${
-                    active
-                      ? 'bg-[#0071E3]/10 font-medium text-[#0071E3]'
-                      : 'text-[#1D1D1F] hover:bg-black/[0.04]'
-                  }`}
-                >
-                  <span className="truncate">{p.name}</span>
-                  {p.connectionStatus === 'error' ? (
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full bg-rose-500"
-                      title={p.lastTestError ? `无法连通：${p.lastTestError}` : '无法连通'}
-                    />
-                  ) : p.connectionStatus === 'ok' ? (
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
-                      title="连通正常"
-                    />
-                  ) : p.hasApiKey ? (
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
-                      title="已配置密钥，尚未测试连通性"
-                    />
-                  ) : null}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => setAddingCustom((v) => !v)}
-              className={`mt-1.5 flex w-full items-center justify-center gap-1 rounded-xl border border-dashed px-3 py-1.5 text-[12px] font-medium transition ${
-                addingCustom
-                  ? 'border-[#0071E3]/50 bg-[#0071E3]/[0.06] text-[#0071E3]'
-                  : 'border-black/[0.13] text-[#6E6E73] hover:border-[#0071E3]/45 hover:bg-[#0071E3]/[0.04] hover:text-[#0071E3]'
-              }`}
+        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3">
+          {/* Provider List — Fixed-height scrollable master column matched to editor card */}
+          <div
+            data-testid="provider-list-column"
+            className="flex flex-col rounded-xl border border-black/[0.06] bg-[#FAFAFC] p-2 md:h-[388px]"
+          >
+            <div
+              data-testid="provider-region-filter"
+              className="mb-2 grid shrink-0 grid-cols-3 gap-0.5 rounded-lg bg-black/[0.05] p-0.5"
             >
-              <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span className="whitespace-nowrap">新增自定义模型</span>
-            </button>
+              {(
+                [
+                  { key: 'all', label: '全部' },
+                  { key: 'domestic', label: '国内直连' },
+                  { key: 'global', label: '国际/本地' },
+                ] as const
+              ).map((tab) => {
+                const isSelected = providerRegionFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setProviderRegionFilter(tab.key)}
+                    className={`rounded-md px-1.5 py-1 text-[11px] font-medium whitespace-nowrap transition ${
+                      isSelected
+                        ? 'bg-white text-[#1D1D1F] shadow-sm'
+                        : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              data-testid="provider-list-scroll"
+              className="min-h-0 flex-1 space-y-1 overflow-y-auto pr-0.5"
+            >
+              {filteredProviders.map((p) => {
+                const active = p.id === activeProvider?.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleSelectProvider(p)}
+                    className={`flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[12.5px] transition ${
+                      active
+                        ? 'bg-[#0071E3]/10 font-medium text-[#0071E3]'
+                        : 'text-[#1D1D1F] hover:bg-black/[0.04]'
+                    }`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
+                    {p.connectionStatus === 'error' ? (
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-rose-500"
+                        title={p.lastTestError ? `无法连通：${p.lastTestError}` : '无法连通'}
+                      />
+                    ) : p.connectionStatus === 'ok' ? (
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                        title="连通正常"
+                      />
+                    ) : p.hasApiKey ? (
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
+                        title="已配置密钥，尚未测试连通性"
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-2 shrink-0 border-t border-black/[0.06] pt-2">
+              <button
+                type="button"
+                onClick={() => setAddingCustom((v) => !v)}
+                className={`flex w-full items-center justify-center gap-1 rounded-lg border border-dashed px-3 py-1.5 text-[12px] font-medium transition ${
+                  addingCustom
+                    ? 'border-[#0071E3]/50 bg-[#0071E3]/[0.06] text-[#0071E3]'
+                    : 'border-black/[0.13] bg-white/70 text-[#6E6E73] hover:border-[#0071E3]/45 hover:bg-[#0071E3]/[0.04] hover:text-[#0071E3]'
+                }`}
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" />
+                <span className="whitespace-nowrap">新增自定义模型</span>
+              </button>
+            </div>
           </div>
 
           {/* Active Provider Editor */}
           {activeProvider && (
-            <div className="space-y-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/65 p-4 md:col-span-2">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="text-[14.5px] font-semibold text-[#1D1D1F]">
+            <div
+              data-testid="provider-editor-card"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/65 p-4 md:col-span-2 md:min-h-[388px]"
+            >
+              <div className="space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[14.5px] font-semibold text-[#1D1D1F]">
                     {activeProvider.name}
                   </div>
-                  <div className="text-[12px] text-[#6E6E73]">{activeProvider.note}</div>
+                  <div className="mt-0.5 text-[12px] leading-[1.45] text-[#6E6E73]">
+                    {activeProvider.note}
+                  </div>
                 </div>
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73]">
+                <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73]">
                   {activeProvider.protocol}
                 </span>
               </div>
@@ -768,7 +823,9 @@ export function SettingsView({
                   </div>
                 </div>
               </div>
+              </div>
 
+              <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <button
                   type="button"
@@ -821,6 +878,7 @@ export function SettingsView({
                   {testStatus.message}
                 </p>
               )}
+              </div>
             </div>
           )}
         </div>
@@ -834,7 +892,7 @@ export function SettingsView({
             当首选模型不可用或被拦截时，将自动降级切换到其他已配置且可用的模型。
           </p>
         </div>
-        <div className="space-y-2.5">
+        <div data-testid="task-routing-list" className="space-y-2.5">
           {(Object.keys(TASK_LABELS) as TaskType[]).map((taskType) => {
             const route = state.routes[taskType];
             const provider =
@@ -842,19 +900,21 @@ export function SettingsView({
             return (
               <div
                 key={taskType}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F5F5F7]/70 px-3.5 py-2.5"
+                data-testid={`task-route-row-${taskType}`}
+                className="flex flex-col gap-2.5 rounded-xl bg-[#F5F5F7]/70 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div>
+                <div className="min-w-0 flex-1">
                   <div className="text-[13px] font-medium text-[#1D1D1F]">
                     {TASK_LABELS[taskType].title}
                   </div>
                   <div className="text-[11.5px] text-[#6E6E73]">{TASK_LABELS[taskType].desc}</div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <select
+                    aria-label={`${TASK_LABELS[taskType].title}提供商`}
                     value={route.providerId}
                     onChange={(e) => void handleUpdateRoute(taskType, e.target.value)}
-                    className="rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 text-[12px]"
+                    className="w-[164px] truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 text-[12px] focus:border-[#0071E3] focus:outline-none"
                   >
                     {state.providers.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -863,11 +923,12 @@ export function SettingsView({
                     ))}
                   </select>
                   <select
+                    aria-label={`${TASK_LABELS[taskType].title}模型`}
                     value={route.modelId}
                     onChange={(e) =>
                       void handleUpdateRoute(taskType, route.providerId, e.target.value)
                     }
-                    className="rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 font-mono text-[12px]"
+                    className="w-[208px] truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 font-mono text-[12px] focus:border-[#0071E3] focus:outline-none"
                   >
                     {provider.models.map((m) => (
                       <option key={m} value={m}>

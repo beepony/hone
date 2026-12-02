@@ -7,6 +7,7 @@ import {
   DEFAULT_ROUTES,
   DEFAULT_SETTINGS,
   SEED_RECORDS,
+  mergeBuiltInProviders,
 } from '../src/constants/presets';
 import type { PersistedState } from '../src/types';
 
@@ -203,7 +204,9 @@ export function loadState(): PersistedState {
 
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<PersistedState>;
-    const mergedProviders = (parsed.providers || DEFAULT_PROVIDERS).map((p) => {
+    const { providers: combinedProviders, added: addedBuiltInProviders } =
+      mergeBuiltInProviders(parsed.providers);
+    const mergedProviders = combinedProviders.map((p) => {
       let models = p.models;
       if (
         p.id === 'deepseek' &&
@@ -237,7 +240,7 @@ export function loadState(): PersistedState {
       reports: parsed.reports || [],
       settings: mergedSettings,
     };
-    if (needsPrivacyDefaultMigration) {
+    if (needsPrivacyDefaultMigration || addedBuiltInProviders) {
       saveState(loadedState);
     }
     return loadedState;

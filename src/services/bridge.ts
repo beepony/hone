@@ -5,6 +5,7 @@ import {
   DEFAULT_ROUTES,
   DEFAULT_SETTINGS,
   SEED_RECORDS,
+  mergeBuiltInProviders,
 } from '../constants/presets';
 import type {
   CapturePayload,
@@ -68,15 +69,17 @@ function loadWebState(): PersistedState {
           ? { enablePrivacyMasking: false, privacyMaskingDefaultMigrated: true }
           : {}),
       };
+      const { providers: mergedProviders, added: addedBuiltInProviders } =
+        mergeBuiltInProviders(parsed.providers);
       const loaded: PersistedState = {
-        providers: parsed.providers || DEFAULT_PROVIDERS,
+        providers: mergedProviders,
         routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
         glossary: parsed.glossary || DEFAULT_GLOSSARY,
         records: parsed.records || SEED_RECORDS,
         reports: parsed.reports || [],
         settings: mergedSettings,
       };
-      if (needsPrivacyDefaultMigration) {
+      if (needsPrivacyDefaultMigration || addedBuiltInProviders) {
         saveWebState(loaded);
       }
       return loaded;

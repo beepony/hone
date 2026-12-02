@@ -103,6 +103,51 @@ export const DEFAULT_PROVIDERS: ProviderConfig[] = [
     note: '响应快、成本低，对中式英语问题诊断精准',
   },
   {
+    id: 'siliconflow',
+    name: '硅基流动 (SiliconFlow)',
+    protocol: 'openai_compatible',
+    baseUrl: 'https://api.siliconflow.cn/v1',
+    models: [
+      'Qwen/Qwen2.5-7B-Instruct',
+      'Qwen/Qwen2.5-72B-Instruct',
+      'deepseek-ai/DeepSeek-V3',
+      'THUDM/glm-4-9b-chat',
+    ],
+    enabled: true,
+    note: '国内免代理高速推理节点，内置 Qwen 与加速版 DeepSeek 模型',
+  },
+  {
+    id: 'volcengine',
+    name: '火山引擎 (豆包 Ark)',
+    protocol: 'openai_compatible',
+    baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+    models: [
+      'doubao-1-5-lite-32k-250115',
+      'doubao-1-5-pro-32k-250115',
+      'deepseek-v3-250324',
+    ],
+    enabled: true,
+    note: '国内直连低延迟，支持豆包系列与方舟推理接入点（Endpoint ID）',
+  },
+  {
+    id: 'dashscope',
+    name: '阿里云百炼 (DashScope)',
+    protocol: 'openai_compatible',
+    baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+    models: ['qwen-turbo', 'qwen-plus', 'qwen-max', 'qwen-long'],
+    enabled: true,
+    note: '国内直连稳定，qwen-turbo 响应极快且新用户享免费额度',
+  },
+  {
+    id: 'zhipu',
+    name: '智谱 BigModel',
+    protocol: 'openai_compatible',
+    baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+    models: ['glm-4-flash', 'glm-4-air', 'glm-4-plus'],
+    enabled: true,
+    note: '国内免代理直连，glm-4-flash 免费高速，适合高频划词润色',
+  },
+  {
     id: 'github_copilot',
     name: 'GitHub Copilot',
     protocol: 'github_copilot',
@@ -166,6 +211,33 @@ export const DEFAULT_PROVIDERS: ProviderConfig[] = [
     note: '完全离线本地运行，无需 API Key',
   },
 ];
+
+export const DOMESTIC_PROVIDER_IDS = new Set<string>([
+  'deepseek',
+  'siliconflow',
+  'volcengine',
+  'dashscope',
+  'zhipu',
+  'kimi',
+  'minimax',
+]);
+
+export function mergeBuiltInProviders(
+  savedProviders?: ProviderConfig[]
+): { providers: ProviderConfig[]; added: boolean } {
+  if (!savedProviders || savedProviders.length === 0) {
+    return { providers: DEFAULT_PROVIDERS.map((p) => ({ ...p, models: [...p.models] })), added: false };
+  }
+  const existingIds = new Set(savedProviders.map((p) => p.id));
+  const missing = DEFAULT_PROVIDERS.filter((p) => !existingIds.has(p.id)).map((p) => ({
+    ...p,
+    models: [...p.models],
+  }));
+  if (missing.length === 0) {
+    return { providers: savedProviders, added: false };
+  }
+  return { providers: [...savedProviders, ...missing], added: true };
+}
 
 export const DEFAULT_ROUTES: Record<TaskType, ModelRoute> = {
   polish_fast: {

@@ -237,6 +237,102 @@ async function runDashboardLayoutAndFeatureChecks(baseUrl, width, height) {
   }
 }
 
+async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
+  const win = await createControlledWindow(baseUrl, width, height);
+  try {
+    await waitForSelector(win, '[data-testid="polish-result-stage"]');
+
+    // Open Settings tab via header button
+    await win.webContents.executeJavaScript(`(() => {
+      const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+        b.getAttribute('title') === '模型与设置'
+      );
+      if (!btn) throw new Error('Settings button not found');
+      btn.click();
+    })()`);
+    await waitForSelector(win, '[data-testid="provider-list-column"]');
+    await waitForSelector(win, '[data-testid="provider-editor-card"]');
+    await waitForSelector(win, '[data-testid="task-routing-list"]');
+
+    const metrics = await win.webContents.executeJavaScript(`(async () => {
+      const flush = () => new Promise((r) => requestAnimationFrame(() => r()));
+      await flush();
+      const listCol = document.querySelector('[data-testid="provider-list-column"]');
+      const listScroll = document.querySelector('[data-testid="provider-list-scroll"]');
+      const editorCard = document.querySelector('[data-testid="provider-editor-card"]');
+      const listRect = listCol.getBoundingClientRect();
+      const editorRect = editorCard.getBoundingClientRect();
+      const providerNames = Array.from(listScroll.querySelectorAll('button')).map((b) =>
+        b.textContent.trim()
+      );
+
+      // Switch first task route to SiliconFlow (long provider + model name) and check alignment
+      const firstProviderSelect = document.querySelector('select[aria-label="实时润色提供商"]');
+      firstProviderSelect.value = 'siliconflow';
+      firstProviderSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+      await flush();
+
+      const rows = Array.from(document.querySelectorAll('[data-testid^="task-route-row-"]'));
+      const selectRects = rows.map((row) => {
+        const selects = Array.from(row.querySelectorAll('select'));
+        return selects.map((s) => {
+          const r = s.getBoundingClientRect();
+          return { left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) };
+        });
+      });
+
+      return {
+        providerCount: providerNames.length,
+        hasSiliconFlow: providerNames.some((n) => n.includes('硅基流动')),
+        hasVolcengine: providerNames.some((n) => n.includes('火山引擎')),
+        hasDashScope: providerNames.some((n) => n.includes('阿里云百炼')),
+        hasZhipu: providerNames.some((n) => n.includes('智谱 BigModel')),
+        listTop: Math.round(listRect.top),
+        editorTop: Math.round(editorRect.top),
+        listHeight: Math.round(listRect.height),
+        editorHeight: Math.round(editorRect.height),
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+        selectRects,
+      };
+    })()`);
+
+    assert.ok(metrics.providerCount >= 12, `Expected >= 12 built-in providers, got ${metrics.providerCount}`);
+    assert.ok(metrics.hasSiliconFlow, 'Missing SiliconFlow in Settings provider list');
+    assert.ok(metrics.hasVolcengine, 'Missing Volcengine in Settings provider list');
+    assert.ok(metrics.hasDashScope, 'Missing DashScope in Settings provider list');
+    assert.ok(metrics.hasZhipu, 'Missing Zhipu BigModel in Settings provider list');
+    assert.ok(!metrics.horizontalOverflow, `Unexpected horizontal overflow at ${width}x${height}`);
+    assert.ok(
+      Math.abs(metrics.listTop - metrics.editorTop) <= 2,
+      `Provider list top (${metrics.listTop}) and editor top (${metrics.editorTop}) misaligned`
+    );
+    assert.ok(
+      Math.abs(metrics.listHeight - metrics.editorHeight) <= 2,
+      `Provider list height (${metrics.listHeight}) and editor height (${metrics.editorHeight}) misaligned`
+    );
+
+    // Verify all 4 task-routing rows have identical select widths and right edges
+    const baseRow = metrics.selectRects[0];
+    assert.equal(baseRow.length, 2, 'Each task route row should have 2 selects');
+    for (let i = 1; i < metrics.selectRects.length; i += 1) {
+      const row = metrics.selectRects[i];
+      assert.ok(
+        Math.abs(row[0].width - baseRow[0].width) <= 1 &&
+          Math.abs(row[1].width - baseRow[1].width) <= 1 &&
+          Math.abs(row[1].right - baseRow[1].right) <= 1,
+        `Task route row ${i} dropdowns misaligned: ${JSON.stringify(row)} vs ${JSON.stringify(baseRow)}`
+      );
+    }
+
+    console.log(
+      `[PASS] Settings ${width}x${height}: providers=${metrics.providerCount}, list/editor=${metrics.listHeight}px/${metrics.editorHeight}px, routeDropdownsAligned=true`
+    );
+  } finally {
+    win.destroy();
+  }
+}
+
 async function runPopoverCapsuleChecks(baseUrl) {
   const win = await createControlledWindow(`${baseUrl}?view=popover`, 436, 298);
   try {
@@ -272,6 +368,8 @@ async function main() {
   try {
     await runDashboardLayoutAndFeatureChecks(baseUrl, 1020, 740);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 820, 600);
+    await runSettingsProvidersLayoutChecks(baseUrl, 1020, 740);
+    await runSettingsProvidersLayoutChecks(baseUrl, 820, 600);
     await runPopoverCapsuleChecks(baseUrl);
     console.log('[PASS] All Electron E2E geometry and interaction checks passed!');
   } finally {
