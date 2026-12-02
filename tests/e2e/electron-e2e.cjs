@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, net } = require('electron');
 
 const DIST_DIR = path.resolve(__dirname, '../../dist');
 
@@ -361,6 +361,78 @@ async function runPopoverCapsuleChecks(baseUrl) {
   }
 }
 
+async function runElectronUpdaterNetChecks() {
+  const mockServer = await new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      if (req.url === '/beepony/hone/releases/latest') {
+        res.writeHead(302, { Location: '/beepony/hone/releases/tag/v0.9.9' });
+        res.end();
+        return;
+      }
+      if (req.url === '/beepony/hone/releases/tag/v0.9.9') {
+        if ((req.headers.accept || '').includes('application/json')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(
+            JSON.stringify({
+              id: 1,
+              tag_name: 'v0.9.9',
+              update_url: '/beepony/hone/releases/tag/v0.9.9',
+            })
+          );
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(
+          '<html><head><meta property="og:url" content="/beepony/hone/releases/tag/v0.9.9"></head></html>'
+        );
+        return;
+      }
+      res.writeHead(404);
+      res.end('Not found');
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve(server));
+  });
+
+  try {
+    const { port } = mockServer.address();
+    const latestUrl = `http://127.0.0.1:${port}/beepony/hone/releases/latest`;
+
+    // 1. Verify Electron net.fetch follows 302 to JSON tag_name even when res.url is empty
+    const jsonRes = await net.fetch(latestUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      headers: { Accept: 'application/json', 'User-Agent': 'Hone/0.3.19' },
+    });
+    assert.equal(jsonRes.status, 200, 'Expected 200 after redirect for latest JSON');
+    const parsed = JSON.parse(await jsonRes.text());
+    assert.equal(parsed.tag_name, 'v0.9.9', 'Expected tag_name v0.9.9 from redirected JSON');
+
+    // 2. Verify Electron net.request manual redirect captures Location tag
+    const redirectedTo = await new Promise((resolve) => {
+      const req = net.request({ url: latestUrl, method: 'HEAD', redirect: 'manual' });
+      req.on('redirect', (_code, _method, redirectUrl) => {
+        req.abort();
+        resolve(redirectUrl);
+      });
+      req.on('response', (res) => {
+        const loc = res.headers.location;
+        resolve(Array.isArray(loc) ? loc[0] : loc || null);
+      });
+      req.on('error', () => resolve(null));
+      req.end();
+    });
+    assert.ok(
+      typeof redirectedTo === 'string' && redirectedTo.includes('/releases/tag/v0.9.9'),
+      `Expected redirect URL containing /releases/tag/v0.9.9, got: ${redirectedTo}`
+    );
+
+    console.log('[PASS] Electron net updater checks: JSON redirect + HEAD manual redirect verified');
+  } finally {
+    mockServer.close();
+  }
+}
+
 async function main() {
   assert.ok(fs.existsSync(path.join(DIST_DIR, 'index.html')), 'dist/index.html missing; run npm run build first');
   const { server, port } = await startStaticServer();
@@ -371,6 +443,7 @@ async function main() {
     await runSettingsProvidersLayoutChecks(baseUrl, 1020, 740);
     await runSettingsProvidersLayoutChecks(baseUrl, 820, 600);
     await runPopoverCapsuleChecks(baseUrl);
+    await runElectronUpdaterNetChecks();
     console.log('[PASS] All Electron E2E geometry and interaction checks passed!');
   } finally {
     server.close();

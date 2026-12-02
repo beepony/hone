@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.3.21 (2026-12-02)
+
+**English**
+- **Fixed**: Resolved update check failures (`HTTP 403`) on both Windows and macOS caused by GitHub's unauthenticated REST API rate limit combined with Electron `net.fetch` returning an empty `res.url` in the web fallback. Update checks now prioritize rate-limit-free GitHub web endpoints (`releases/latest` JSON → `net.request` HEAD redirect → HTML `og:url` → `releases.atom` → REST API fallback) and resolve real platform installers via `expanded_assets`.
+- **Fixed**: Switched Windows installer launch from raw `spawn` to `shell.openPath` (`ShellExecuteW`) for reliable UAC/SmartScreen handling, prevented `.blockmap` files from matching as `.exe` installers, added zero-byte download validation, and auto-retry update checks when opening Settings after an earlier check error.
+- **Testing**: Added `tests/features/updater.test.tsx` and real Electron `net.fetch`/`net.request` updater checks in `tests/e2e/electron-e2e.cjs`.
+
+**中文**
+- **修复**：彻底修复 Windows 与 macOS 端检查更新报错 `HTTP 403` 且首页不显示更新提示的问题——原实现优先请求易触发 60 次/小时限流的 GitHub REST API，且降级逻辑依赖的 Electron `net.fetch` `res.url` 恒为空字符串导致降级必败；现改为优先走免 API 限流的多级通道（`releases/latest` JSON → `net.request` HEAD 重定向 → 页面 `og:url` → `releases.atom` → REST API 兜底），并通过 `expanded_assets` 精确匹配对应平台安装包。
+- **修复**：Windows 安装包启动方式改为 `shell.openPath`（兼容 UAC 提权与 SmartScreen），避免 `.blockmap` 误匹配为安装包、新增空包校验，并在启动检查失败后打开设置时自动重试检查更新。
+- **测试**：新增 `tests/features/updater.test.tsx` 功能测试并在 `tests/e2e/electron-e2e.cjs` 中加入真实 Electron `net` 模块重定向与版本解析测试。
+
 ## v0.3.20 (2026-12-02)
 
 **English**

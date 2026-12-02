@@ -5,59 +5,21 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { UpdateCheckResult, UpdateProgress } from '../src/types';
+import {
+  compareSemver,
+  resolveUpdateCheck,
+  sanitizeUpdateAssetName,
+  validateTrustedDownloadUrl,
+  type UpdaterHttpTransport,
+  type VerifiedUpdateAsset,
+} from './updater-core';
 
-const GITHUB_REPO = 'beepony/hone';
-const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
-const LATEST_RELEASE_WEB = `https://github.com/${GITHUB_REPO}/releases/latest`;
-const TRUSTED_DOWNLOAD_PREFIX = `https://github.com/${GITHUB_REPO}/releases/download/`;
+export { compareSemver };
+
 const MAX_UPDATE_BYTES = 350 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
-interface VerifiedUpdateAsset {
-  version: string;
-  assetName: string;
-  downloadUrl: string;
-}
-
 let lastVerifiedUpdate: VerifiedUpdateAsset | null = null;
-
-function isTrustedGitHubDownloadHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  return (
-    host === 'github.com' ||
-    host === 'objects.githubusercontent.com' ||
-    host === 'release-assets.githubusercontent.com' ||
-    host.endsWith('.githubusercontent.com')
-  );
-}
-
-function validateTrustedDownloadUrl(rawUrl: string, allowRedirectHost = false): string {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl);
-  } catch {
-    throw new Error('更新下载地址格式无效');
-  }
-  if (parsed.protocol !== 'https:') {
-    throw new Error('为保障安全，更新仅允许通过 HTTPS 下载');
-  }
-  if (!allowRedirectHost) {
-    if (!parsed.href.startsWith(TRUSTED_DOWNLOAD_PREFIX)) {
-      throw new Error('更新下载地址不在官方 GitHub Release 白名单内');
-    }
-  } else if (!isTrustedGitHubDownloadHost(parsed.hostname)) {
-    throw new Error(`拒绝从非可信域名下载更新：${parsed.hostname}`);
-  }
-  return parsed.href;
-}
-
-function sanitizeUpdateAssetName(rawName: string): string {
-  const base = path.basename(rawName || '').trim();
-  if (!base || base !== rawName.trim() || !/^Hone-[0-9A-Za-z._-]+\.(dmg|exe)$/i.test(base)) {
-    throw new Error('更新包文件名不合法，已中止安装');
-  }
-  return base;
-}
 
 const MAC_UPDATE_SCRIPT = `#!/usr/bin/env bash
 set -euo pipefail
@@ -124,172 +86,74 @@ else
 fi
 `;
 
-interface GitHubReleaseAsset {
-  name: string;
-  browser_download_url: string;
-  size?: number;
-}
+function resolveRedirectViaNetRequest(
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
 
-interface GitHubReleaseResponse {
-  tag_name?: string;
-  html_url?: string;
-  body?: string;
-  assets?: GitHubReleaseAsset[];
-}
-
-function normalizeVersion(raw: string): string {
-  return raw.trim().replace(/^v/i, '');
-}
-
-export function compareSemver(a: string, b: string): number {
-  const pa = normalizeVersion(a).split('.').map((n) => parseInt(n, 10) || 0);
-  const pb = normalizeVersion(b).split('.').map((n) => parseInt(n, 10) || 0);
-  const len = Math.max(pa.length, pb.length, 3);
-  for (let i = 0; i < len; i += 1) {
-    const diff = (pa[i] || 0) - (pb[i] || 0);
-    if (diff !== 0) return diff;
-  }
-  return 0;
-}
-
-function pickPlatformAsset(assets: GitHubReleaseAsset[]): GitHubReleaseAsset | undefined {
-  if (process.platform === 'darwin') {
-    const archSuffix = process.arch === 'arm64' ? 'mac-arm64.dmg' : 'mac-x64.dmg';
-    return (
-      assets.find((a) => a.name.toLowerCase().endsWith(archSuffix)) ||
-      assets.find((a) => a.name.toLowerCase().endsWith('.dmg'))
-    );
-  }
-  if (process.platform === 'win32') {
-    return (
-      assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ||
-      assets.find((a) => a.name.toLowerCase().includes('win'))
-    );
-  }
-  return undefined;
-}
-
-function buildExpectedAsset(version: string, tagName: string): {
-  assetName?: string;
-  downloadUrl?: string;
-} {
-  let assetName: string | undefined;
-  if (process.platform === 'darwin') {
-    assetName =
-      process.arch === 'arm64'
-        ? `Hone-${version}-mac-arm64.dmg`
-        : `Hone-${version}-mac-x64.dmg`;
-  } else if (process.platform === 'win32') {
-    assetName = `Hone-${version}-win-x64-setup.exe`;
-  }
-  if (!assetName) return {};
-  return {
-    assetName,
-    downloadUrl: `https://github.com/${GITHUB_REPO}/releases/download/${encodeURIComponent(tagName)}/${encodeURIComponent(assetName)}`,
-  };
-}
-
-async function checkForUpdatesViaWeb(currentVersion: string): Promise<UpdateCheckResult | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  try {
-    const res = await net.fetch(LATEST_RELEASE_WEB, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: {
-        Accept: 'text/html',
-        'User-Agent': `Hone/${currentVersion}`,
-      },
-      signal: controller.signal,
+    const req = net.request({
+      url,
+      method: 'HEAD',
+      redirect: 'manual',
     });
-    if (!res.ok) return null;
 
-    const finalUrl = res.url || '';
-    const tagMatch = finalUrl.match(/\/releases\/tag\/([^/?#]+)/i);
-    if (!tagMatch?.[1]) return null;
+    const timer = setTimeout(() => {
+      try {
+        req.abort();
+      } catch {
+        // ignore abort error
+      }
+      finish(null);
+    }, timeoutMs);
 
-    const tagName = decodeURIComponent(tagMatch[1]);
-    const latestVersion = normalizeVersion(tagName);
-    const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
-    const { assetName, downloadUrl } = buildExpectedAsset(latestVersion, tagName);
-    if (hasUpdate && assetName && downloadUrl) {
-      lastVerifiedUpdate = { version: latestVersion, assetName, downloadUrl };
+    for (const [key, value] of Object.entries(headers)) {
+      req.setHeader(key, value);
     }
 
-    return {
-      currentVersion,
-      latestVersion,
-      hasUpdate,
-      releaseUrl: finalUrl,
-      assetName,
-      downloadUrl,
-    };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
+    req.on('redirect', (_statusCode, _method, redirectUrl) => {
+      try {
+        req.abort();
+      } catch {
+        // ignore abort error
+      }
+      finish(redirectUrl || null);
+    });
+
+    req.on('response', (res) => {
+      const locHeader = res.headers.location;
+      const location = Array.isArray(locHeader) ? locHeader[0] : locHeader;
+      finish(typeof location === 'string' && location ? location : null);
+    });
+
+    req.on('error', () => finish(null));
+    req.end();
+  });
 }
+
+const electronTransport: UpdaterHttpTransport = {
+  fetch: (url, init) => net.fetch(url, init),
+  resolveRedirectLocation: resolveRedirectViaNetRequest,
+};
 
 export async function checkForUpdates(): Promise<UpdateCheckResult> {
   const currentVersion = app.getVersion();
-  let apiError = '';
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
-    const res = await net.fetch(LATEST_RELEASE_API, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': `Hone/${currentVersion}`,
-      },
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-
-    if (res.ok) {
-      const data = (await res.json()) as GitHubReleaseResponse;
-      const latestVersion = normalizeVersion(data.tag_name || currentVersion);
-      const hasUpdate = compareSemver(latestVersion, currentVersion) > 0;
-      const asset = pickPlatformAsset(data.assets || []);
-      if (hasUpdate && asset?.name && asset?.browser_download_url) {
-        try {
-          lastVerifiedUpdate = {
-            version: latestVersion,
-            assetName: sanitizeUpdateAssetName(asset.name),
-            downloadUrl: validateTrustedDownloadUrl(asset.browser_download_url),
-          };
-        } catch {
-          lastVerifiedUpdate = null;
-        }
-      }
-
-      return {
-        currentVersion,
-        latestVersion,
-        hasUpdate,
-        releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases`,
-        releaseNotes: data.body || '',
-        assetName: asset?.name,
-        downloadUrl: asset?.browser_download_url,
-      };
-    }
-    apiError = `检查更新失败（HTTP ${res.status}）`;
-  } catch (err) {
-    apiError = err instanceof Error ? err.message : '网络请求失败';
-  }
-
-  const webFallback = await checkForUpdatesViaWeb(currentVersion);
-  if (webFallback) {
-    return webFallback;
-  }
-
-  return {
+  const { result, verifiedAsset } = await resolveUpdateCheck({
     currentVersion,
-    latestVersion: currentVersion,
-    hasUpdate: false,
-    releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
-    error: apiError || '检查更新失败',
-  };
+    platform: process.platform,
+    arch: process.arch,
+    transport: electronTransport,
+  });
+  lastVerifiedUpdate = verifiedAsset;
+  return result;
 }
 
 function resolveCurrentMacAppBundlePath(): string | undefined {
@@ -404,6 +268,10 @@ export async function downloadAndInstallUpdate(params: {
       fileStream.end();
     });
 
+    if (received <= 0) {
+      throw new Error('下载的更新包为空，请稍后重试');
+    }
+
     onProgress({ stage: 'installing', percent: 100, message: '下载完成，正在安装并重启…' });
 
     if (process.platform === 'darwin') {
@@ -424,10 +292,13 @@ export async function downloadAndInstallUpdate(params: {
         '/bin/bash',
         [scriptPath, String(process.pid), filePath, targetApp, legacyApp, tmpDir],
         {
-        detached: true,
-        stdio: 'ignore',
+          detached: true,
+          stdio: 'ignore',
         }
       );
+      child.on('error', () => {
+        // detached script error is handled out-of-process
+      });
       child.unref();
 
       onProgress({ stage: 'restarting', percent: 100, message: '正在应用更新并重启 Hone…' });
@@ -436,13 +307,12 @@ export async function downloadAndInstallUpdate(params: {
     }
 
     if (process.platform === 'win32') {
-      const child = spawn(filePath, [], {
-        detached: true,
-        stdio: 'ignore',
-      });
-      child.unref();
+      const openError = await shell.openPath(filePath);
+      if (openError) {
+        throw new Error(`启动 Windows 安装程序失败：${openError}`);
+      }
       onProgress({ stage: 'restarting', percent: 100, message: '已启动安装程序，正在退出旧版本…' });
-      setTimeout(() => onRequestQuit(), 350);
+      setTimeout(() => onRequestQuit(), 500);
       return { ok: true, message: '已启动更新安装程序' };
     }
 

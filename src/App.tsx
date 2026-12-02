@@ -38,6 +38,8 @@ export function App() {
   const settingsDialogRef = useRef<HTMLDivElement | null>(null);
   const settingsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusedRef = useRef<HTMLElement | null>(null);
+  const checkingUpdateRef = useRef<boolean>(false);
+  const prevSettingsOpenRef = useRef<boolean>(false);
 
   const refreshState = useCallback(async () => {
     const loaded = await honeBridge.getState();
@@ -45,6 +47,8 @@ export function App() {
   }, []);
 
   const handleCheckUpdates = useCallback(async () => {
+    if (checkingUpdateRef.current) return;
+    checkingUpdateRef.current = true;
     setCheckingUpdate(true);
     try {
       const res = await honeBridge.checkForUpdates();
@@ -53,6 +57,7 @@ export function App() {
         setAppVersion(res.currentVersion);
       }
     } finally {
+      checkingUpdateRef.current = false;
       setCheckingUpdate(false);
     }
   }, []);
@@ -95,14 +100,27 @@ export function App() {
     const updateTimer = window.setTimeout(() => {
       void handleCheckUpdates();
     }, 2500);
+    const periodicUpdateTimer = window.setInterval(() => {
+      void handleCheckUpdates();
+    }, 6 * 60 * 60 * 1000);
     const unsubProgress = honeBridge.onUpdateProgress((progress) => {
       setUpdateProgress(progress);
     });
     return () => {
       window.clearTimeout(updateTimer);
+      window.clearInterval(periodicUpdateTimer);
       unsubProgress();
     };
   }, [view, handleCheckUpdates]);
+
+  useEffect(() => {
+    const justOpened = settingsOpen && !prevSettingsOpenRef.current;
+    prevSettingsOpenRef.current = settingsOpen;
+    if (view !== 'dashboard' || !justOpened) return;
+    if (updateInfo?.error) {
+      void handleCheckUpdates();
+    }
+  }, [view, settingsOpen, updateInfo?.error, handleCheckUpdates]);
 
   useEffect(() => {
     if (view !== 'dashboard') return;
@@ -278,13 +296,18 @@ export function App() {
             {updateInfo?.hasUpdate && (
               <button
                 type="button"
+                data-testid="header-update-btn"
                 disabled={
                   updateProgress?.stage === 'downloading' ||
                   updateProgress?.stage === 'installing' ||
                   updateProgress?.stage === 'restarting'
                 }
                 onClick={() => void handleInstallUpdate()}
-                title={`一键下载并安装 Hone v${updateInfo.latestVersion}`}
+                title={
+                  updateInfo.downloadUrl
+                    ? `一键下载并安装 Hone v${updateInfo.latestVersion}`
+                    : `前往下载 Hone v${updateInfo.latestVersion}`
+                }
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0071E3] px-3 text-[12px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75"
               >
                 {updateProgress?.stage === 'downloading' ||

@@ -1074,7 +1074,7 @@ export function SettingsView({
       </div>
 
       {/* Version & Auto-Update */}
-      <div className="apple-card space-y-3 rounded-2xl bg-white p-5">
+      <div data-testid="settings-update-card" className="apple-card space-y-3 rounded-2xl bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -1089,11 +1089,18 @@ export function SettingsView({
                 </span>
               )}
             </div>
-            <p className="mt-1 text-[12px] text-[#6E6E73]">
+            <p
+              data-testid="settings-update-status"
+              className={`mt-1 text-[12px] ${
+                updateInfo?.error ? 'text-rose-600' : 'text-[#6E6E73]'
+              }`}
+            >
               {updateInfo?.error
                 ? updateInfo.error
                 : updateInfo?.hasUpdate
-                ? `最新版本 v${updateInfo.latestVersion} 已发布，点击即可一键下载并安装`
+                ? updateInfo.downloadUrl
+                  ? `最新版本 v${updateInfo.latestVersion} 已发布，点击即可一键下载并安装`
+                  : `最新版本 v${updateInfo.latestVersion} 已发布，当前平台安装包正在发布中，可前往发布页查看`
                 : updateInfo
                 ? '当前已是最新版本'
                 : '自动检查 GitHub Releases 最新版本'}
@@ -1114,6 +1121,7 @@ export function SettingsView({
 
             <button
               type="button"
+              data-testid="settings-check-update-btn"
               disabled={checkingUpdate}
               onClick={() => void onCheckUpdates?.()}
               className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] ring-1 ring-black/[0.09] transition hover:bg-black/[0.03] disabled:opacity-50"
@@ -1125,6 +1133,7 @@ export function SettingsView({
             {updateInfo?.hasUpdate && (
               <button
                 type="button"
+                data-testid="settings-install-update-btn"
                 disabled={
                   updateProgress?.stage === 'downloading' ||
                   updateProgress?.stage === 'installing' ||
@@ -1146,7 +1155,9 @@ export function SettingsView({
                     : updateProgress?.stage === 'installing' ||
                       updateProgress?.stage === 'restarting'
                     ? '正在安装…'
-                    : '一键下载安装'}
+                    : updateInfo.downloadUrl
+                    ? '一键下载安装'
+                    : '前往发布页'}
                 </span>
               </button>
             )}
