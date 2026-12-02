@@ -1,6 +1,7 @@
 import { ChevronDown, FileText, Languages, Reply, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { TONE_META } from '../constants/presets';
+import { getToneMeta } from '../i18n';
+import { useI18n } from '../i18n/I18nProvider';
 import type { ToneKey } from '../types';
 
 const TONE_ORDER: ToneKey[] = ['natural', 'polite', 'formal', 'concise'];
@@ -25,6 +26,7 @@ export function CapsuleBar({
   onMenuOpenChange,
 }: CapsuleBarProps) {
   const [toneMenuOpen, setToneMenuOpen] = useState(false);
+  const { locale, t } = useI18n();
 
   const setOpen = (next: boolean) => {
     setToneMenuOpen(next);
@@ -65,23 +67,23 @@ export function CapsuleBar({
   return (
     <div className="flex flex-col items-center">
       {/* Minimalist Frosted Capsule Pill */}
-      <div className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white/95 px-1.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] backdrop-blur-xl">
+      <div className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white/95 px-1.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] backdrop-blur-xl dark:border-white/[0.12] dark:bg-[#1E1E22]/95 dark:shadow-[0_12px_32px_rgba(0,0,0,0.55),0_2px_8px_rgba(0,0,0,0.35)]">
         <div
           onMouseEnter={() => setOpen(true)}
           className={`inline-flex items-center rounded-full transition-all ${
             toneMenuOpen
-              ? 'bg-[#1D1D1F] text-white shadow-sm'
-              : 'text-[#1D1D1F] hover:bg-black/[0.06]'
+              ? 'bg-[#1D1D1F] text-white shadow-sm dark:bg-[#F4F4F5] dark:text-[#111113]'
+              : 'text-[#1D1D1F] hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]'
           }`}
         >
           <button
             type="button"
             onClick={() => onSelectTone(recommendedTone)}
-            title="使用推荐口吻润色 (按 1–4 切换口吻)"
-            className="inline-flex items-center gap-1.5 rounded-l-full py-1.5 pl-3.5 pr-1.5 text-[13px] font-medium"
+            title={t('capsule.polishTitle')}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-full py-1.5 pl-3 pr-1.5 text-[12.5px] font-medium"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>润色</span>
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('mode.polish')}</span>
           </button>
           <button
             type="button"
@@ -89,12 +91,14 @@ export function CapsuleBar({
               e.stopPropagation();
               setOpen(!toneMenuOpen);
             }}
-            aria-label="选择润色口吻"
+            aria-label={t('capsule.selectToneAria')}
             aria-expanded={toneMenuOpen}
             aria-haspopup="menu"
-            title="选择润色口吻 (1–4 / ↓)"
+            title={t('capsule.selectToneTitle')}
             className={`inline-flex items-center justify-center rounded-r-full py-1.5 pl-1 pr-2.5 transition ${
-              toneMenuOpen ? 'hover:bg-white/15' : 'hover:bg-black/[0.06]'
+              toneMenuOpen
+                ? 'hover:bg-white/15 dark:hover:bg-black/10'
+                : 'hover:bg-black/[0.06] dark:hover:bg-white/[0.1]'
             }`}
           >
             <ChevronDown
@@ -105,53 +109,53 @@ export function CapsuleBar({
           </button>
         </div>
 
-        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
+        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08] dark:bg-white/[0.1]" />
 
         <button
           type="button"
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectTranslate}
-          title="中英互译 (T)"
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
+          title={t('capsule.translateTitle')}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
         >
-          <Languages className="h-3.5 w-3.5 text-[#6E6E73]" />
-          <span>翻译</span>
+          <Languages className="h-3.5 w-3.5 shrink-0 text-[#6E6E73] dark:text-[#A1A1AA]" />
+          <span>{t('mode.translate')}</span>
         </button>
 
-        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
+        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08] dark:bg-white/[0.1]" />
 
         <button
           type="button"
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectReply}
-          title="语境快回 (R)"
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
+          title={t('capsule.replyTitle')}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
         >
-          <Reply className="h-3.5 w-3.5 text-[#0071E3]" />
-          <span>快回</span>
+          <Reply className="h-3.5 w-3.5 shrink-0 text-[#0071E3] dark:text-[#0A84FF]" />
+          <span>{t('mode.reply')}</span>
         </button>
 
-        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
+        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08] dark:bg-white/[0.1]" />
 
         <button
           type="button"
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectSummarize}
-          title="长文总结 (S)"
-          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06]"
+          title={t('capsule.summarizeTitle')}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
         >
-          <FileText className="h-3.5 w-3.5 text-[#6E6E73]" />
-          <span>总结</span>
+          <FileText className="h-3.5 w-3.5 shrink-0 text-[#6E6E73] dark:text-[#A1A1AA]" />
+          <span>{t('mode.summarize')}</span>
         </button>
 
-        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08]" />
+        <span className="mx-0.5 h-4 w-[1px] bg-black/[0.08] dark:bg-white/[0.1]" />
 
         <button
           type="button"
           onClick={onClose}
-          title="关闭 (Esc)"
-          aria-label="关闭浮窗"
-          className="rounded-full p-1.5 text-[#86868B] transition hover:bg-black/[0.06] hover:text-[#1D1D1F]"
+          title={t('capsule.closeTitle')}
+          aria-label={t('capsule.closeAria')}
+          className="rounded-full p-1.5 text-[#86868B] transition hover:bg-black/[0.06] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.1] dark:hover:text-[#F4F4F5]"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -159,9 +163,13 @@ export function CapsuleBar({
 
       {/* 4-Tone Submenu */}
       {toneMenuOpen && (
-        <div role="menu" aria-label="润色口吻选项" className="apple-popover mt-2 w-[312px] overflow-hidden rounded-2xl p-1.5">
+        <div
+          role="menu"
+          aria-label={t('capsule.toneMenuAria')}
+          className="apple-popover mt-2 w-[320px] overflow-hidden rounded-2xl p-1.5"
+        >
           {TONE_ORDER.map((tone) => {
-            const meta = TONE_META[tone];
+            const meta = getToneMeta(locale, tone);
             const isRec = tone === recommendedTone;
             return (
               <button
@@ -173,19 +181,21 @@ export function CapsuleBar({
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[13px] font-semibold tracking-tight text-[#1D1D1F] group-hover:text-white">
+                    <span className="text-[13px] font-semibold tracking-tight text-[#1D1D1F] group-hover:text-white dark:text-[#F4F4F5]">
                       {meta.label}
                     </span>
-                    <span className="text-[12px] text-[#6E6E73] group-hover:text-white/85">
-                      {meta.zh}
-                    </span>
+                    {meta.showSubLabel && (
+                      <span className="text-[12px] text-[#6E6E73] group-hover:text-white/85 dark:text-[#A1A1AA]">
+                        {meta.localizedLabel}
+                      </span>
+                    )}
                     {isRec && (
-                      <span className="rounded-full bg-[#0071E3]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#0071E3] group-hover:bg-white/20 group-hover:text-white">
-                        推荐
+                      <span className="rounded-full bg-[#0071E3]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#0071E3] group-hover:bg-white/20 group-hover:text-white dark:bg-[#0A84FF]/20 dark:text-[#60A5FA]">
+                        {t('capsule.recommended')}
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#86868B] group-hover:text-white/75">
+                  <div className="mt-0.5 text-[11px] text-[#86868B] group-hover:text-white/75 dark:text-[#A1A1AA]">
                     {meta.desc}
                   </div>
                 </div>

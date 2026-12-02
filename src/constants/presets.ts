@@ -286,6 +286,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   privacyMaskingDefaultMigrated: true,
   demoMode: true,
   proxyUrl: '',
+  language: 'zh-CN',
+  theme: 'system',
 };
 
 export const SAMPLE_POLISH_INPUT =

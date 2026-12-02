@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.0 (2026-12-02)
+
+**English**
+- **Added**: Full multilingual support for **Simplified Chinese (`zh-CN`)**, **English (`en`)**, **Japanese (`ja`)**, and **Korean (`ko`)** with a compact language switcher right on the main header bar and a synchronized selector in Settings. Switching language instantly updates the workspace, floating selection capsule/popover, native Electron menus (tray, macOS app menu, context menu), static samples, and AI outputs (tips, explanations, summaries, reviews, and default translation target language) while strictly keeping same-language polishing intact.
+- **Added**: Complete 3-way **Dark Mode** (`System` / `Light` / `Dark`) with a quick theme switcher on the main header and synchronized segmented control in Settings, updating Tailwind dark tokens, frosted glass surfaces, diff highlights, popover windows, Electron `nativeTheme.themeSource`, and native window `backgroundColor` without flicker.
+- **Testing**: Added `tests/features/i18n-and-theme.test.tsx` and expanded `tests/e2e/electron-e2e.cjs` to verify zero header overlap and zero horizontal overflow across all 4 languages plus dark/light computed surfaces at both `1020×740` and `820×600`.
+
+**中文**
+- **新增**：完整多语言支持，覆盖 **简体中文**、**English（英语）**、**日本語（日语）** 与 **한국어（韩语）**，可在主界面顶栏右侧一键自由切换（并与设置页同步）。切换后实时同步主工作台、划词悬浮胶囊/面板、系统托盘与右键菜单、内置示例以及 AI 辅助输出（润色批注、纠错解析、长文总结、复盘报告及翻译默认目标语），同时严格保持“同语种润色”核心原则不变。
+- **新增**：三态 **深色模式**（跟随系统 / 浅色 / 深色），支持在主界面顶栏与设置面板快捷切换，全面适配暗色画布、磨砂玻璃卡片、Diff 差异高亮、悬浮窗以及 Electron `nativeTheme` 与原生窗口底色，切换与启动均无白屏闪烁。
+- **测试**：新增 `tests/features/i18n-and-theme.test.tsx` 功能测试，并在 `tests/e2e/electron-e2e.cjs` 中加入 4 语种布局防重叠/防溢出校验及深浅色计算样式校验（覆盖 `1020×740` 与 `820×600` 视口）。
+
 ## v0.3.21 (2026-12-02)
 
 **English**

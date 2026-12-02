@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useI18n } from '../i18n/I18nProvider';
 
 interface WoodpeckerLogoProps {
   size?: number;
@@ -10,6 +11,7 @@ const WOODPECKER_PATH =
 
 export function WoodpeckerLogo({ size = 26, className = '' }: WoodpeckerLogoProps) {
   const [peckCount, setPeckCount] = useState(0);
+  const { t } = useI18n();
 
   const triggerPeck = () => {
     setPeckCount((count) => count + 1);
@@ -21,8 +23,8 @@ export function WoodpeckerLogo({ size = 26, className = '' }: WoodpeckerLogoProp
       onClick={triggerPeck}
       onMouseEnter={triggerPeck}
       aria-label="Hone Woodpecker Logo"
-      title="点我啄两下"
-      className={`app-no-drag inline-flex cursor-pointer items-center justify-center rounded-md p-0.5 text-[#18181B] transition hover:opacity-85 ${className}`}
+      title={t('header.logoTitle')}
+      className={`app-no-drag inline-flex cursor-pointer items-center justify-center rounded-md p-0.5 text-[#18181B] transition hover:opacity-85 dark:text-[#F4F4F5] ${className}`}
     >
       <svg
         width={size}

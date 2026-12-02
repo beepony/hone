@@ -14,6 +14,19 @@ export type ToneKey = 'natural' | 'polite' | 'formal' | 'concise';
 
 export type PopoverMode = 'polish' | 'reply' | 'summarize' | 'translate';
 
+export type AppLocale = 'zh-CN' | 'en' | 'ja' | 'ko';
+
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+export type TranslationDirection =
+  | 'en_to_zh'
+  | 'zh_to_en'
+  | 'en_to_ja'
+  | 'ja_to_en'
+  | 'en_to_ko'
+  | 'ko_to_en'
+  | 'auto_to_en';
+
 export interface ProviderConfig {
   id: string;
   name: string;
@@ -85,7 +98,7 @@ export type StreamChunkEvent =
   | {
       requestId: string;
       mode: 'translate';
-      detectedDirection?: 'en_to_zh' | 'zh_to_en';
+      detectedDirection?: TranslationDirection;
       translatedText: string;
     }
   | {
@@ -123,7 +136,7 @@ export interface SummarizeResult {
 
 export interface TranslateResult {
   translatedText: string;
-  detectedDirection: 'en_to_zh' | 'zh_to_en';
+  detectedDirection: TranslationDirection;
   modelUsed: string;
 }
 
@@ -170,6 +183,8 @@ export interface AppSettings {
   privacyMaskingDefaultMigrated?: boolean;
   demoMode: boolean;
   proxyUrl: string;
+  language: AppLocale;
+  theme: ThemeMode;
 }
 
 export interface PersistedState {

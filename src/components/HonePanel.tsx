@@ -23,13 +23,17 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   SAMPLE_POLISH_INPUT,
-  SAMPLE_POLISH_RESULT,
-  SAMPLE_POLISH_EXPLANATIONS,
-  ISSUE_TAG_LABELS,
-  QUICK_REPLY_INTENT_PRESETS,
-  TONE_META,
   formatPrimaryShortcut,
 } from '../constants/presets';
+import {
+  getDirectionLabel,
+  getIssueTagLabel,
+  getLocalizedSampleExplanations,
+  getLocalizedSamplePolish,
+  getQuickReplyPresets,
+  getToneMeta,
+} from '../i18n';
+import { useI18n } from '../i18n/I18nProvider';
 import { honeBridge } from '../services/bridge';
 import type {
   ExplanationResult,
@@ -40,6 +44,7 @@ import type {
   SummarizeResult,
   ToneKey,
   TranslateResult,
+  TranslationDirection,
 } from '../types';
 import { DiffView } from './DiffView';
 import { CapsuleBar } from './CapsuleBar';
@@ -67,11 +72,13 @@ export function HonePanel({
   onRecordSaved,
   onOpenSettings,
 }: HonePanelProps) {
+  const { locale, t } = useI18n();
   const [mode, setMode] = useState<PopoverMode>(initialMode);
   const [popoverStage, setPopoverStage] = useState<'capsule' | 'expanded'>(
     variant === 'popover' ? 'capsule' : 'expanded'
   );
   const useStaticSample = variant === 'playground' && !initialText;
+  const showingStaticSampleRef = useRef<boolean>(useStaticSample);
   const [inputText, setInputText] = useState<string>(
     useStaticSample ? SAMPLE_POLISH_INPUT : initialText
   );
@@ -81,8 +88,8 @@ export function HonePanel({
 
   const [polishLoading, setPolishLoading] = useState(false);
   const [loadingTone, setLoadingTone] = useState<ToneKey | null>(null);
-  const [polishResult, setPolishResult] = useState<PolishResult | null>(
-    useStaticSample ? SAMPLE_POLISH_RESULT : null
+  const [polishResult, setPolishResult] = useState<PolishResult | null>(() =>
+    useStaticSample ? getLocalizedSamplePolish(locale) : null
   );
   const [polishedSourceText, setPolishedSourceText] = useState<string>(
     useStaticSample ? SAMPLE_POLISH_INPUT : ''
@@ -100,8 +107,14 @@ export function HonePanel({
   const [explainOpen, setExplainOpen] = useState(false);
   const [explainLoading, setExplainLoading] = useState(false);
   const [explanationMap, setExplanationMap] = useState<Partial<Record<ToneKey, ExplanationResult>>>(
-    () => (useStaticSample ? { ...SAMPLE_POLISH_EXPLANATIONS } : {})
+    () => (useStaticSample ? { ...getLocalizedSampleExplanations(locale) } : {})
   );
+
+  useEffect(() => {
+    if (!showingStaticSampleRef.current) return;
+    setPolishResult(getLocalizedSamplePolish(locale));
+    setExplanationMap({ ...getLocalizedSampleExplanations(locale) });
+  }, [locale]);
 
   const [summarizeLoading, setSummarizeLoading] = useState(false);
   const [summarizeResult, setSummarizeResult] = useState<SummarizeResult | null>(null);
@@ -114,7 +127,7 @@ export function HonePanel({
   const [translateLoading, setTranslateLoading] = useState(false);
   const [translateResult, setTranslateResult] = useState<TranslateResult | null>(null);
   const [translateStream, setTranslateStream] = useState<{
-    detectedDirection?: 'en_to_zh' | 'zh_to_en';
+    detectedDirection?: TranslationDirection;
     translatedText: string;
   } | null>(null);
 
@@ -228,11 +241,18 @@ export function HonePanel({
     return replyResult.variants.find((v) => v.tone === selectedReplyTone) || null;
   }, [replyResult, selectedReplyTone]);
 
-  const formatSummarizeText = useCallback((res: SummarizeResult) => {
-    return `【核心结论】\n${res.tldr}\n\n【关键要点】\n${res.keyPoints
-      .map((p) => `- ${p}`)
-      .join('\n')}\n\n【行动项】\n${res.actionItems.map((a) => `- ${a}`).join('\n')}`;
-  }, []);
+  const formatSummarizeText = useCallback(
+    (res: SummarizeResult) => {
+      return `${t('panel.summarizeCopyTldr')}\n${res.tldr}\n\n${t('panel.summarizeCopyPoints')}\n${res.keyPoints
+        .map((p) => `- ${p}`)
+        .join('\n')}\n\n${t('panel.summarizeCopyActions')}\n${res.actionItems
+        .map((a) => `- ${a}`)
+        .join('\n')}`;
+    },
+    [t]
+  );
+
+  const quickReplyPresets = useMemo(() => getQuickReplyPresets(locale), [locale]);
 
   const currentRecordSignature = useMemo(() => {
     if (mode === 'polish' && selectedVariant && polishedSourceText) {
@@ -273,6 +293,7 @@ export function HonePanel({
     ) => {
       const trimmed = textToRun.trim();
       if (!trimmed) return;
+      showingStaticSampleRef.current = false;
       const requestId = nextRequestId('polish');
       activePolishTextRef.current = trimmed;
       setErrorMsg(null);
@@ -504,6 +525,7 @@ export function HonePanel({
       const nextStage = payload.stage || (payload.mode === 'polish' ? 'capsule' : 'expanded');
       setPopoverStage(nextStage);
       setMode(payload.mode);
+      showingStaticSampleRef.current = false;
       setPolishResult(null);
       setPolishedSourceText('');
       setReplyResult(null);
@@ -585,7 +607,7 @@ export function HonePanel({
   const handleSaveToCorpus = useCallback(async () => {
     const trimmed = inputText.trim();
     if (currentRecordSignature && savedSignatures[currentRecordSignature]) {
-      showToast('该条内容已在语料库中');
+      showToast(t('panel.toast.alreadySaved'));
       return;
     }
 
@@ -615,7 +637,7 @@ export function HonePanel({
         sourceApp,
         recordType: 'reply',
         originalText: replyIntent.trim()
-          ? `回复意图：${replyIntent.trim()}\n---\n${trimmed}`
+          ? `${t('panel.replyIntentPrefix')}${replyIntent.trim()}\n---\n${trimmed}`
           : trimmed,
         adoptedText: selectedReplyVariant.text,
         adoptedTone: selectedReplyVariant.tone,
@@ -649,10 +671,7 @@ export function HonePanel({
         originalText: trimmed,
         adoptedText: translateResult.translatedText,
         adoptedTone: 'natural',
-        oneLineTip:
-          translateResult.detectedDirection === 'en_to_zh'
-            ? '英文 → 职场中文'
-            : '中文 → 地道职场英文',
+        oneLineTip: getDirectionLabel(locale, translateResult.detectedDirection, true),
         issueTags: [],
         modelUsed: translateResult.modelUsed,
         isStarred: false,
@@ -665,7 +684,7 @@ export function HonePanel({
       setSavedSignatures((prev) => ({ ...prev, [currentRecordSignature]: true }));
     }
     onRecordSaved?.();
-    showToast('已加入个人语料库');
+    showToast(t('panel.toast.saved'));
   }, [
     inputText,
     currentRecordSignature,
@@ -684,6 +703,8 @@ export function HonePanel({
     formatSummarizeText,
     translateResult,
     onRecordSaved,
+    locale,
+    t,
   ]);
 
   const handleSelectTone = useCallback(
@@ -725,46 +746,57 @@ export function HonePanel({
       if (variant === 'popover') {
         const res = await honeBridge.replaceText(selectedVariant.text);
         if (res.fallbackCopied) {
-          showToast(`已复制到剪贴板，按 ${formatPrimaryShortcut('V')} 粘贴`);
+          showToast(t('panel.toast.replaceFallback', { shortcut: formatPrimaryShortcut('V') }));
         }
       } else {
         await honeBridge.copyText(selectedVariant.text);
-        showToast('已复制润色结果，并存入历史语料库');
+        showToast(t('panel.toast.copiedPolishAndSaved'));
       }
     } else if (mode === 'reply' && selectedReplyVariant) {
       if (variant === 'popover') {
         const res = await honeBridge.replaceText(selectedReplyVariant.text);
         if (res.fallbackCopied) {
-          showToast(`已复制回复，按 ${formatPrimaryShortcut('V')} 粘贴`);
+          showToast(t('panel.toast.replyFallback', { shortcut: formatPrimaryShortcut('V') }));
         }
       } else {
         await honeBridge.copyText(selectedReplyVariant.text);
-        showToast('已复制回复内容');
+        showToast(t('panel.toast.copiedReply'));
       }
     }
-  }, [mode, persistAdoptedRecord, selectedReplyVariant, selectedVariant, showToast, variant]);
+  }, [mode, persistAdoptedRecord, selectedReplyVariant, selectedVariant, showToast, t, variant]);
 
   const handleCopyOnly = useCallback(async () => {
     if (mode === 'polish' && selectedVariant) {
       await persistAdoptedRecord();
       await honeBridge.copyText(selectedVariant.text);
       flashCopied('polish');
-      showToast('已复制润色结果');
+      showToast(t('panel.toast.copiedPolish'));
     } else if (mode === 'reply' && selectedReplyVariant) {
       await honeBridge.copyText(selectedReplyVariant.text);
       flashCopied('reply');
-      showToast('已复制回复内容');
+      showToast(t('panel.toast.copiedReply'));
     } else if (mode === 'summarize' && summarizeResult) {
       const text = formatSummarizeText(summarizeResult);
       await honeBridge.copyText(text);
       flashCopied('summarize');
-      showToast('已复制结构化总结');
+      showToast(t('panel.toast.copiedSummarize'));
     } else if (mode === 'translate' && translateResult) {
       await honeBridge.copyText(translateResult.translatedText);
       flashCopied('translate');
-      showToast('已复制译文');
+      showToast(t('panel.toast.copiedTranslate'));
     }
-  }, [flashCopied, formatSummarizeText, mode, persistAdoptedRecord, selectedReplyVariant, selectedVariant, showToast, summarizeResult, translateResult]);
+  }, [
+    flashCopied,
+    formatSummarizeText,
+    mode,
+    persistAdoptedRecord,
+    selectedReplyVariant,
+    selectedVariant,
+    showToast,
+    summarizeResult,
+    t,
+    translateResult,
+  ]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -859,7 +891,7 @@ export function HonePanel({
   const handlePasteFromClipboard = async () => {
     const text = (await honeBridge.readClipboard()).trim();
     if (!text) {
-      setToast('剪贴板暂无文本');
+      setToast(t('panel.clipboardEmpty'));
       window.setTimeout(() => setToast(null), 1800);
       return;
     }
@@ -885,7 +917,7 @@ export function HonePanel({
           onSelectTranslate={() => handleCapsuleSelectMode('translate')}
           onClose={() => void honeBridge.hidePopover()}
           onMenuOpenChange={(open) =>
-            void honeBridge.resizePopover(436, open ? 298 : 68)
+            void honeBridge.resizePopover(484, open ? 298 : 68)
           }
         />
       </div>
@@ -913,21 +945,21 @@ export function HonePanel({
       <div
         className={`flex items-center justify-between ${
           variant === 'popover'
-            ? 'app-drag border-b border-black/[0.06] px-4 py-3'
+            ? 'app-drag border-b border-black/[0.06] px-4 py-3 dark:border-white/[0.08]'
             : 'px-1 pb-3'
         }`}
       >
         {/* Apple Segmented Control */}
         <div
           data-testid="mode-segmented-control"
-          className="app-no-drag inline-flex rounded-xl bg-black/[0.05] p-0.5"
+          className="app-no-drag inline-flex rounded-xl bg-black/[0.05] p-0.5 dark:bg-white/[0.08]"
         >
           {(
             [
-              { key: 'polish', label: '润色', icon: Sparkles },
-              { key: 'translate', label: '翻译', icon: Languages },
-              { key: 'reply', label: '快回', icon: Reply },
-              { key: 'summarize', label: '总结', icon: FileText },
+              { key: 'polish', label: t('mode.polish'), icon: Sparkles },
+              { key: 'translate', label: t('mode.translate'), icon: Languages },
+              { key: 'reply', label: t('mode.reply'), icon: Reply },
+              { key: 'summarize', label: t('mode.summarize'), icon: FileText },
             ] as const
           ).map(({ key, label, icon: Icon }) => {
             const active = mode === key;
@@ -936,10 +968,10 @@ export function HonePanel({
                 key={key}
                 type="button"
                 onClick={() => handleSwitchMode(key)}
-                className={`flex items-center gap-1.5 rounded-[10px] px-3 py-1 text-[12.5px] font-medium transition-all ${
+                className={`flex items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 py-1 text-[12.5px] font-medium transition-all ${
                   active
-                    ? 'bg-white text-[#1D1D1F] shadow-sm'
-                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                    ? 'bg-white text-[#1D1D1F] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
+                    : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F7]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -951,33 +983,34 @@ export function HonePanel({
 
         {/* Right Utility Controls */}
         <div className="app-no-drag flex items-center gap-2">
-          <span className="rounded-full bg-black/[0.045] px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73]">
+          <span className="rounded-full bg-black/[0.045] px-2.5 py-0.5 text-[11px] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA]">
             {sourceApp}
           </span>
           {mode === 'polish' && (
             <button
               type="button"
               onClick={() => setSkipHistory((v) => !v)}
-              title="本次不计入个人历史语料库"
-              className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition ${
+              title={t('panel.skipHistoryTitle')}
+              className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-medium transition ${
                 skipHistory
-                  ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
-                  : 'text-[#86868B] hover:bg-black/[0.05] hover:text-[#1D1D1F]'
+                  ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
+                  : 'text-[#86868B] hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
               }`}
             >
               <EyeOff className="h-3 w-3" />
-              <span>{skipHistory ? '不记录' : '隐私'}</span>
+              <span>{skipHistory ? t('panel.skipHistoryOn') : t('panel.skipHistoryOff')}</span>
             </button>
           )}
           <button
             type="button"
+            data-testid="panel-settings-btn"
             onClick={() =>
               variant === 'popover'
                 ? void honeBridge.openDashboard('settings')
                 : onOpenSettings?.()
             }
-            className="rounded-lg p-1.5 text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F]"
-            title="模型与设置"
+            className="rounded-lg p-1.5 text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+            title={t('panel.settingsTitle')}
           >
             <Settings2 className="h-3.5 w-3.5" />
           </button>
@@ -985,9 +1018,9 @@ export function HonePanel({
             <button
               type="button"
               onClick={() => void honeBridge.hidePopover()}
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.045] text-[#6E6E73] transition hover:bg-black/[0.1] hover:text-[#1D1D1F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40"
-              title="关闭 (Esc)"
-              aria-label="关闭窗口"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.045] text-[#6E6E73] transition hover:bg-black/[0.1] hover:text-[#1D1D1F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 dark:bg-white/[0.08] dark:text-[#A1A1AA] dark:hover:bg-white/[0.16] dark:hover:text-[#F5F5F7]"
+              title={t('panel.closeWindowTitle')}
+              aria-label={t('panel.closeWindowAria')}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -1008,17 +1041,17 @@ export function HonePanel({
           data-testid="draft-input-card"
           className={`transition ${
             variant === 'popover'
-              ? 'rounded-2xl border border-black/[0.065] bg-white/95 px-3.5 py-3 focus-within:border-[#0071E3]/40'
-              : 'flex h-[clamp(164px,22vh,220px)] shrink-0 flex-col rounded-2xl border border-black/[0.06] bg-white/80 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-black/[0.15] focus-within:bg-white'
+              ? 'rounded-2xl border border-black/[0.065] bg-white/95 px-3.5 py-3 focus-within:border-[#0071E3]/40 dark:border-white/[0.09] dark:bg-[#1C1C1E]/95 dark:focus-within:border-[#0A84FF]/55'
+              : 'flex h-[clamp(164px,22vh,220px)] shrink-0 flex-col rounded-2xl border border-black/[0.06] bg-white/80 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-black/[0.15] focus-within:bg-white dark:border-white/[0.08] dark:bg-[#1C1C1E]/88 dark:focus-within:border-white/[0.18] dark:focus-within:bg-[#1E1E22]'
           }`}
         >
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[11px] font-medium tracking-wide text-[#86868B] uppercase">
+            <span className="text-[11px] font-medium tracking-wide text-[#86868B] uppercase dark:text-[#A1A1AA]">
               {mode === 'polish'
-                ? '原文草稿'
+                ? t('panel.draftLabel.polish')
                 : mode === 'reply'
-                ? '对方消息 / 语境'
-                : '原文内容'}
+                ? t('panel.draftLabel.reply')
+                : t('panel.draftLabel.default')}
             </span>
             <div className="flex items-center gap-1.5">
               {mode !== 'reply' && (
@@ -1026,7 +1059,7 @@ export function HonePanel({
                   type="button"
                   disabled={isLoading || !inputText.trim()}
                   onClick={() => runCurrentMode(mode)}
-                  className="inline-flex items-center gap-1 rounded-full bg-[#1D1D1F] px-3 py-1 text-[11.5px] font-medium text-white transition hover:bg-black disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#1D1D1F] px-3 py-1 text-[11.5px] font-medium text-white transition hover:bg-black disabled:opacity-40 dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white"
                 >
                   {isLoading ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -1034,7 +1067,11 @@ export function HonePanel({
                     <Wand2 className="h-3 w-3" />
                   )}
                   <span>
-                    {mode === 'polish' ? '润色' : mode === 'summarize' ? '总结' : '翻译'}
+                    {mode === 'polish'
+                      ? t('mode.polish')
+                      : mode === 'summarize'
+                      ? t('mode.summarize')
+                      : t('mode.translate')}
                   </span>
                 </button>
               )}
@@ -1053,12 +1090,12 @@ export function HonePanel({
             rows={variant === 'popover' ? 2 : 3}
             placeholder={
               mode === 'polish'
-                ? '输入或粘贴需要润色的原文…'
+                ? t('panel.placeholder.polish')
                 : mode === 'reply'
-                ? '粘贴对方发来的英文邮件或消息（可留空，仅填下方回复意图）…'
-                : '输入或粘贴需要总结或翻译的原文…'
+                ? t('panel.placeholder.reply')
+                : t('panel.placeholder.default')
             }
-            className={`w-full resize-none bg-transparent leading-[1.65] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none ${
+            className={`w-full resize-none bg-transparent leading-[1.65] text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none dark:text-[#F5F5F7] dark:placeholder:text-[#71717A] ${
               variant === 'popover' ? 'text-[13.5px]' : 'min-h-0 flex-1 text-[15px]'
             }`}
           />
@@ -1068,22 +1105,22 @@ export function HonePanel({
                 <button
                   type="button"
                   onClick={handleClearInput}
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-[#71717A] transition hover:bg-black/[0.045] hover:text-[#18181B]"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-[#71717A] transition hover:bg-black/[0.045] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
                 >
                   <Trash2 className="h-3 w-3" />
-                  <span>清空</span>
+                  <span>{t('panel.clear')}</span>
                 </button>
               ) : (
                 clearedDraft && (
-                  <div className="inline-flex items-center gap-2 text-[11.5px] text-[#86868B]">
-                    <span>已清空</span>
+                  <div className="inline-flex items-center gap-2 text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
+                    <span>{t('panel.cleared')}</span>
                     <button
                       type="button"
                       onClick={handleUndoClearInput}
-                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.08]"
+                      className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.08] dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/15"
                     >
                       <RotateCcw className="h-3 w-3" />
-                      <span>撤销</span>
+                      <span>{t('panel.undo')}</span>
                     </button>
                   </div>
                 )
@@ -1096,20 +1133,22 @@ export function HonePanel({
           <div
             className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-[12px] ${
               captureError === 'accessibility'
-                ? 'border-amber-200 bg-amber-50/90 text-amber-900'
-                : 'border-black/[0.06] bg-black/[0.025] text-[#52525B]'
+                ? 'border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-200'
+                : 'border-black/[0.06] bg-black/[0.025] text-[#52525B] dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-[#D4D4D8]'
             }`}
           >
             <div className="flex min-w-0 flex-1 items-start gap-2">
               <ShieldAlert
                 className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                  captureError === 'accessibility' ? 'text-amber-600' : 'text-[#86868B]'
+                  captureError === 'accessibility'
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-[#86868B] dark:text-[#A1A1AA]'
                 }`}
               />
               <span className="leading-relaxed">
                 {captureError === 'accessibility'
-                  ? '未能自动读取选中文本：macOS「辅助功能」权限未生效（更新版本后请在系统设置中先取消再重新勾选 Hone）。'
-                  : '未读取到选中文本，可先复制后再粘贴，或直接在上方输入。'}
+                  ? t('panel.captureErr.accessibility')
+                  : t('panel.captureErr.empty')}
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
@@ -1119,24 +1158,24 @@ export function HonePanel({
                   onClick={() => void honeBridge.openAccessibilitySettings()}
                   className="rounded-full bg-amber-600 px-2.5 py-1 text-[11.5px] font-medium text-white transition hover:bg-amber-700"
                 >
-                  打开辅助功能设置
+                  {t('panel.openAccessibility')}
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => void handlePasteFromClipboard()}
-                className="inline-flex items-center gap-1 rounded-full border border-black/[0.1] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.04]"
+                className="inline-flex items-center gap-1 rounded-full border border-black/[0.1] bg-white px-2.5 py-1 text-[11.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.04] dark:border-white/[0.14] dark:bg-[#2C2C30] dark:text-[#F5F5F7] dark:hover:bg-[#3A3A40]"
               >
                 <ClipboardPaste className="h-3 w-3" />
-                <span>粘贴剪贴板</span>
+                <span>{t('panel.pasteClipboard')}</span>
               </button>
             </div>
           </div>
         )}
 
         {errorMsg && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] text-rose-700">
-            请求失败：{errorMsg}
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300">
+            {t('panel.requestFailed', { error: errorMsg })}
           </div>
         )}
 
@@ -1160,10 +1199,10 @@ export function HonePanel({
                 {/* Full-width Slim 4-Tone Segmented Control — aligned with output card edges */}
                 <div
                   data-testid="polish-tone-bar"
-                  className="grid w-full shrink-0 grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1"
+                  className="grid w-full shrink-0 grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1 dark:bg-white/[0.08]"
                 >
                   {TONE_ORDER.map((toneKey) => {
-                    const meta = TONE_META[toneKey];
+                    const meta = getToneMeta(locale, toneKey);
                     const active = selectedTone === toneKey;
                     const isGenerated = Boolean(
                       polishResult?.variants.some((v) => v.tone === toneKey)
@@ -1176,25 +1215,29 @@ export function HonePanel({
                         onClick={() => handleSelectTone(toneKey)}
                         className={`flex items-center justify-between rounded-[10px] px-3.5 py-2 text-[12.5px] font-medium transition-all ${
                           active
-                            ? 'bg-white text-[#18181B] shadow-sm'
+                            ? 'bg-white text-[#18181B] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
                             : isGenerated
-                            ? 'text-[#3F3F46] hover:bg-white/55 hover:text-[#18181B]'
-                            : 'text-[#71717A] hover:bg-white/45 hover:text-[#18181B]'
+                            ? 'text-[#3F3F46] hover:bg-white/55 hover:text-[#18181B] dark:text-[#D4D4D8] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
+                            : 'text-[#71717A] hover:bg-white/45 hover:text-[#18181B] dark:text-[#8E8E93] dark:hover:bg-white/[0.06] dark:hover:text-[#F5F5F7]'
                         }`}
                       >
                         <span className="flex items-center gap-1.5 truncate">
                           <span className="font-semibold tracking-tight">{meta.label}</span>
-                          <span
-                            className={`text-[11.5px] font-normal ${
-                              active ? 'text-[#52525B]' : 'text-[#71717A]'
-                            }`}
-                          >
-                            {meta.zh.slice(0, 2)}
-                          </span>
+                          {meta.showSubLabel && (
+                            <span
+                              className={`text-[11.5px] font-normal ${
+                                active
+                                  ? 'text-[#52525B] dark:text-[#D4D4D8]'
+                                  : 'text-[#71717A] dark:text-[#8E8E93]'
+                              }`}
+                            >
+                              {meta.shortLabel}
+                            </span>
+                          )}
                           {isRecommended && (
                             <span
                               className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]"
-                              title="当前应用推荐口吻"
+                              title={t('panel.recommendedToneTitle')}
                             />
                           )}
                         </span>
@@ -1207,22 +1250,23 @@ export function HonePanel({
                 {polishLoading && (
                   polishStreamText ? (
                     <div
-                      className={`apple-card rounded-2xl bg-white ${
+                      className={`apple-card rounded-2xl bg-white dark:bg-[#1C1C1E] ${
                         variant === 'popover' ? 'p-4' : 'flex flex-1 flex-col p-6'
                       }`}
                     >
                       <div className="mb-3 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F]">
+                        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                           <Loader2 className="h-3 w-3 animate-spin text-[#0071E3]" />
                           <span>
-                            {TONE_META[loadingTone || selectedTone].label} ·{' '}
-                            {TONE_META[loadingTone || selectedTone].zh}
+                            {getToneMeta(locale, loadingTone || selectedTone).heading}
                           </span>
                         </span>
-                        <span className="text-[11px] text-[#0071E3]">流式生成中…</span>
+                        <span className="text-[11px] text-[#0071E3] dark:text-[#3898FF]">
+                          {t('panel.streaming')}
+                        </span>
                       </div>
                       <p
-                        className={`whitespace-pre-wrap text-[#18181B] ${
+                        className={`whitespace-pre-wrap text-[#18181B] dark:text-[#F5F5F7] ${
                           variant === 'popover'
                             ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
                             : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
@@ -1234,12 +1278,16 @@ export function HonePanel({
                     </div>
                   ) : (
                     <div
-                      className={`flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73] ${
+                      className={`flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA] ${
                         variant === 'popover' ? '' : 'flex-1'
                       }`}
                     >
                       <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
-                      <span>正在实时生成「{TONE_META[loadingTone || selectedTone].zh}」口吻…</span>
+                      <span>
+                        {t('panel.generatingTone', {
+                          tone: getToneMeta(locale, loadingTone || selectedTone).localizedLabel,
+                        })}
+                      </span>
                     </div>
                   )
                 )}
@@ -1256,20 +1304,19 @@ export function HonePanel({
                   >
                     {/* Polished Text Output Card (Result + Secondary Refinement + Copy) */}
                     <div
-                      className={`apple-card rounded-2xl bg-white ${
+                      className={`apple-card rounded-2xl bg-white dark:bg-[#1C1C1E] ${
                         variant === 'popover' ? 'p-4' : 'flex flex-1 flex-col p-6'
                       }`}
                     >
                       <div className="mb-3 flex items-center justify-between gap-2">
-                        <span className="text-[12px] font-semibold text-[#1D1D1F]">
-                          {TONE_META[selectedVariant.tone].label} ·{' '}
-                          {TONE_META[selectedVariant.tone].zh}
+                        <span className="text-[12px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          {getToneMeta(locale, selectedVariant.tone).heading}
                         </span>
 
                         {isPolishUnchanged ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/80">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30">
                             <Check className="h-3 w-3" />
-                            <span>无需润色 · 原文已很自然</span>
+                            <span>{t('panel.unchangedBadge')}</span>
                           </span>
                         ) : (
                           <button
@@ -1277,12 +1324,12 @@ export function HonePanel({
                             onClick={() => setShowDiff((v) => !v)}
                             className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                               showDiff
-                                ? 'bg-[#0071E3]/10 text-[#0071E3]'
-                                : 'bg-black/[0.04] text-[#6E6E73] hover:text-[#1D1D1F]'
+                                ? 'bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]'
+                                : 'bg-black/[0.04] text-[#6E6E73] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F7]'
                             }`}
                           >
                             <ArrowRightLeft className="h-3 w-3" />
-                            <span>对比差异</span>
+                            <span>{t('panel.diffToggle')}</span>
                           </button>
                         )}
                       </div>
@@ -1300,7 +1347,7 @@ export function HonePanel({
                           />
                         ) : (
                           <p
-                            className={`whitespace-pre-wrap text-[#18181B] ${
+                            className={`whitespace-pre-wrap text-[#18181B] dark:text-[#F5F5F7] ${
                               variant === 'popover'
                                 ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
                                 : 'text-[16.5px] leading-[1.75] tracking-[-0.01em]'
@@ -1312,10 +1359,10 @@ export function HonePanel({
                       </div>
 
                       {/* Secondary Refinement & Copy Row */}
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3 dark:border-white/[0.08]">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="mr-0.5 text-[11px] font-medium text-[#71717A]">
-                            二次微调
+                          <span className="mr-0.5 text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                            {t('panel.tweakLabel')}
                           </span>
                           <button
                             type="button"
@@ -1329,9 +1376,9 @@ export function HonePanel({
                                 true
                               );
                             }}
-                            className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                            className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7]"
                           >
-                            更短一点
+                            {t('panel.tweakShorter')}
                           </button>
                           <button
                             type="button"
@@ -1345,9 +1392,9 @@ export function HonePanel({
                                 true
                               );
                             }}
-                            className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                            className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7]"
                           >
-                            更委婉一点
+                            {t('panel.tweakSofter')}
                           </button>
                         </div>
 
@@ -1356,38 +1403,38 @@ export function HonePanel({
                           onClick={() => void handleCopyOnly()}
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
                             copiedMode === 'polish'
-                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                              : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                              ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
+                              : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]'
                           }`}
                         >
                           {copiedMode === 'polish' ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                           ) : (
                             <Copy className="h-3.5 w-3.5" />
                           )}
-                          <span>{copiedMode === 'polish' ? '已复制' : '复制'}</span>
+                          <span>{copiedMode === 'polish' ? t('panel.copied') : t('panel.copy')}</span>
                         </button>
                       </div>
                     </div>
 
                     {/* Standalone Polish Analysis & Explanation Card */}
                     <div
-                      className={`apple-card rounded-2xl bg-white ${
+                      className={`apple-card rounded-2xl bg-white dark:bg-[#1C1C1E] ${
                         variant === 'popover' ? 'p-4' : 'px-5 py-4'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1D1D1F]">
-                            <BookOpen className="h-3.5 w-3.5 text-[#0071E3]" />
-                            <span>润色解析</span>
+                          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                            <BookOpen className="h-3.5 w-3.5 text-[#0071E3] dark:text-[#3898FF]" />
+                            <span>{t('panel.analysisTitle')}</span>
                           </span>
                           {polishResult.issueTags.map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full bg-[#F5F5F7] px-2 py-0.5 text-[10.5px] font-medium text-[#6E6E73]"
+                              className="rounded-full bg-[#F5F5F7] px-2 py-0.5 text-[10.5px] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA]"
                             >
-                              {ISSUE_TAG_LABELS[tag] || tag}
+                              {getIssueTagLabel(locale, tag)}
                             </span>
                           ))}
                         </div>
@@ -1397,17 +1444,19 @@ export function HonePanel({
                           onClick={() => void handleToggleExplain()}
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-medium transition ${
                             explainOpen
-                              ? 'bg-[#1D1D1F] text-white'
-                              : 'bg-[#0071E3]/10 text-[#0071E3] hover:bg-[#0071E3]/15'
+                              ? 'bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#111113]'
+                              : 'bg-[#0071E3]/10 text-[#0071E3] hover:bg-[#0071E3]/15 dark:bg-[#0A84FF]/20 dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/30'
                           }`}
                         >
-                          <span>{explainOpen ? '收起润色分析和解释' : '润色分析和解释'}</span>
+                          <span>
+                            {explainOpen ? t('panel.explainOpen') : t('panel.explainClosed')}
+                          </span>
                         </button>
                       </div>
 
                       <div className="mt-2.5 flex items-start gap-2">
                         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
-                        <p className="text-[12.5px] leading-[1.6] text-[#52525B]">
+                        <p className="text-[12.5px] leading-[1.6] text-[#52525B] dark:text-[#D4D4D8]">
                           {selectedVariant.tipZh}
                         </p>
                       </div>
@@ -1439,14 +1488,14 @@ export function HonePanel({
             <div
               className={`transition ${
                 variant === 'popover'
-                  ? 'rounded-2xl border border-[#0071E3]/25 bg-white/95 px-3.5 py-3 focus-within:border-[#0071E3]/50'
-                  : 'rounded-2xl border border-[#0071E3]/20 bg-white/90 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-[#0071E3]/45 focus-within:bg-white'
+                  ? 'rounded-2xl border border-[#0071E3]/25 bg-white/95 px-3.5 py-3 focus-within:border-[#0071E3]/50 dark:border-[#0A84FF]/35 dark:bg-[#1C1C1E]/95 dark:focus-within:border-[#0A84FF]/60'
+                  : 'rounded-2xl border border-[#0071E3]/20 bg-white/90 px-5 py-4 shadow-[0_1px_2px_rgba(0,0,0,0.015)] focus-within:border-[#0071E3]/45 focus-within:bg-white dark:border-[#0A84FF]/30 dark:bg-[#1C1C1E]/90 dark:focus-within:border-[#0A84FF]/55 dark:focus-within:bg-[#1E1E22]'
               }`}
             >
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#0071E3] uppercase">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#0071E3] uppercase dark:text-[#3898FF]">
                   <Reply className="h-3 w-3" />
-                  <span>你的回复意图</span>
+                  <span>{t('panel.replyIntentLabel')}</span>
                 </span>
                 <button
                   type="button"
@@ -1468,7 +1517,7 @@ export function HonePanel({
                   ) : (
                     <SendHorizontal className="h-3 w-3" />
                   )}
-                  <span>生成回复</span>
+                  <span>{t('panel.generateReply')}</span>
                 </button>
               </div>
 
@@ -1493,8 +1542,8 @@ export function HonePanel({
                       }
                     }
                   }}
-                  placeholder="用中文或关键词写下想回的意思，例如：同意方案，但希望推迟到周五上线…（回车生成）"
-                  className={`w-full rounded-xl bg-[#F5F5F7]/85 py-2 pr-8 pl-3 text-[#18181B] placeholder:text-[#9CA3AF] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/20 focus:outline-none ${
+                  placeholder={t('panel.replyIntentPlaceholder')}
+                  className={`w-full rounded-xl bg-[#F5F5F7]/85 py-2 pr-8 pl-3 text-[#18181B] placeholder:text-[#9CA3AF] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/20 focus:outline-none dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A] dark:focus:bg-[#26262B] dark:focus:ring-[#0A84FF]/30 ${
                     variant === 'popover' ? 'text-[13px]' : 'text-[14px]'
                   }`}
                 />
@@ -1509,7 +1558,7 @@ export function HonePanel({
 
               {/* Quick Intent Presets */}
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {QUICK_REPLY_INTENT_PRESETS.map((preset) => (
+                {quickReplyPresets.map((preset) => (
                   <button
                     key={preset.label}
                     type="button"
@@ -1524,7 +1573,7 @@ export function HonePanel({
                         false
                       );
                     }}
-                    className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11.5px] font-medium text-[#52525B] transition hover:bg-[#0071E3]/10 hover:text-[#0071E3]"
+                    className="rounded-full bg-[#F5F5F7] px-2.5 py-1 text-[11.5px] font-medium text-[#52525B] transition hover:bg-[#0071E3]/10 hover:text-[#0071E3] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-[#0A84FF]/20 dark:hover:text-[#3898FF]"
                   >
                     {preset.label}
                   </button>
@@ -1534,9 +1583,9 @@ export function HonePanel({
 
             {/* 4-Tone Segmented Control for Quick Reply */}
             {(replyResult || replyLoading) && (
-              <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1">
+              <div className="grid w-full grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-1 dark:bg-white/[0.08]">
                 {TONE_ORDER.map((toneKey) => {
-                  const meta = TONE_META[toneKey];
+                  const meta = getToneMeta(locale, toneKey);
                   const active = selectedReplyTone === toneKey;
                   const isGenerated = Boolean(
                     replyResult?.variants.some((v) => v.tone === toneKey)
@@ -1549,25 +1598,29 @@ export function HonePanel({
                       onClick={() => handleSelectReplyTone(toneKey)}
                       className={`flex items-center justify-between rounded-[10px] px-3.5 py-2 text-[12.5px] font-medium transition-all ${
                         active
-                          ? 'bg-white text-[#18181B] shadow-sm'
+                          ? 'bg-white text-[#18181B] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
                           : isGenerated
-                          ? 'text-[#3F3F46] hover:bg-white/55 hover:text-[#18181B]'
-                          : 'text-[#71717A] hover:bg-white/45 hover:text-[#18181B]'
+                          ? 'text-[#3F3F46] hover:bg-white/55 hover:text-[#18181B] dark:text-[#D4D4D8] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
+                          : 'text-[#71717A] hover:bg-white/45 hover:text-[#18181B] dark:text-[#8E8E93] dark:hover:bg-white/[0.06] dark:hover:text-[#F5F5F7]'
                       }`}
                     >
                       <span className="flex items-center gap-1.5 truncate">
                         <span className="font-semibold tracking-tight">{meta.label}</span>
-                        <span
-                          className={`text-[11.5px] font-normal ${
-                            active ? 'text-[#52525B]' : 'text-[#71717A]'
-                          }`}
-                        >
-                          {meta.zh.slice(0, 2)}
-                        </span>
+                        {meta.showSubLabel && (
+                          <span
+                            className={`text-[11.5px] font-normal ${
+                              active
+                                ? 'text-[#52525B] dark:text-[#D4D4D8]'
+                                : 'text-[#71717A] dark:text-[#8E8E93]'
+                            }`}
+                          >
+                            {meta.shortLabel}
+                          </span>
+                        )}
                         {isRecommended && (
                           <span
                             className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]"
-                            title="当前应用推荐口吻"
+                            title={t('panel.recommendedToneTitle')}
                           />
                         )}
                       </span>
@@ -1581,22 +1634,23 @@ export function HonePanel({
             {replyLoading && (
               replyStreamText ? (
                 <div
-                  className={`apple-card rounded-2xl bg-white ${
+                  className={`apple-card rounded-2xl bg-white dark:bg-[#1C1C1E] ${
                     variant === 'popover' ? 'p-4' : 'p-6'
                   }`}
                 >
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F]">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                       <Loader2 className="h-3 w-3 animate-spin text-[#0071E3]" />
                       <span>
-                        {TONE_META[replyLoadingTone || selectedReplyTone].label} ·{' '}
-                        {TONE_META[replyLoadingTone || selectedReplyTone].zh}
+                        {getToneMeta(locale, replyLoadingTone || selectedReplyTone).heading}
                       </span>
                     </span>
-                    <span className="text-[11px] text-[#0071E3]">流式生成中…</span>
+                    <span className="text-[11px] text-[#0071E3] dark:text-[#3898FF]">
+                      {t('panel.streaming')}
+                    </span>
                   </div>
                   <p
-                    className={`whitespace-pre-wrap text-[#18181B] ${
+                    className={`whitespace-pre-wrap text-[#18181B] dark:text-[#F5F5F7] ${
                       variant === 'popover'
                         ? 'text-[14.5px] leading-[1.68]'
                         : 'text-[16px] leading-[1.75]'
@@ -1607,10 +1661,12 @@ export function HonePanel({
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-10 text-[13px] text-[#6E6E73]">
+                <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-10 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
                   <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                   <span>
-                    正在结合语境生成「{TONE_META[replyLoadingTone || selectedReplyTone].zh}」回复…
+                    {t('panel.generatingReply', {
+                      tone: getToneMeta(locale, replyLoadingTone || selectedReplyTone).localizedLabel,
+                    })}
                   </span>
                 </div>
               )
@@ -1618,20 +1674,21 @@ export function HonePanel({
 
             {!replyLoading && selectedReplyVariant && (
               <div
-                className={`apple-card rounded-2xl bg-white ${
+                className={`apple-card rounded-2xl bg-white dark:bg-[#1C1C1E] ${
                   variant === 'popover' ? 'p-4' : 'flex flex-1 flex-col p-6'
                 }`}
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-semibold text-[#1D1D1F]">
-                    {TONE_META[selectedReplyVariant.tone].label} ·{' '}
-                    {TONE_META[selectedReplyVariant.tone].zh}
+                  <span className="text-[12px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    {getToneMeta(locale, selectedReplyVariant.tone).heading}
                   </span>
-                  <span className="text-[11px] text-[#86868B]">{replyResult?.modelUsed}</span>
+                  <span className="text-[11px] text-[#86868B] dark:text-[#A1A1AA]">
+                    {replyResult?.modelUsed}
+                  </span>
                 </div>
 
                 <div
-                  className={`whitespace-pre-wrap py-1 text-[#18181B] ${
+                  className={`whitespace-pre-wrap py-1 text-[#18181B] dark:text-[#F5F5F7] ${
                     variant === 'popover'
                       ? 'text-[14.5px] leading-[1.68] tracking-[-0.005em]'
                       : 'text-[16px] leading-[1.75] tracking-[-0.01em]'
@@ -1641,26 +1698,26 @@ export function HonePanel({
                 </div>
 
                 {selectedReplyVariant.tipZh && (
-                  <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#F5F5F7]/80 px-3 py-2">
+                  <div className="mt-3 flex items-start gap-2 rounded-xl bg-[#F5F5F7]/80 px-3 py-2 dark:bg-white/[0.06]">
                     <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
-                    <p className="text-[12px] leading-[1.6] text-[#52525B]">
+                    <p className="text-[12px] leading-[1.6] text-[#52525B] dark:text-[#D4D4D8]">
                       {selectedReplyVariant.tipZh}
                     </p>
                   </div>
                 )}
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.055] pt-3 dark:border-white/[0.08]">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="mr-0.5 text-[11px] font-medium text-[#71717A]">
-                      二次微调
+                    <span className="mr-0.5 text-[11px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                      {t('panel.tweakLabel')}
                     </span>
                     {[
-                      { label: '更短一点', instruction: '更短一点' },
-                      { label: '更委婉一点', instruction: '语气再委婉柔和一点' },
-                      { label: '更直接明确', instruction: '结论先行、更直接明确' },
+                      { label: t('panel.tweakShorter'), instruction: '更短一点' },
+                      { label: t('panel.tweakSofter'), instruction: '语气再委婉柔和一点' },
+                      { label: t('panel.tweakDirect'), instruction: '结论先行、更直接明确' },
                     ].map((item) => (
                       <button
-                        key={item.label}
+                        key={item.instruction}
                         type="button"
                         onClick={() =>
                           void executeQuickReply(
@@ -1672,7 +1729,7 @@ export function HonePanel({
                             true
                           )
                         }
-                        className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F]"
+                        className="rounded-full bg-[#F5F5F7] px-3 py-1.5 text-[12px] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7]"
                       >
                         {item.label}
                       </button>
@@ -1684,16 +1741,16 @@ export function HonePanel({
                     onClick={() => void handleCopyOnly()}
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
                       copiedMode === 'reply'
-                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                        : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                        ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
+                        : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]'
                     }`}
                   >
                     {copiedMode === 'reply' ? (
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    <span>{copiedMode === 'reply' ? '已复制' : '复制'}</span>
+                    <span>{copiedMode === 'reply' ? t('panel.copied') : t('panel.copy')}</span>
                   </button>
                 </div>
               </div>
@@ -1711,39 +1768,39 @@ export function HonePanel({
             }
           >
             {summarizeLoading && !activeSummarize && (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73]">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
-                <span>正在提炼长邮件结论、要点与待办事项…</span>
+                <span>{t('panel.summarizeLoading')}</span>
               </div>
             )}
 
             {!summarizeLoading && !activeSummarize && (
               <div
-                className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[13px] text-[#71717A] ${
+                className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[13px] text-[#71717A] dark:border-white/[0.12] dark:bg-[#1C1C1E]/60 dark:text-[#A1A1AA] ${
                   variant === 'popover' ? '' : 'flex-1'
                 }`}
               >
-                <span>确认原文后，点击上方「总结」按钮提炼核心结论与行动项</span>
+                <span>{t('panel.summarizeEmpty')}</span>
               </div>
             )}
 
             {activeSummarize && (
               <div
-                className={`apple-card space-y-3 rounded-2xl bg-white p-4 ${
+                className={`apple-card space-y-3 rounded-2xl bg-white p-4 dark:bg-[#1C1C1E] ${
                   variant === 'popover' ? '' : 'flex-1'
                 }`}
               >
-                <div className="rounded-2xl border border-[#0071E3]/20 bg-[#0071E3]/[0.04] p-3.5">
-                  <div className="mb-1 flex items-center justify-between text-[11.5px] font-semibold text-[#0071E3]">
-                    <span>一句话结论（TL;DR）</span>
+                <div className="rounded-2xl border border-[#0071E3]/20 bg-[#0071E3]/[0.04] p-3.5 dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/10">
+                  <div className="mb-1 flex items-center justify-between text-[11.5px] font-semibold text-[#0071E3] dark:text-[#3898FF]">
+                    <span>{t('panel.tldrTitle')}</span>
                     {summarizeLoading && (
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium">
                         <Loader2 className="h-3 w-3 animate-spin" />
-                        流式提炼中…
+                        {t('panel.streamingSummarize')}
                       </span>
                     )}
                   </div>
-                  <p className="text-[13.5px] leading-[1.65] text-[#1D1D1F]">
+                  <p className="text-[13.5px] leading-[1.65] text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {activeSummarize.tldr}
                     {summarizeLoading && activeSummarize.keyPoints.length === 0 && (
                       <span className="ml-0.5 inline-block h-[1em] w-[2px] animate-pulse rounded-full bg-[#0071E3] align-middle" />
@@ -1752,9 +1809,11 @@ export function HonePanel({
                 </div>
 
                 {activeSummarize.keyPoints.length > 0 && (
-                  <div className="rounded-2xl border border-black/[0.06] bg-white p-3.5">
-                    <div className="mb-2 text-[12px] font-semibold text-[#1D1D1F]">关键信息要点</div>
-                    <ul className="space-y-1.5 text-[13px] leading-[1.6] text-[#424245]">
+                  <div className="rounded-2xl border border-black/[0.06] bg-white p-3.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                    <div className="mb-2 text-[12px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                      {t('panel.keyPointsTitle')}
+                    </div>
+                    <ul className="space-y-1.5 text-[13px] leading-[1.6] text-[#424245] dark:text-[#D4D4D8]">
                       {activeSummarize.keyPoints.map((pt, i) => (
                         <li key={i} className="flex gap-2">
                           <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
@@ -1766,14 +1825,16 @@ export function HonePanel({
                 )}
 
                 {activeSummarize.actionItems.length > 0 && (
-                  <div className="rounded-2xl border border-amber-200/70 bg-amber-50/50 p-3.5">
-                    <div className="mb-2 text-[12px] font-semibold text-amber-900">
-                      行动项与时间点（Action Items）
+                  <div className="rounded-2xl border border-amber-200/70 bg-amber-50/50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/10">
+                    <div className="mb-2 text-[12px] font-semibold text-amber-900 dark:text-amber-300">
+                      {t('panel.actionItemsTitle')}
                     </div>
-                    <ul className="space-y-1.5 text-[13px] leading-[1.6] text-amber-950/90">
+                    <ul className="space-y-1.5 text-[13px] leading-[1.6] text-amber-950/90 dark:text-amber-100/90">
                       {activeSummarize.actionItems.map((act, i) => (
                         <li key={i} className="flex gap-2">
-                          <span className="font-semibold text-amber-700">{i + 1}.</span>
+                          <span className="font-semibold text-amber-700 dark:text-amber-400">
+                            {i + 1}.
+                          </span>
                           <span>{act}</span>
                         </li>
                       ))}
@@ -1782,14 +1843,14 @@ export function HonePanel({
                 )}
 
                 {!summarizeLoading && summarizeResult && (
-                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-black/[0.055] pt-3">
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-black/[0.055] pt-3 dark:border-white/[0.08]">
                     <button
                       type="button"
                       onClick={() => handleSwitchMode('reply')}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3]/10 px-3 py-1.5 text-[12px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/15"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3]/10 px-3 py-1.5 text-[12px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/15 dark:bg-[#0A84FF]/20 dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/30"
                     >
                       <Reply className="h-3.5 w-3.5" />
-                      <span>快捷回复</span>
+                      <span>{t('panel.quickReplyAction')}</span>
                     </button>
                     <button
                       type="button"
@@ -1801,26 +1862,26 @@ export function HonePanel({
                           void executeTranslate(inputText);
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09]"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]"
                     >
-                      <Languages className="h-3.5 w-3.5 text-[#0071E3]" />
-                      <span>展开全文翻译</span>
+                      <Languages className="h-3.5 w-3.5 text-[#0071E3] dark:text-[#3898FF]" />
+                      <span>{t('panel.fullTranslateAction')}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCopyOnly()}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
                         copiedMode === 'summarize'
-                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
+                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]'
                       }`}
                     >
                       {copiedMode === 'summarize' ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
-                      <span>{copiedMode === 'summarize' ? '已复制' : '复制'}</span>
+                      <span>{copiedMode === 'summarize' ? t('panel.copied') : t('panel.copy')}</span>
                     </button>
                   </div>
                 )}
@@ -1839,40 +1900,38 @@ export function HonePanel({
             }
           >
             {translateLoading && !activeTranslate?.translatedText && (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73]">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
-                <span>正在生成保留专业术语的流畅译文…</span>
+                <span>{t('panel.translateLoading')}</span>
               </div>
             )}
 
             {!translateLoading && !activeTranslate?.translatedText && (
               <div
-                className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[13px] text-[#71717A] ${
+                className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[13px] text-[#71717A] dark:border-white/[0.12] dark:bg-[#1C1C1E]/60 dark:text-[#A1A1AA] ${
                   variant === 'popover' ? '' : 'flex-1'
                 }`}
               >
-                <span>确认原文后，点击上方「翻译」按钮生成译文</span>
+                <span>{t('panel.translateEmpty')}</span>
               </div>
             )}
 
             {activeTranslate && activeTranslate.translatedText && (
               <div
-                className={`apple-card rounded-2xl bg-white p-4 ${
+                className={`apple-card rounded-2xl bg-white p-4 dark:bg-[#1C1C1E] ${
                   variant === 'popover' ? '' : 'flex flex-1 flex-col'
                 }`}
               >
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[11.5px] font-medium text-[#6E6E73]">
-                    {activeTranslate.detectedDirection === 'en_to_zh'
-                      ? '英文 → 职场中文（已保留专业术语）'
-                      : '中文 → 地道职场英文'}
+                  <span className="text-[11.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+                    {getDirectionLabel(locale, activeTranslate.detectedDirection || 'auto_to_en')}
                   </span>
-                  <span className="text-[11px] text-[#86868B]">
-                    {translateLoading ? '流式翻译中…' : translateResult?.modelUsed}
+                  <span className="text-[11px] text-[#86868B] dark:text-[#A1A1AA]">
+                    {translateLoading ? t('panel.streamingTranslate') : translateResult?.modelUsed}
                   </span>
                 </div>
                 <div
-                  className={`whitespace-pre-wrap text-[13.5px] leading-[1.7] text-[#1D1D1F] ${
+                  className={`whitespace-pre-wrap text-[13.5px] leading-[1.7] text-[#1D1D1F] dark:text-[#F5F5F7] ${
                     variant === 'popover' ? '' : 'flex-1'
                   }`}
                 >
@@ -1882,22 +1941,22 @@ export function HonePanel({
                   )}
                 </div>
                 {!translateLoading && translateResult && (
-                  <div className="mt-3.5 flex items-center justify-end border-t border-black/[0.055] pt-3">
+                  <div className="mt-3.5 flex items-center justify-end border-t border-black/[0.055] pt-3 dark:border-white/[0.08]">
                     <button
                       type="button"
                       onClick={() => void handleCopyOnly()}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
                         copiedMode === 'translate'
-                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
-                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09]'
+                          ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
+                          : 'bg-black/[0.05] text-[#1D1D1F] hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14]'
                       }`}
                     >
                       {copiedMode === 'translate' ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
-                      <span>{copiedMode === 'translate' ? '已复制' : '复制'}</span>
+                      <span>{copiedMode === 'translate' ? t('panel.copied') : t('panel.copy')}</span>
                     </button>
                   </div>
                 )}
@@ -1911,25 +1970,25 @@ export function HonePanel({
       <div
         className={`flex items-center justify-between gap-3 ${
           variant === 'popover'
-            ? 'border-t border-black/[0.06] px-4 py-2.5'
+            ? 'border-t border-black/[0.06] px-4 py-2.5 dark:border-white/[0.08]'
             : 'px-1 pt-3'
         }`}
       >
         <div className="min-w-0 flex-1">
           {toast ? (
-            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+            <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
               <Check className="h-3 w-3 shrink-0" />
               <span className="truncate">{toast}</span>
             </span>
           ) : (
-            <span className="block truncate text-[11.5px] text-[#86868B]">
+            <span className="block truncate text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
               {mode === 'polish'
-                ? polishResult?.modelUsed || '就绪'
+                ? polishResult?.modelUsed || t('panel.ready')
                 : mode === 'reply'
-                ? replyResult?.modelUsed || '就绪'
+                ? replyResult?.modelUsed || t('panel.ready')
                 : mode === 'summarize'
-                ? summarizeResult?.modelUsed || '就绪'
-                : translateResult?.modelUsed || '就绪'}
+                ? summarizeResult?.modelUsed || t('panel.ready')
+                : translateResult?.modelUsed || t('panel.ready')}
             </span>
           )}
         </div>
@@ -1944,18 +2003,18 @@ export function HonePanel({
               onClick={() => void handleSaveToCorpus()}
               className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 ${
                 isCurrentSaved
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80'
+                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
                   : variant === 'popover' && (mode === 'polish' || mode === 'reply')
-                  ? 'bg-black/[0.055] text-[#1D1D1F] hover:bg-black/[0.095]'
-                  : 'bg-[#18181B] text-white shadow-sm hover:bg-black'
+                  ? 'bg-black/[0.055] text-[#1D1D1F] hover:bg-black/[0.095] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]'
+                  : 'bg-[#18181B] text-white shadow-sm hover:bg-black dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white'
               }`}
             >
               {isCurrentSaved ? (
-                <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <BookmarkCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
               ) : (
                 <BookmarkPlus className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{isCurrentSaved ? '已入语料库' : '加入语料库'}</span>
+              <span>{isCurrentSaved ? t('panel.savedToCorpus') : t('panel.saveToCorpus')}</span>
             </button>
           )}
 
@@ -1965,10 +2024,12 @@ export function HonePanel({
             <button
               type="button"
               onClick={() => void handleReplace()}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white shadow-sm transition hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#18181B] px-3.5 text-[12px] font-medium text-white shadow-sm transition hover:bg-black focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white"
             >
-              <span>{mode === 'reply' ? '粘贴回复' : '替换原文'}</span>
-              <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] leading-none">↵</span>
+              <span>{mode === 'reply' ? t('panel.pasteReply') : t('panel.replaceOriginal')}</span>
+              <span className="rounded bg-white/20 px-1.5 py-0.5 text-[10px] leading-none dark:bg-black/15">
+                ↵
+              </span>
             </button>
           )}
         </div>

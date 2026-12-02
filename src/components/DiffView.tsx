@@ -56,18 +56,22 @@ export function computeTextDiff(original: string, revised: string): DiffPart[] {
 
 export function DiffView({ original, revised, className = '' }: DiffViewProps) {
   if (!revised.trim()) {
-    return <p className={`text-[15px] leading-[1.7] text-[#18181B] ${className}`}>{original}</p>;
+    return (
+      <p className={`text-[15px] leading-[1.7] text-[#18181B] dark:text-[#F4F4F5] ${className}`}>
+        {original}
+      </p>
+    );
   }
   const parts = computeTextDiff(original, revised);
 
   return (
-    <p className={`text-[15px] leading-[1.7] text-[#18181B] ${className}`}>
+    <p className={`text-[15px] leading-[1.7] text-[#18181B] dark:text-[#F4F4F5] ${className}`}>
       {parts.map((part, idx) => {
         if (part.removed) {
           return (
             <span
               key={idx}
-              className="mx-0.5 rounded-[5px] bg-[#FEF3F2] px-1.5 py-0.5 text-[#B42318]/85 line-through decoration-[#F04438]/55"
+              className="mx-0.5 rounded-[5px] bg-[#FEF3F2] px-1.5 py-0.5 text-[#B42318]/85 line-through decoration-[#F04438]/55 dark:bg-rose-500/20 dark:text-rose-300 dark:decoration-rose-400/70"
             >
               {part.value}
             </span>
@@ -77,7 +81,7 @@ export function DiffView({ original, revised, className = '' }: DiffViewProps) {
           return (
             <span
               key={idx}
-              className="mx-0.5 rounded-[5px] bg-[#ECFDF3] px-1.5 py-0.5 font-medium text-[#067647]"
+              className="mx-0.5 rounded-[5px] bg-[#ECFDF3] px-1.5 py-0.5 font-medium text-[#067647] dark:bg-emerald-500/20 dark:text-emerald-300"
             >
               {part.value}
             </span>

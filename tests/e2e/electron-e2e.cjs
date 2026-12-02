@@ -334,7 +334,7 @@ async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
 }
 
 async function runPopoverCapsuleChecks(baseUrl) {
-  const win = await createControlledWindow(`${baseUrl}?view=popover`, 436, 298);
+  const win = await createControlledWindow(`${baseUrl}?view=popover`, 484, 298);
   try {
     await waitForSelector(win, 'button');
     const capsuleLabels = await win.webContents.executeJavaScript(`(() => {
@@ -353,8 +353,138 @@ async function runPopoverCapsuleChecks(baseUrl) {
         'CapsuleBar buttons must be ordered left-to-right'
       );
     }
+    const capsuleOverflow = await win.webContents.executeJavaScript(
+      `document.documentElement.scrollWidth > window.innerWidth + 2`
+    );
+    assert.equal(capsuleOverflow, false, 'Popover CapsuleBar has horizontal overflow at 484x298');
     console.log(
       `[PASS] Popover CapsuleBar: modes=${capsuleLabels.map((m) => m.label).join(' → ')}`
+    );
+  } finally {
+    win.destroy();
+  }
+}
+
+async function runI18nAndThemeChecks(baseUrl, width, height) {
+  const win = await createControlledWindow(baseUrl, width, height);
+  try {
+    await waitForSelector(win, '[data-testid="language-switcher"]');
+    await waitForSelector(win, '[data-testid="theme-switcher"]');
+
+    const expectedModesByLocale = {
+      'zh-CN': ['润色', '翻译', '快回', '总结'],
+      en: ['Polish', 'Translate', 'Reply', 'Summary'],
+      ja: ['推敲', '翻訳', '返信', '要約'],
+      ko: ['다듬기', '번역', '답장', '요약'],
+    };
+
+    for (const locale of ['en', 'ja', 'ko', 'zh-CN']) {
+      const check = await win.webContents.executeJavaScript(`(async () => {
+        const flush = () => new Promise((r) => requestAnimationFrame(() => r()));
+        document.querySelector('[data-testid="language-switcher"]').click();
+        await flush();
+        const opt = document.querySelector('[data-testid="language-option-${locale}"]');
+        if (!opt) throw new Error('Language option ${locale} not found');
+        opt.click();
+        await new Promise((r) => setTimeout(r, 40));
+        await flush();
+
+        const header = document.querySelector('header');
+        const children = Array.from(header.firstElementChild.children);
+        const rects = children.map((el) => {
+          const r = el.getBoundingClientRect();
+          return { left: r.left, right: r.right };
+        });
+        const modeButtons = Array.from(
+          document.querySelectorAll('[data-testid="mode-segmented-control"] button')
+        ).map((b) => ({ label: b.textContent.trim(), left: b.getBoundingClientRect().left }));
+
+        return {
+          lang: document.documentElement.lang,
+          rects,
+          modeButtons,
+          horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+        };
+      })()`);
+
+      assert.equal(check.lang, locale, `[${width}x${height}] document.lang mismatch for ${locale}`);
+      assert.equal(
+        check.horizontalOverflow,
+        false,
+        `[${width}x${height}] Horizontal overflow detected in locale ${locale}`
+      );
+      assert.ok(
+        check.rects[0].right <= check.rects[1].left + 1,
+        `[${width}x${height}] Brand overlaps nav in locale ${locale}`
+      );
+      assert.ok(
+        check.rects[1].right <= check.rects[2].left + 1,
+        `[${width}x${height}] Nav overlaps right controls in locale ${locale}`
+      );
+      assert.deepEqual(
+        check.modeButtons.map((b) => b.label),
+        expectedModesByLocale[locale],
+        `[${width}x${height}] Localized mode labels mismatch for ${locale}`
+      );
+    }
+
+    // Verify Dark Mode and Light Mode computed styles
+    const themeCheck = await win.webContents.executeJavaScript(`(async () => {
+      const flush = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const readRootBg = () => getComputedStyle(document.documentElement).backgroundColor;
+      const readCardBg = () => getComputedStyle(document.querySelector('.apple-card')).backgroundColor;
+      const parseRgb = (str) => {
+        const m = str.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
+        return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [255, 255, 255];
+      };
+
+      document.querySelector('[data-testid="theme-switcher"]').click();
+      await flush();
+      document.querySelector('[data-testid="theme-option-dark"]').click();
+      await new Promise((r) => setTimeout(r, 40));
+      await flush();
+      const darkActive = document.documentElement.classList.contains('dark');
+      const darkBg = parseRgb(readRootBg());
+      const darkCardBg = parseRgb(readCardBg());
+
+      document.querySelector('[data-testid="theme-switcher"]').click();
+      await flush();
+      document.querySelector('[data-testid="theme-option-light"]').click();
+      await new Promise((r) => setTimeout(r, 40));
+      await flush();
+      const lightActive = !document.documentElement.classList.contains('dark');
+      const lightBg = parseRgb(readRootBg());
+      const lightCardBg = parseRgb(readCardBg());
+
+      window.localStorage.clear();
+      return { darkActive, darkBg, darkCardBg, lightActive, lightBg, lightCardBg };
+    })()`);
+
+    assert.equal(themeCheck.darkActive, true, `[${width}x${height}] Dark class not applied`);
+    assert.ok(
+      themeCheck.darkBg[0] < 40 && themeCheck.darkBg[1] < 40 && themeCheck.darkBg[2] < 45,
+      `[${width}x${height}] Dark canvas background too bright: ${JSON.stringify(themeCheck.darkBg)}`
+    );
+    assert.ok(
+      themeCheck.darkCardBg[0] < 50 && themeCheck.darkCardBg[1] < 50 && themeCheck.darkCardBg[2] < 55,
+      `[${width}x${height}] Dark card background too bright: ${JSON.stringify(themeCheck.darkCardBg)}`
+    );
+    assert.equal(themeCheck.lightActive, true, `[${width}x${height}] Dark class not removed on light`);
+    assert.ok(
+      themeCheck.lightBg[0] > 230 && themeCheck.lightBg[1] > 230 && themeCheck.lightBg[2] > 230,
+      `[${width}x${height}] Light canvas background too dark: ${JSON.stringify(themeCheck.lightBg)}`
+    );
+    assert.ok(
+      themeCheck.lightCardBg[0] > 230 && themeCheck.lightCardBg[1] > 230 && themeCheck.lightCardBg[2] > 230,
+      `[${width}x${height}] Light card background too dark: ${JSON.stringify(themeCheck.lightCardBg)}`
+    );
+
+    console.log(
+      `[PASS] i18n & Theme ${width}x${height}: 4 locales zero-overlap, darkBg=${JSON.stringify(
+        themeCheck.darkBg
+      )}, darkCard=${JSON.stringify(themeCheck.darkCardBg)}, lightBg=${JSON.stringify(
+        themeCheck.lightBg
+      )}`
     );
   } finally {
     win.destroy();
@@ -443,6 +573,8 @@ async function main() {
     await runSettingsProvidersLayoutChecks(baseUrl, 1020, 740);
     await runSettingsProvidersLayoutChecks(baseUrl, 820, 600);
     await runPopoverCapsuleChecks(baseUrl);
+    await runI18nAndThemeChecks(baseUrl, 1020, 740);
+    await runI18nAndThemeChecks(baseUrl, 820, 600);
     await runElectronUpdaterNetChecks();
     console.log('[PASS] All Electron E2E geometry and interaction checks passed!');
   } finally {

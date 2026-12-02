@@ -1,4 +1,11 @@
+import {
+  getLocalizedSampleExplanations,
+  getLocalizedSamplePolish,
+  normalizeLocale,
+  translate,
+} from '../src/i18n';
 import type {
+  AppLocale,
   ExplanationResult,
   GlossaryTerm,
   PolishRecord,
@@ -9,6 +16,7 @@ import type {
   SummarizeResult,
   ToneKey,
   TranslateResult,
+  TranslationDirection,
 } from '../src/types';
 import { createPrivacyMasker, type PrivacyMasker } from './privacy';
 import {
@@ -98,9 +106,31 @@ function formatLatencySuffix(totalMs: number, ttftMs?: number): string {
   return `${totalSec}s`;
 }
 
-function detectTranslationDirection(text: string): 'en_to_zh' | 'zh_to_en' {
+export function detectTranslationDirection(
+  text: string,
+  locale: AppLocale = 'zh-CN'
+): TranslationDirection {
+  const normalized = normalizeLocale(locale);
+  const kanaCount = (text.match(/[\u3040-\u30FF]/g) || []).length;
+  const hangulCount = (text.match(/[\uAC00-\uD7AF\u1100-\u11FF]/g) || []).length;
   const cjkCount = (text.match(/[\u4e00-\u9fff]/g) || []).length;
   const latinCount = (text.match(/[A-Za-z]/g) || []).length;
+
+  if (normalized === 'ja') {
+    if (kanaCount > 0 || (cjkCount > 0 && cjkCount * 3 >= latinCount)) return 'ja_to_en';
+    return 'en_to_ja';
+  }
+  if (normalized === 'ko') {
+    if (hangulCount > 0 && hangulCount * 3 >= latinCount) return 'ko_to_en';
+    return 'en_to_ko';
+  }
+  if (normalized === 'en') {
+    if (kanaCount > 0) return 'ja_to_en';
+    if (hangulCount > 0) return 'ko_to_en';
+    if (cjkCount > 0 && cjkCount * 3 >= latinCount) return 'zh_to_en';
+    if (latinCount === 0 && text.trim().length > 0) return 'auto_to_en';
+    return 'en_to_zh';
+  }
   if (cjkCount === 0) return 'en_to_zh';
   if (latinCount === 0) return 'zh_to_en';
   return cjkCount * 3 >= latinCount ? 'zh_to_en' : 'en_to_zh';
@@ -357,25 +387,39 @@ function parseSummarizeStreamSections(raw: string): {
   };
 }
 
+const VALID_DIRECTIONS = new Set<TranslationDirection>([
+  'en_to_zh',
+  'zh_to_en',
+  'en_to_ja',
+  'ja_to_en',
+  'en_to_ko',
+  'ko_to_en',
+  'auto_to_en',
+]);
+
 function parseTranslateStreamText(
   raw: string,
-  fallbackDirection: 'en_to_zh' | 'zh_to_en'
+  fallbackDirection: TranslationDirection
 ): {
-  detectedDirection: 'en_to_zh' | 'zh_to_en';
+  detectedDirection: TranslationDirection;
   translatedText: string;
 } {
   const normalized = raw.replace(/\r\n/g, '\n');
   const firstNewline = normalized.indexOf('\n');
   const firstLine = (firstNewline === -1 ? normalized : normalized.slice(0, firstNewline)).trim();
 
-  if (/^DIR\s*:\s*(en_to_zh|zh_to_en)$/i.test(firstLine)) {
-    const dir = firstLine.toLowerCase().includes('zh_to_en') ? 'zh_to_en' : 'en_to_zh';
+  const dirMatch = firstLine.match(
+    /^DIR\s*:\s*(en_to_zh|zh_to_en|en_to_ja|ja_to_en|en_to_ko|ko_to_en|auto_to_en)$/i
+  );
+  if (dirMatch) {
+    const parsedDir = dirMatch[1].toLowerCase() as TranslationDirection;
+    const dir = VALID_DIRECTIONS.has(parsedDir) ? parsedDir : fallbackDirection;
     const body = firstNewline === -1 ? '' : normalized.slice(firstNewline + 1).replace(/^\n+/, '');
     return { detectedDirection: dir, translatedText: body };
   }
 
   // If we're still receiving the `DIR:...` first line, wait before showing it
-  if (firstNewline === -1 && /^D(I(R(\s*:\s*(e(n(_(t(o(_(z(h)?)?)?)?)?)?)?|z(h(_(t(o(_(e(n)?)?)?)?)?)?)?)?)?)?)?$/i.test(firstLine)) {
+  if (firstNewline === -1 && /^DIR\s*:/i.test(firstLine)) {
     return { detectedDirection: fallbackDirection, translatedText: '' };
   }
 
@@ -650,44 +694,34 @@ export function generateDemoPolish(
   text: string,
   sourceApp: string,
   tweak?: string,
-  tone: ToneKey = 'natural'
+  tone: ToneKey = 'natural',
+  locale: AppLocale = 'zh-CN'
 ): PolishResult {
+  const normalizedLocale = normalizeLocale(locale);
+  const demoModel = translate(normalizedLocale, 'demo.modelUsed');
   const clean = text.trim();
   const isSample = clean.toLowerCase().includes('chase the future');
   const suffix = tweak ? ` (${tweak})` : '';
+  const isShorterTweak = Boolean(
+    tweak && /更短|精简|shorter|短く|짧게/i.test(tweak)
+  );
 
   if (isSample) {
-    const allSampleVariants: PolishResult['variants'] = [
-      {
-        tone: 'natural',
-        text:
-          tweak === '更短一点'
-            ? 'Do you ever feel like we spend so much time chasing the future that we forget to live now?'
-            : 'Do you ever feel like we spend so much time chasing the future that we forget to live in the present?',
-        tipZh: '修正 "spend time doing" 搭配，并用 "so ... that" 替代中式并列结构，语气更轻盈自然。',
-      },
-      {
-        tone: 'polite',
-        text: 'I was just wondering—do you ever feel like we get so caught up chasing the future that we forget to enjoy the present?',
-        tipZh: '用 "I was just wondering" 柔化开场，适合与朋友聊天或温和地开启一段深谈。',
-      },
-      {
-        tone: 'formal',
-        text: 'Do you ever reflect on how much of our time is spent pursuing the future, at the expense of living in the present?',
-        tipZh: '使用 "reflect on" 与 "at the expense of"，表达更克制书面，适合随笔或演讲。',
-      },
-      {
-        tone: 'concise',
-        text: 'Do we spend so much time chasing tomorrow that we forget to live today?',
-        tipZh: '收束字句，用 "tomorrow / today" 形成对称，更有留白感。',
-      },
-    ];
-    const matched = allSampleVariants.find((v) => v.tone === tone) || allSampleVariants[0];
+    const localizedSample = getLocalizedSamplePolish(normalizedLocale);
+    const matched =
+      localizedSample.variants.find((v) => v.tone === tone) || localizedSample.variants[0];
+    const adjustedVariant =
+      tone === 'natural' && isShorterTweak
+        ? {
+            ...matched,
+            text: 'Do you ever feel like we spend so much time chasing the future that we forget to live now?',
+          }
+        : matched;
     return {
-      modelUsed: '体验模式（内置示例）',
+      modelUsed: demoModel,
       recommendedTone: inferRecommendedTone(sourceApp),
       issueTags: ['chinglish', 'grammar_tense', 'word_choice'],
-      variants: [matched],
+      variants: [adjustedVariant],
     };
   }
 
@@ -695,32 +729,51 @@ export function generateDemoPolish(
   const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF]/.test(clean);
   const hasChinese = !hasJapanese && /[\u4E00-\u9FFF]/.test(clean);
 
+  const sameLangTip: Record<AppLocale, string> = {
+    'zh-CN': '体验模式保持原文同语种展示；配置模型 API Key 后即可进行真实母语级同语种润色。',
+    en: 'Demo mode keeps the original language; add any LLM API key in Settings for live native polishing.',
+    ja: 'デモモードは原文と同じ言語で表示します。設定で API キーを追加するとリアルタイム推敲が使えます。',
+    ko: '체험 모드에서는 원문 언어를 유지합니다. 설정에서 API 키를 입력하면 실시간 원어민 수준 다듬기가 동작합니다.',
+  };
+
   if (hasChinese) {
     const zhVariants: PolishResult['variants'] = [
       {
         tone: 'natural',
         text: `${clean}${suffix}`,
-        tipZh: '体验模式保持中文同语种展示；配置模型 API Key 后即可获得真实全场景中文润色。',
+        tipZh:
+          normalizedLocale === 'zh-CN'
+            ? '体验模式保持中文同语种展示；配置模型 API Key 后即可获得真实全场景中文润色。'
+            : sameLangTip[normalizedLocale],
       },
       {
         tone: 'polite',
         text: `想跟您温和沟通一下：${clean}${suffix}`,
-        tipZh: '体验模式示例：加入温和开场，配置真实模型后将按语境自然润色。',
+        tipZh:
+          normalizedLocale === 'zh-CN'
+            ? '体验模式示例：加入温和开场，配置真实模型后将按语境自然润色。'
+            : sameLangTip[normalizedLocale],
       },
       {
         tone: 'formal',
         text: `特此说明：${clean}${suffix}`,
-        tipZh: '体验模式示例：切换为更正式的书面表达，配置真实模型后效果更佳。',
+        tipZh:
+          normalizedLocale === 'zh-CN'
+            ? '体验模式示例：切换为更正式的书面表达，配置真实模型后效果更佳。'
+            : sameLangTip[normalizedLocale],
       },
       {
         tone: 'concise',
         text: `${clean}${suffix}`,
-        tipZh: '体验模式示例：配置真实模型 API Key 后可自动精简冗余表达。',
+        tipZh:
+          normalizedLocale === 'zh-CN'
+            ? '体验模式示例：配置真实模型 API Key 后可自动精简冗余表达。'
+            : sameLangTip[normalizedLocale],
       },
     ];
     const matched = zhVariants.find((v) => v.tone === tone) || zhVariants[0];
     return {
-      modelUsed: '体验模式（内置示例）',
+      modelUsed: demoModel,
       recommendedTone: inferRecommendedTone(sourceApp),
       issueTags: ['word_choice'],
       variants: [matched],
@@ -729,44 +782,72 @@ export function generateDemoPolish(
 
   if (hasJapanese || hasKorean) {
     return {
-      modelUsed: '体验模式（内置示例）',
+      modelUsed: demoModel,
       recommendedTone: inferRecommendedTone(sourceApp),
       issueTags: ['word_choice'],
       variants: [
         {
           tone,
           text: `${clean}${suffix}`,
-          tipZh: '体验模式保持原文同语种展示；配置模型 API Key 后即可进行真实母语级同语种润色。',
+          tipZh: sameLangTip[normalizedLocale],
         },
       ],
     };
   }
 
+  const genericTips: Record<AppLocale, Record<ToneKey, string>> = {
+    'zh-CN': {
+      natural: '配置 DeepSeek 等任意模型 API Key 后，即可对任意输入生成真实母语级润色。',
+      polite: '柔和请求语气，适合跨团队协作与跟进。',
+      formal: '正式邮件句式结构，适合 Outlook 跨部门或向上沟通。',
+      concise: '精简表达，突出重点。',
+    },
+    en: {
+      natural: 'Add any LLM API key in Settings for live native-level polishing on any draft.',
+      polite: 'Softened collaborative phrasing suited for cross-team requests.',
+      formal: 'Structured professional wording ideal for formal emails.',
+      concise: 'Trimmed to highlight the key update or ask upfront.',
+    },
+    ja: {
+      natural: '設定で API キーを登録すると、あらゆる文章をリアルタイムで自然に推敲できます。',
+      polite: 'チーム連携や依頼に適した柔らかく丁寧な表現です。',
+      formal: 'ビジネスメールや社外連絡に適した端正な構成です。',
+      concise: '要点を簡潔にまとめた表現です。',
+    },
+    ko: {
+      natural: '설정에서 API 키를 등록하면 모든 문장을 실시간으로 자연스럽게 다듬을 수 있습니다.',
+      polite: '협업과 요청에 어울리는 부드럽고 정중한 어조입니다.',
+      formal: '공식 이메일과 대외 커뮤니케이션에 적합한 격식 있는 문체입니다.',
+      concise: '핵심만 남기고 간결하게 정리한 표현입니다.',
+    },
+  };
+  const tips = genericTips[normalizedLocale];
+
   const allGenericVariants: PolishResult['variants'] = [
     {
       tone: 'natural',
       text: `Hi team, could you take a look at this? ${clean}${suffix}`,
-      tipZh: '配置 DeepSeek 等任意模型 API Key 后，即可对任意输入生成真实母语级润色。',
+      tipZh: tips.natural,
     },
     {
       tone: 'polite',
       text: `Hi team, would you mind helping check on this when you get a chance? ${clean}${suffix}`,
-      tipZh: '柔和请求语气，适合跨团队协作与跟进。',
+      tipZh: tips.polite,
     },
     {
       tone: 'formal',
       text: `Hello team, I am writing to follow up on the following item: ${clean}${suffix}`,
-      tipZh: '正式邮件句式结构，适合 Outlook 跨部门或向上沟通。',
+      tipZh: tips.formal,
     },
     {
       tone: 'concise',
       text: `Quick update / request: ${clean}${suffix}`,
-      tipZh: '精简表达，突出重点。',
+      tipZh: tips.concise,
     },
   ];
   const matched = allGenericVariants.find((v) => v.tone === tone) || allGenericVariants[0];
   return {
-    modelUsed: '体验模式（内置示例）',
+    modelUsed: demoModel,
     recommendedTone: inferRecommendedTone(sourceApp),
     issueTags: ['chinglish', 'word_choice'],
     variants: [matched],
@@ -774,49 +855,76 @@ export function generateDemoPolish(
 }
 
 export function generateDemoExplanation(
-  originalText: string,
-  adoptedText: string,
-  adoptedTone: ToneKey
+  _originalText: string,
+  _adoptedText: string,
+  adoptedTone: ToneKey,
+  locale: AppLocale = 'zh-CN'
 ): ExplanationResult {
+  const normalizedLocale = normalizeLocale(locale);
+  const base = getLocalizedSampleExplanations(normalizedLocale)[adoptedTone];
   return {
-    modelUsed: '体验模式（内置示例）',
-    items: [
-      {
-        category: 'grammar_tense',
-        originalSpan: 'spend too much time to chase',
-        revisedSpan: 'spend so much time chasing',
-        whyZh: '英语中 "spend time" 后固定接动名词（doing），而非不定式（to do）；用 "chasing" 更符合母语习惯。',
-      },
-      {
-        category: 'sentence_structure',
-        originalSpan: 'too much time ..., and forget how to live',
-        revisedSpan: 'so much time ... that we forget to live',
-        whyZh: '中文习惯用逗号和“并且”并列两层意思，英文用 "so ... that ..." 点出因果，句式更紧凑，也省去了冗余的 "how"。',
-      },
-      {
-        category: 'tone_pragmatics',
-        originalSpan: 'Do you ever feel',
-        revisedSpan: adoptedTone === 'formal' ? 'Do you ever reflect on' : 'Do you ever feel like',
-        whyZh: '日常聊天里问“你有没有觉得……”，加上 "like"（feel like）语感更柔和松弛，像面对面交谈。',
-      },
-    ],
-    reusablePatterns: [
-      {
-        pattern: 'Do you ever feel like we spend so much time [doing A] that we forget to [do B]?',
-        usageZh: '日常聊天或随笔中，引出一个温和的反思式提问',
-      },
-      {
-        pattern: 'I was just wondering—do you ever [verb] ...?',
-        usageZh: '想自然开启一段走心对话时，用来轻巧铺垫',
-      },
-    ],
+    ...base,
+    modelUsed: translate(normalizedLocale, 'demo.modelUsed'),
   };
 }
 
-export function generateDemoSummarize(text: string): SummarizeResult {
+export function generateDemoSummarize(
+  text: string,
+  locale: AppLocale = 'zh-CN'
+): SummarizeResult {
+  const normalizedLocale = normalizeLocale(locale);
+  const demoModel = translate(normalizedLocale, 'demo.modelUsed');
   if (text.includes('INC-20491') || text.toLowerCase().includes('pos')) {
+    if (normalizedLocale === 'en') {
+      return {
+        modelUsed: demoModel,
+        tldr: 'A P1 Incident caused intermittent POS sync delays across 14 EU flagship stores due to an unindexed ERP batch query; mitigated via throttling with zero data loss, pending tonight’s emergency Change Window for hotfix v4.12.3.',
+        keyPoints: [
+          'Impact: Offline checkout stayed healthy, while real-time stock visibility and click-and-collect confirmations lagged by 15–25 minutes.',
+          'Root cause: Tuesday’s ERP inventory sync release introduced an unindexed batch query, pushing DB CPU to 94%.',
+          'Status: Sync interval throttled to 10 minutes (CPU down to 52%); all queued receipts reconciled by 06:00 CET with no data loss.',
+        ],
+        actionItems: [
+          'Infra / Ops: Prepare Rollback plan and confirm tonight’s 23:00–00:30 CET Change Window for hotfix v4.12.3 (flag blockers by 14:00 CET).',
+          'Store Ops Lead: Notify regional store managers by 16:00 CET and log discrepancies in INC-20491.',
+          'Engineering: Deliver formal RCA by Friday 12:00 CET for the weekly SLA review.',
+        ],
+      };
+    }
+    if (normalizedLocale === 'ja') {
+      return {
+        modelUsed: demoModel,
+        tldr: '西欧 14 店舗で POS 同期遅延（P1 Incident）が発生。ERP バッチクエリのインデックス欠如が原因で、間隔調整によりデータ損失なく緩和済み。今夜の緊急 Change Window で hotfix を適用予定。',
+        keyPoints: [
+          '影響範囲：オフライン決済は継続稼働したが、リアルタイム在庫と店舗受取確認が 15〜25 分遅延。',
+          '原因：火曜リリースの ERP 在庫同期ジョブにインデックス未設定クエリが混入し、DB CPU が 94% に上昇。',
+          '現状：同期間隔を 10 分に緩和して CPU は 52% に低下。今朝 06:00 CET までに全 POS レシートを突合済み。',
+        ],
+        actionItems: [
+          'Infra / Ops：Rollback 手順を準備し、今夜 23:00–00:30 CET の Change Window を確定（14:00 CET までに懸念連絡）。',
+          'Store Ops 責任者：本日 16:00 CET までに各店長へ周知し、INC-20491 に残差異を共有。',
+          'Engineering：金曜 12:00 CET までに正式な RCA を提出。',
+        ],
+      };
+    }
+    if (normalizedLocale === 'ko') {
+      return {
+        modelUsed: demoModel,
+        tldr: '서유럽 14개 매장에서 POS 동기화 지연(P1 Incident)이 발생했으며, 원인은 인덱스 없는 ERP 배치 쿼리입니다. 현재 완화 조치로 데이터 손실은 없으며 오늘 밤 긴급 Change Window로 hotfix 배포 예정입니다.',
+        keyPoints: [
+          '영향 범위: 오프라인 결제는 정상이었으나 실시간 재고 및 픽업 주문 확인이 15~25분 지연됨.',
+          '근본 원인: 화요일 배포된 ERP 재고 동기화 작업의 미인덱스 쿼리로 DB CPU가 94%까지 상승.',
+          '현재 상태: 동기화 주기를 10분으로 조정해 CPU 52%로 안정화했으며 06:00 CET 기준 누락 없이 대사 완료.',
+        ],
+        actionItems: [
+          'Infra / Ops: Rollback 계획 수립 및 오늘 23:00–00:30 CET Change Window 확정 (14:00 CET까지 이슈 공유).',
+          'Store Ops 리드: 오늘 16:00 CET 전 지역 매니저 공지 및 INC-20491 업데이트.',
+          'Engineering: 금요일 12:00 CET까지 주간 SLA 리뷰용 공식 RCA 제출.',
+        ],
+      };
+    }
     return {
-      modelUsed: '体验模式（内置示例）',
+      modelUsed: demoModel,
       tldr: '西欧 14 家旗舰店昨晚出现 POS 同步延迟（P1 Incident），根因已定位为 ERP 批量查询缺少索引；目前已通过限流缓解且无数据丢失，需今晚安排紧急 Change Window 发布热修复。',
       keyPoints: [
         '影响范围：门店正常离线结账未中断，但实时库存可见性与线上下单自提确认延迟约 15–25 分钟。',
@@ -830,30 +938,86 @@ export function generateDemoSummarize(text: string): SummarizeResult {
       ],
     };
   }
+  const wordCount = text.trim().split(/\s+/).length;
+  if (normalizedLocale === 'en') {
+    return {
+      modelUsed: demoModel,
+      tldr: 'Demo preview: configure any LLM API key in Settings to generate live structured summaries.',
+      keyPoints: [
+        `Input length: ~${wordCount} words. Supports long email threads and documents.`,
+        'Automatically preserves protected domain terms such as POS, ERP, P1 Incident, and SLA.',
+      ],
+      actionItems: ['Open Settings, disable Demo Mode, and add an API key to enable live AI summaries.'],
+    };
+  }
+  if (normalizedLocale === 'ja') {
+    return {
+      modelUsed: demoModel,
+      tldr: 'デモプレビューです。設定で任意の LLM API キーを登録すると、長文の構造化要約をリアルタイム生成できます。',
+      keyPoints: [
+        `入力テキストは約 ${wordCount} 語です。長いメールスレッドも一括要約できます。`,
+        'POS・ERP・P1 Incident・SLA などの保護用語をそのまま維持します。',
+      ],
+      actionItems: ['設定からデモモードをオフにし、API キーを登録してください。'],
+    };
+  }
+  if (normalizedLocale === 'ko') {
+    return {
+      modelUsed: demoModel,
+      tldr: '체험 모드 미리보기입니다. 설정에서 LLM API 키를 등록하면 실시간 구조화 요약을 생성할 수 있습니다.',
+      keyPoints: [
+        `입력 분량 약 ${wordCount}단어 — 긴 이메일 스레드도 한 번에 핵심 정리합니다.`,
+        'POS, ERP, P1 Incident, SLA 등 보호 용어를 원문 그대로 유지합니다.',
+      ],
+      actionItems: ['설정에서 체험 모드를 끄고 API 키를 등록하면 실제 AI 요약이 활성화됩니다.'],
+    };
+  }
   return {
-    modelUsed: '体验模式（内置示例）',
+    modelUsed: demoModel,
     tldr: '已读取你的长文本内容。在「模型与设置」中填入 DeepSeek / Kimi / Claude / Gemini 等任意 API Key 后，即可实时生成结构化中文摘要。',
     keyPoints: [
-      `当前文本约 ${text.trim().split(/\s+/).length} 词，支持数千词长邮件链一键提炼。`,
+      `当前文本约 ${wordCount} 词，支持数千词长邮件链一键提炼。`,
       '自动保留 POS、ERP、P1 Incident、SLA、Change Window 等 IT/运维专业术语。',
     ],
     actionItems: ['前往左侧「模型与设置」关闭体验模式并配置 API Key，即可解锁真实 AI 总结。'],
   };
 }
 
-export function generateDemoTranslate(text: string): TranslateResult {
-  const hasChinese = /[\u4e00-\u9fa5]/.test(text);
-  if (hasChinese) {
+export function generateDemoTranslate(
+  text: string,
+  locale: AppLocale = 'zh-CN'
+): TranslateResult {
+  const normalizedLocale = normalizeLocale(locale);
+  const demoModel = translate(normalizedLocale, 'demo.modelUsed');
+  const direction = detectTranslationDirection(text, normalizedLocale);
+
+  if (direction === 'zh_to_en' || direction === 'ja_to_en' || direction === 'ko_to_en' || direction === 'auto_to_en') {
     return {
-      modelUsed: '体验模式（内置示例）',
-      detectedDirection: 'zh_to_en',
+      modelUsed: demoModel,
+      detectedDirection: direction,
       translatedText:
-        '[Demo Preview] Configured with any LLM API key in Settings, this will translate your Chinese draft into natural, idiomatic IT/Tech workplace English.',
+        '[Demo Preview] Configured with any LLM API key in Settings, this will translate your text into natural, idiomatic workplace English.',
+    };
+  }
+  if (direction === 'en_to_ja') {
+    return {
+      modelUsed: demoModel,
+      detectedDirection: 'en_to_ja',
+      translatedText:
+        '【デモプレビュー】設定で任意の LLM API キーを登録すると、専門用語を保持した自然なビジネス日本語訳を生成します。',
+    };
+  }
+  if (direction === 'en_to_ko') {
+    return {
+      modelUsed: demoModel,
+      detectedDirection: 'en_to_ko',
+      translatedText:
+        '[체험 모드 미리보기] 설정에서 LLM API 키를 등록하면 전문 용어를 유지한 자연스러운 비즈니스 한국어 번역이 생성됩니다.',
     };
   }
   if (text.includes('INC-20491')) {
     return {
-      modelUsed: '体验模式（内置示例）',
+      modelUsed: demoModel,
       detectedDirection: 'en_to_zh',
       translatedText: `主题：紧急：欧洲门店 POS 同步延迟与即将到来的 Change Window（INC-20491）
 
@@ -879,7 +1043,7 @@ Marcus`,
     };
   }
   return {
-    modelUsed: '体验模式（内置示例）',
+    modelUsed: demoModel,
     detectedDirection: 'en_to_zh',
     translatedText:
       '【体验模式预览】当前展示了翻译界面效果。前往「模型与设置」配置 DeepSeek / Kimi / Gemini / Claude 等模型 API Key 后，将自动保留你的专业术语并生成自然流畅的职场译文。',
@@ -891,14 +1055,45 @@ export function generateDemoQuickReply(
   replyIntent: string,
   sourceApp: string,
   tweak?: string,
-  tone: ToneKey = 'natural'
+  tone: ToneKey = 'natural',
+  locale: AppLocale = 'zh-CN'
 ): QuickReplyResult {
-  const intent = replyIntent.trim() || '收到并跟进';
+  const normalizedLocale = normalizeLocale(locale);
+  const demoModel = translate(normalizedLocale, 'demo.modelUsed');
+  const intent = replyIntent.trim() || 'acknowledge and follow up';
   const isEmail =
     (sourceApp || '').toLowerCase().includes('outlook') ||
     (sourceApp || '').toLowerCase().includes('mail') ||
     receivedMessage.includes('Subject:');
-  const shorter = tweak === '更短一点';
+  const shorter = Boolean(tweak && /更短|精简|shorter|短く|짧게/i.test(tweak));
+
+  const replyTips: Record<AppLocale, Record<ToneKey, string>> = {
+    'zh-CN': {
+      natural: '自然平等的母语同事口吻，直接回应并给出明确跟进预期。',
+      polite: '先致谢再提出诉求，用 "Would it work if..." 缓冲语气，减少摩擦。',
+      formal: '结构清晰、用词克制，适合 Outlook 正式邮件或跨部门对齐。',
+      concise: '极简高效，结论先行，适合工单、群聊和紧急同步。',
+    },
+    en: {
+      natural: 'Friendly peer-level tone that responds directly with clear next steps.',
+      polite: 'Leads with appreciation and softens the ask with "Would it work if...".',
+      formal: 'Structured and composed—well suited for formal email alignment.',
+      concise: 'Bottom-line upfront for tickets, chat updates, and urgent syncs.',
+    },
+    ja: {
+      natural: '同僚向けの自然で率直なトーン。次の対応を明確に伝えます。',
+      polite: '感謝から入り、「Would it work if...」で柔らかく提案します。',
+      formal: '構成が明確で落ち着いた文体。フォーマルなメールに最適です。',
+      concise: '結論先行の簡潔な返信。チャットや緊急連絡に向いています。',
+    },
+    ko: {
+      natural: '동료와 자연스럽게 소통하며 후속 계획을 명확히 전달하는 어조입니다.',
+      polite: '감사로 시작하고 "Would it work if..."로 부담을 낮춘 정중한 제안입니다.',
+      formal: '구조가 명확하고 정제된 표현으로 공식 이메일에 적합합니다.',
+      concise: '결론을 앞세워 짧고 명확하게 전달하는 어조입니다.',
+    },
+  };
+  const tips = replyTips[normalizedLocale];
 
   const variantsByTone: Record<ToneKey, { text: string; tipZh: string }> = {
     natural: {
@@ -907,7 +1102,7 @@ export function generateDemoQuickReply(
         : isEmail
         ? `Hi team,\n\nThanks for the update! That works for me—I'll follow up on this (${intent}) and circle back as soon as I have an update.\n\nBest,`
         : `Thanks for sharing! Sounds good—I'll take it from here (${intent}) and keep you posted.`,
-      tipZh: '自然平等的母语同事口吻，直接回应并给出明确跟进预期。',
+      tipZh: tips.natural,
     },
     polite: {
       text: shorter
@@ -915,23 +1110,23 @@ export function generateDemoQuickReply(
         : isEmail
         ? `Hi team,\n\nThank you for the detailed context. I really appreciate you flagging this early. Regarding "${intent}", would it work if we align on the next steps together?\n\nBest regards,`
         : `Thanks so much for letting me know! Would you mind if we go with "${intent}"? Happy to adjust if needed.`,
-      tipZh: '先致谢再提出诉求，用 "Would it work if..." 缓冲语气，减少摩擦。',
+      tipZh: tips.polite,
     },
     formal: {
       text: isEmail
         ? `Hello team,\n\nThank you for the update. We have reviewed the details and would like to proceed with the following plan: ${intent}. Please let us know if there are any concerns or blockers.\n\nBest regards,`
         : `Thank you for the update. We will proceed accordingly (${intent}) and share a confirmation once complete.`,
-      tipZh: '结构清晰、用词克制，适合 Outlook 正式邮件或跨部门对齐。',
+      tipZh: tips.formal,
     },
     concise: {
       text: `Ack'd—will proceed with: ${intent}. Will update once done.`,
-      tipZh: '极简高效，结论先行，适合工单、群聊和紧急同步。',
+      tipZh: tips.concise,
     },
   };
 
   const picked = variantsByTone[tone] || variantsByTone.natural;
   return {
-    modelUsed: '体验模式（内置示例）',
+    modelUsed: demoModel,
     recommendedTone: inferRecommendedTone(sourceApp),
     variants: [
       {
@@ -956,11 +1151,19 @@ export async function runPolish(params: {
   glossary: GlossaryTerm[];
   enableMasking: boolean;
   demoMode: boolean;
+  locale?: AppLocale;
   onStream?: (text: string) => void;
 }): Promise<PolishResult> {
   const targetTone: ToneKey = params.tone || 'natural';
+  const locale = normalizeLocale(params.locale);
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
-    const demo = generateDemoPolish(params.text, params.sourceApp, params.tweakInstruction, targetTone);
+    const demo = generateDemoPolish(
+      params.text,
+      params.sourceApp,
+      params.tweakInstruction,
+      targetTone,
+      locale
+    );
     if (params.onStream && demo.variants[0]?.text) {
       await simulateStream(demo.variants[0].text, params.onStream, 8, 14);
     } else {
@@ -981,6 +1184,7 @@ export async function runPolish(params: {
     sourceApp: params.sourceApp,
     tone: targetTone,
     tweakInstruction: maskedTweak,
+    locale,
   });
 
   let accumulated = '';
@@ -1012,7 +1216,16 @@ export async function runPolish(params: {
       {
         tone: targetTone,
         text: restoredText,
-        tipZh: masker.restore(meta.tipZh || '已按目标口吻优化表达自然度与清晰度。'),
+        tipZh: masker.restore(
+          meta.tipZh ||
+            (locale === 'en'
+              ? 'Refined phrasing for natural flow and clarity.'
+              : locale === 'ja'
+              ? '選択したトーンに合わせて自然で分かりやすく整えました。'
+              : locale === 'ko'
+              ? '선택한 톤에 맞춰 자연스럽고 명확하게 다듬었습니다.'
+              : '已按目标口吻优化表达自然度与清晰度。')
+        ),
       },
     ],
     issueTags: Array.isArray(meta.issueTags) ? meta.issueTags : [],
@@ -1035,16 +1248,19 @@ export async function runQuickReply(params: {
   glossary: GlossaryTerm[];
   enableMasking: boolean;
   demoMode: boolean;
+  locale?: AppLocale;
   onStream?: (text: string) => void;
 }): Promise<QuickReplyResult> {
   const targetTone: ToneKey = params.tone || inferRecommendedTone(params.sourceApp);
+  const locale = normalizeLocale(params.locale);
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     const demo = generateDemoQuickReply(
       params.receivedMessage,
       params.replyIntent,
       params.sourceApp,
       params.tweakInstruction,
-      targetTone
+      targetTone,
+      locale
     );
     if (params.onStream && demo.variants[0]?.text) {
       await simulateStream(demo.variants[0].text, params.onStream, 10, 14);
@@ -1069,6 +1285,7 @@ export async function runQuickReply(params: {
     sourceApp: params.sourceApp,
     tone: targetTone,
     tweakInstruction: maskedTweak,
+    locale,
   });
 
   let accumulated = '';
@@ -1120,10 +1337,17 @@ export async function runExplain(params: {
   roleProfile: string;
   enableMasking: boolean;
   demoMode: boolean;
+  locale?: AppLocale;
 }): Promise<ExplanationResult> {
+  const locale = normalizeLocale(params.locale);
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     await new Promise((r) => setTimeout(r, 320));
-    return generateDemoExplanation(params.originalText, params.adoptedText, params.adoptedTone);
+    return generateDemoExplanation(
+      params.originalText,
+      params.adoptedText,
+      params.adoptedTone,
+      locale
+    );
   }
 
   const masker = createPrivacyMasker(params.enableMasking);
@@ -1136,6 +1360,7 @@ export async function runExplain(params: {
     adoptedText: maskedAdopted,
     adoptedTone: params.adoptedTone,
     roleProfile: maskedRoleProfile,
+    locale,
   });
 
   const startedAt = Date.now();
@@ -1173,10 +1398,12 @@ export async function runSummarize(params: {
   glossary: GlossaryTerm[];
   enableMasking: boolean;
   demoMode: boolean;
+  locale?: AppLocale;
   onStream?: (partial: { tldr: string; keyPoints: string[]; actionItems: string[] }) => void;
 }): Promise<SummarizeResult> {
+  const locale = normalizeLocale(params.locale);
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
-    const demo = generateDemoSummarize(params.text);
+    const demo = generateDemoSummarize(params.text, locale);
     if (params.onStream) {
       await simulateStream(
         demo.tldr,
@@ -1205,6 +1432,7 @@ export async function runSummarize(params: {
     text: maskedText,
     glossary: maskedGlossary,
     roleProfile: maskedRoleProfile,
+    locale,
   });
 
   let accumulated = '';
@@ -1255,12 +1483,14 @@ export async function runTranslate(params: {
   glossary: GlossaryTerm[];
   enableMasking: boolean;
   demoMode: boolean;
-  onStream?: (partial: { detectedDirection: 'en_to_zh' | 'zh_to_en'; translatedText: string }) => void;
+  locale?: AppLocale;
+  onStream?: (partial: { detectedDirection: TranslationDirection; translatedText: string }) => void;
 }): Promise<TranslateResult> {
-  const direction = detectTranslationDirection(params.text);
+  const locale = normalizeLocale(params.locale);
+  const direction = detectTranslationDirection(params.text, locale);
 
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
-    const demo = generateDemoTranslate(params.text);
+    const demo = generateDemoTranslate(params.text, locale);
     if (params.onStream) {
       await simulateStream(
         demo.translatedText,
@@ -1331,25 +1561,152 @@ export async function runWeeklyReview(params: {
   roleProfile: string;
   enableMasking?: boolean;
   demoMode: boolean;
+  locale?: AppLocale;
 }): Promise<ReviewReport> {
+  const locale = normalizeLocale(params.locale);
   const polishOnlyRecords = params.records.filter(
     (r) => !r.recordType || r.recordType === 'polish'
   );
   const sampledRecords = polishOnlyRecords.slice(0, 60);
   const now = new Date();
   const periodLabel =
-    polishOnlyRecords.length > sampledRecords.length
+    locale === 'en'
+      ? polishOnlyRecords.length > sampledRecords.length
+        ? `Last ${sampledRecords.length} entries (of ${polishOnlyRecords.length})`
+        : `Last ${sampledRecords.length} polished entries`
+      : locale === 'ja'
+      ? polishOnlyRecords.length > sampledRecords.length
+        ? `直近 ${sampledRecords.length} 件の振り返り（全 ${polishOnlyRecords.length} 件）`
+        : `直近 ${sampledRecords.length} 件の振り返り`
+      : locale === 'ko'
+      ? polishOnlyRecords.length > sampledRecords.length
+        ? `최근 ${sampledRecords.length}건 회고 (전체 ${polishOnlyRecords.length}건)`
+        : `최근 ${sampledRecords.length}건 회고`
+      : polishOnlyRecords.length > sampledRecords.length
       ? `最近 ${sampledRecords.length} 条润色语料复盘（共 ${polishOnlyRecords.length} 条）`
       : `最近 ${sampledRecords.length} 条润色语料复盘`;
 
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     await new Promise((r) => setTimeout(r, 500));
+    const demoModel = translate(locale, 'demo.modelUsed');
+    if (locale !== 'zh-CN') {
+      const localizedDemo: Record<
+        Exclude<AppLocale, 'zh-CN'>,
+        Pick<ReviewReport, 'topIssues' | 'phrasebook' | 'nextFocus'>
+      > = {
+        en: {
+          topIssues: [
+            {
+              title: 'Literal request phrasing ("please help to...")',
+              count: Math.max(2, Math.ceil(params.records.length * 0.5)),
+              diagnosisZh:
+                'Replace literal "please help to check" with "Could you take a look at..." or "Would you mind checking..." for natural workplace phrasing.',
+              examples: [
+                {
+                  original: 'Hi Alex, please help to check if the rollback is finished.',
+                  revised: 'Hi Alex, could you check if the rollback is complete?',
+                },
+              ],
+            },
+          ],
+          phrasebook: [
+            {
+              scenario: 'Quick follow-up in chat',
+              expression: 'Could you take a quick look at [issue] when you have a moment?',
+              tipZh: 'Polite, low-pressure ask suited for cross-team messaging.',
+            },
+            {
+              scenario: 'Proposing a schedule shift',
+              expression: 'Given the tight Change Window, we recommend postponing [item] to [time].',
+              tipZh: 'Crisp, structured email phrasing.',
+            },
+          ],
+          nextFocus: [
+            'Swap "please help to..." with "Could you..." or "Would you mind..." in daily chats.',
+            'Lead formal emails with "Given [constraint], ..." instead of chaining "Because ... so ...".',
+          ],
+        },
+        ja: {
+          topIssues: [
+            {
+              title: '直訳的な依頼表現（"please help to..."）',
+              count: Math.max(2, Math.ceil(params.records.length * 0.5)),
+              diagnosisZh:
+                '「please help to check」よりも「Could you take a look at...」や「Would you mind checking...」の方が自然です。',
+              examples: [
+                {
+                  original: 'Hi Alex, please help to check if the rollback is finished.',
+                  revised: 'Hi Alex, could you check if the rollback is complete?',
+                },
+              ],
+            },
+          ],
+          phrasebook: [
+            {
+              scenario: 'チャットでの確認依頼',
+              expression: 'Could you take a quick look at [issue] when you have a moment?',
+              tipZh: '相手にプレッシャーを与えずに確認を依頼できる表現です。',
+            },
+            {
+              scenario: 'スケジュール調整の提案',
+              expression: 'Given the tight Change Window, we recommend postponing [item] to [time].',
+              tipZh: 'フォーマルなメールで簡潔に理由と提案を伝えられます。',
+            },
+          ],
+          nextFocus: [
+            '日々のチャットで "please help to..." を "Could you..." に置き換える練習をする。',
+            'メールで背景を述べる際は "Given [状況], ..." の型を活用する。',
+          ],
+        },
+        ko: {
+          topIssues: [
+            {
+              title: '직역투 요청 표현 ("please help to...")',
+              count: Math.max(2, Math.ceil(params.records.length * 0.5)),
+              diagnosisZh:
+                '"please help to check" 대신 "Could you take a look at..." 또는 "Would you mind checking..."을 쓰면 훨씬 자연스럽습니다.',
+              examples: [
+                {
+                  original: 'Hi Alex, please help to check if the rollback is finished.',
+                  revised: 'Hi Alex, could you check if the rollback is complete?',
+                },
+              ],
+            },
+          ],
+          phrasebook: [
+            {
+              scenario: '메신저 확인 요청',
+              expression: 'Could you take a quick look at [issue] when you have a moment?',
+              tipZh: '부담 없이 협업을 요청할 때 유용한 자연스러운 표현입니다.',
+            },
+            {
+              scenario: '일정 연기 제안',
+              expression: 'Given the tight Change Window, we recommend postponing [item] to [time].',
+              tipZh: '공식 이메일에서 배경과 제안을 간결하게 전달합니다.',
+            },
+          ],
+          nextFocus: [
+            '메신저에서 "please help to..." 대신 "Could you..." 표현을 의식적으로 사용해 보기.',
+            '이메일에서 이유를 설명할 때 "Given [상황], ..." 구문을 활용해 보기.',
+          ],
+        },
+      };
+      const demo = localizedDemo[locale];
+      return {
+        id: `report-${Date.now()}`,
+        createdAt: now.toISOString(),
+        periodLabel,
+        recordCount: sampledRecords.length,
+        modelUsed: demoModel,
+        ...demo,
+      };
+    }
     return {
       id: `report-${Date.now()}`,
       createdAt: now.toISOString(),
       periodLabel,
       recordCount: sampledRecords.length,
-      modelUsed: '体验模式（内置示例）',
+      modelUsed: demoModel,
       topIssues: [
         {
           title: '高频中式请求句式（"please help to..."）',
@@ -1407,6 +1764,7 @@ export async function runWeeklyReview(params: {
   const { system, user } = buildReviewPrompts({
     records: maskedRecords,
     roleProfile: masker.mask(params.roleProfile),
+    locale,
   });
 
   const startedAt = Date.now();

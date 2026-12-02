@@ -68,8 +68,8 @@ export function ShortcutKeycaps({
       : 'h-[22px] min-w-[22px] rounded-[5px] text-[11.5px]';
   const surfaceClass =
     variant === 'pill'
-      ? 'bg-[#F4F4F5] text-[#18181B] border border-black/[0.12] border-b-[1.5px] border-b-black/[0.2] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
-      : 'bg-white text-[#18181B] border border-black/[0.12] border-b-[1.5px] border-b-black/[0.18] shadow-[0_1px_1px_rgba(0,0,0,0.04)]';
+      ? 'bg-[#F4F4F5] text-[#18181B] border border-black/[0.12] border-b-[1.5px] border-b-black/[0.2] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:bg-[#27272A] dark:text-[#F4F4F5] dark:border-white/[0.12] dark:border-b-black/50 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+      : 'bg-white text-[#18181B] border border-black/[0.12] border-b-[1.5px] border-b-black/[0.18] shadow-[0_1px_1px_rgba(0,0,0,0.04)] dark:bg-[#27272A] dark:text-[#F4F4F5] dark:border-white/[0.14] dark:border-b-black/50 dark:shadow-none';
 
   return (
     <span className="inline-flex items-center gap-[3px]">

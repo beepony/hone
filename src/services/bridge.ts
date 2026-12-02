@@ -33,10 +33,17 @@ declare global {
 const STORAGE_KEY = 'hone_web_state_v1';
 const LEGACY_STORAGE_KEY = 'retouch_web_state_v1';
 const webStreamListeners = new Set<(chunk: StreamChunkEvent) => void>();
+const webRecordsListeners = new Set<() => void>();
 
 function emitWebStreamChunk(chunk: StreamChunkEvent) {
   for (const listener of webStreamListeners) {
     listener(chunk);
+  }
+}
+
+function emitWebRecordsUpdated() {
+  for (const listener of webRecordsListeners) {
+    listener();
   }
 }
 
@@ -108,7 +115,9 @@ const webFallbackApi: HoneDesktopApi = {
     return loadWebState();
   },
   async saveState(state) {
-    return saveWebState(state);
+    const saved = saveWebState(state);
+    emitWebRecordsUpdated();
+    return saved;
   },
   async setProviderApiKey(providerId, apiKey) {
     const state = loadWebState();
@@ -137,9 +146,16 @@ const webFallbackApi: HoneDesktopApi = {
     };
   },
   async polish({ text, sourceApp, tone, tweakInstruction, requestId }) {
+    const state = loadWebState();
     const { generateDemoPolish } = await import('../../electron/llm');
     const targetTone = tone || 'natural';
-    const res = generateDemoPolish(text, sourceApp, tweakInstruction, targetTone);
+    const res = generateDemoPolish(
+      text,
+      sourceApp,
+      tweakInstruction,
+      targetTone,
+      state.settings.language
+    );
     if (requestId && res.variants[0]?.text) {
       await simulateWebStreamText(res.variants[0].text, (partial) => {
         emitWebStreamChunk({ requestId, mode: 'polish', tone: targetTone, text: partial });
@@ -150,6 +166,7 @@ const webFallbackApi: HoneDesktopApi = {
     return res;
   },
   async quickReply({ receivedMessage, replyIntent, sourceApp, tone, tweakInstruction, requestId }) {
+    const state = loadWebState();
     const { generateDemoQuickReply } = await import('../../electron/llm');
     const targetTone = tone || 'natural';
     const res = generateDemoQuickReply(
@@ -157,7 +174,8 @@ const webFallbackApi: HoneDesktopApi = {
       replyIntent,
       sourceApp,
       tweakInstruction,
-      targetTone
+      targetTone,
+      state.settings.language
     );
     if (requestId && res.variants[0]?.text) {
       await simulateWebStreamText(res.variants[0].text, (partial) => {
@@ -169,13 +187,20 @@ const webFallbackApi: HoneDesktopApi = {
     return res;
   },
   async explain({ originalText, adoptedText, adoptedTone }) {
+    const state = loadWebState();
     await new Promise((r) => setTimeout(r, 260));
     const { generateDemoExplanation } = await import('../../electron/llm');
-    return generateDemoExplanation(originalText, adoptedText, adoptedTone);
+    return generateDemoExplanation(
+      originalText,
+      adoptedText,
+      adoptedTone,
+      state.settings.language
+    );
   },
   async summarize({ text, requestId }) {
+    const state = loadWebState();
     const { generateDemoSummarize } = await import('../../electron/llm');
-    const res = generateDemoSummarize(text);
+    const res = generateDemoSummarize(text, state.settings.language);
     if (requestId) {
       await simulateWebStreamText(res.tldr, (partialTldr) => {
         emitWebStreamChunk({
@@ -199,8 +224,9 @@ const webFallbackApi: HoneDesktopApi = {
     return res;
   },
   async translate({ text, requestId }) {
+    const state = loadWebState();
     const { generateDemoTranslate } = await import('../../electron/llm');
-    const res = generateDemoTranslate(text);
+    const res = generateDemoTranslate(text, state.settings.language);
     if (requestId) {
       await simulateWebStreamText(
         res.translatedText,
@@ -231,6 +257,7 @@ const webFallbackApi: HoneDesktopApi = {
       temperature: 0.3,
       roleProfile: state.settings.roleProfile,
       demoMode: true,
+      locale: state.settings.language,
     });
     state.reports = [report, ...state.reports];
     saveWebState(state);
@@ -284,8 +311,11 @@ const webFallbackApi: HoneDesktopApi = {
   onUpdateProgress(_cb: (progress: UpdateProgress) => void) {
     return () => {};
   },
-  onRecordsUpdated(_cb: () => void) {
-    return () => {};
+  onRecordsUpdated(cb: () => void) {
+    webRecordsListeners.add(cb);
+    return () => {
+      webRecordsListeners.delete(cb);
+    };
   },
   onStreamChunk(cb: (chunk: StreamChunkEvent) => void) {
     webStreamListeners.add(cb);

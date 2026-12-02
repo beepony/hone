@@ -1,4 +1,56 @@
-import type { GlossaryTerm, PolishRecord, ToneKey } from '../src/types';
+import { getLocaleOption, normalizeLocale } from '../src/i18n';
+import type {
+  AppLocale,
+  GlossaryTerm,
+  PolishRecord,
+  ToneKey,
+  TranslationDirection,
+} from '../src/types';
+
+function getOutputLanguageSpec(locale?: AppLocale): {
+  locale: AppLocale;
+  name: string;
+  tipLengthRule: string;
+  unchangedTip: string;
+  noActionItems: string;
+} {
+  const normalized = normalizeLocale(locale);
+  const name = getLocaleOption(normalized).aiLanguageName;
+  switch (normalized) {
+    case 'en':
+      return {
+        locale: normalized,
+        name,
+        tipLengthRule: 'one concise English note (<=22 words)',
+        unchangedTip: 'Your original draft is already natural and clear—no edits needed.',
+        noActionItems: 'No explicit action items requiring your direct follow-up.',
+      };
+    case 'ja':
+      return {
+        locale: normalized,
+        name,
+        tipLengthRule: '簡潔な日本語コメント（35文字以内）',
+        unchangedTip: '元の文章はすでに自然で分かりやすいため、修正は不要です。',
+        noActionItems: 'あなた側で直接対応が必要な明確なアクション項目はありません。',
+      };
+    case 'ko':
+      return {
+        locale: normalized,
+        name,
+        tipLengthRule: '간결한 한국어 한 줄 코멘트(35자 이내)',
+        unchangedTip: '원문이 이미 자연스럽고 명확해 추가 수정이 필요 없습니다.',
+        noActionItems: '직접 후속 조치가 필요한 명확한 액션 항목은 없습니다.',
+      };
+    default:
+      return {
+        locale: normalized,
+        name,
+        tipLengthRule: '一句话简短中文批注(<=28字)',
+        unchangedTip: '原文表达已经很自然清晰，无需额外修改。',
+        noActionItems: '暂无需你方直接跟进的明确待办',
+      };
+  }
+}
 
 function formatGlossary(glossary: GlossaryTerm[]): string {
   const active = glossary.filter((g) => g.enabled);
@@ -20,10 +72,25 @@ const TONE_INSTRUCTIONS: Record<ToneKey, string> = {
 function formatTweakInstruction(tweakInstruction?: string): string {
   const raw = tweakInstruction?.trim();
   if (!raw) return '';
-  if (raw.includes('委婉') || raw.includes('柔和')) {
+  const lower = raw.toLowerCase();
+  if (
+    raw.includes('委婉') ||
+    raw.includes('柔和') ||
+    lower.includes('softer') ||
+    lower.includes('gentler') ||
+    raw.includes('柔らか') ||
+    raw.includes('부드럽')
+  ) {
     return `${raw} — Upgrade to Level 3 Deep Politeness (empathy + cushioning + proactive reassurance): open with a warm brief check-in or advance notice (e.g., "I hope you're all having a good day. Just wanted to let you know in advance..." / "打扰一下，提前跟大家同步一下…"), include a light preventative apology or consideration for potential inconvenience (e.g., "sorry for any inconvenience this might cause" / "sorry to bother you" / "如有不便请多包涵"), use high-consideration phrasing ("whenever it's convenient for you", "would it be possible to..."), and close with warm reassurance ("please don't hesitate to drop me a message anytime, and I'll gladly jump in" / "有需要随时留言，我一定第一时间协助").`;
   }
-  if (raw.includes('更短') || raw.includes('精简')) {
+  if (
+    raw.includes('更短') ||
+    raw.includes('精简') ||
+    lower.includes('shorter') ||
+    lower.includes('concise') ||
+    raw.includes('短く') ||
+    raw.includes('짧게')
+  ) {
     return `${raw} — Compress further by ~30% while keeping the current tone and core meaning: trim filler words, merge overlapping clauses, and use crisp verbs.`;
   }
   return raw;
@@ -36,8 +103,10 @@ export function buildPolishPrompts(params: {
   sourceApp: string;
   tone?: ToneKey;
   tweakInstruction?: string;
+  locale?: AppLocale;
 }) {
   const targetTone: ToneKey = params.tone || 'natural';
+  const lang = getOutputLanguageSpec(params.locale);
   const system = `You are an expert multilingual writing and expression coach for all scenarios (everyday chat, social posts, personal notes, articles, emails, and workplace communication).
 
 CRITICAL LANGUAGE RULE (Same-Language Polish):
@@ -64,7 +133,7 @@ Return ONLY valid JSON (no markdown fences):
   "variant": {
     "tone": "${targetTone}",
     "text": "...",
-    "tipZh": "一句话简短中文批注(<=28字)，指出最核心的改动原因"
+    "tipZh": "${lang.tipLengthRule} in ${lang.name}, explaining the key improvement"
   },
   "issueTags": ["chinglish" | "chinglish_politeness" | "collocation" | "grammar_tense" | "article_plural" | "sentence_structure" | "tone_harsh" | "word_choice" | "wordiness"]
 }`;
@@ -84,8 +153,10 @@ export function buildPolishStreamPrompts(params: {
   sourceApp: string;
   tone?: ToneKey;
   tweakInstruction?: string;
+  locale?: AppLocale;
 }) {
   const targetTone: ToneKey = params.tone || 'natural';
+  const lang = getOutputLanguageSpec(params.locale);
   const system = `You are an expert multilingual writing coach for all scenarios (casual chat, notes, social posts, articles, emails, and workplace writing).
 CRITICAL: Automatically detect the language (and script) of the Draft and ALWAYS polish in THAT EXACT SAME language. NEVER translate into another language. Keep mixed-language terms natural.
 Adapt to the draft's actual scenario—do NOT force workplace/corporate tone into casual or personal text.
@@ -95,14 +166,14 @@ Polish naturally like a native writer of that language:
 - Japanese/Korean/other languages: fix grammar, particles, phrasing, and honorific/politeness level to match the requested tone.
 Preserve exact meaning, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
 Follow the requested Tone and Preference rules decisively so each tone (natural, polite, formal, concise) has a distinct, unmistakable voice.
-Only when Tone is "natural" and no Preference is given: if the draft is already natural, fluent, and well-written, return the original draft verbatim without unnecessary edits and set tipZh to "原文表达已经很自然清晰，无需额外修改。".
+Only when Tone is "natural" and no Preference is given: if the draft is already natural, fluent, and well-written, return the original draft verbatim without unnecessary edits and set tipZh to "${lang.unchangedTip}".
 
 STRICT output format (no markdown fences or preamble):
 1. Output ONLY the polished text in the draft's original language directly.
 2. New line:
 ---META---
 3. Next line — single JSON object:
-{"tipZh":"<=28字中文核心改动原因","issueTags":["chinglish"|"chinglish_politeness"|"collocation"|"grammar_tense"|"article_plural"|"sentence_structure"|"tone_harsh"|"word_choice"|"wordiness"]}
+{"tipZh":"${lang.tipLengthRule} in ${lang.name}","issueTags":["chinglish"|"chinglish_politeness"|"collocation"|"grammar_tense"|"article_plural"|"sentence_structure"|"tone_harsh"|"word_choice"|"wordiness"]}
 
 User Background (use only if relevant): ${params.roleProfile || 'General user'}
 Protected Terms: ${formatGlossary(params.glossary)}`;
@@ -128,9 +199,11 @@ export function buildQuickReplyStreamPrompts(params: {
   sourceApp: string;
   tone?: ToneKey;
   tweakInstruction?: string;
+  locale?: AppLocale;
 }) {
   const targetTone: ToneKey = params.tone || 'natural';
-  const system = `You are a native-English workplace coach crafting a ready-to-send English reply from the user's intent (Chinese, English, or mixed).
+  const lang = getOutputLanguageSpec(params.locale);
+  const system = `You are a native-English workplace coach crafting a ready-to-send English reply from the user's intent (in any language).
 Match the medium (conversational for chat; greeting/sign-off for email), avoid Chinglish clichés, and preserve protected terms and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]).
 
 STRICT output format (no markdown fences or preamble):
@@ -138,7 +211,7 @@ STRICT output format (no markdown fences or preamble):
 2. New line:
 ---META---
 3. Next line — single JSON object:
-{"tipZh":"<=28字中文语气策略说明"}
+{"tipZh":"${lang.tipLengthRule} in ${lang.name} explaining the tone strategy"}
 
 User Profile: ${params.roleProfile}
 Protected Terms: ${formatGlossary(params.glossary)}`;
@@ -162,16 +235,18 @@ export function buildExplanationPrompts(params: {
   adoptedText: string;
   adoptedTone: ToneKey;
   roleProfile: string;
+  locale?: AppLocale;
 }) {
+  const lang = getOutputLanguageSpec(params.locale);
   const system = `You are a patient, practical multilingual writing coach helping the user understand WHY their draft was revised so they can write more naturally in any scenario.
 User Background (light context, use only when relevant): ${params.roleProfile || 'General user'}
 
 Compare the Original Draft and the Revised Version (${params.adoptedTone} tone), which are in the same language.
-Explain concretely in clear, friendly Simplified Chinese (quoting inline snippets in the draft's language) WHY the original sounds awkward or less effective and WHY the revised version reads more naturally and accurately. Include only applicable categories:
-- "grammar_tense": 语法、时态、助词/介词、主谓一致、冠词、单复数或标点规则问题
-- "word_choice": 用词精准度、习惯搭配、语体色彩或更地道的母语表达
-- "sentence_structure": 语序、句式流畅度、冗余删减与信息重点突出
-- "tone_pragmatics": 语气分寸、敬语/礼貌度、亲和力或正式度调整
+Explain concretely in clear, friendly ${lang.name} (quoting inline snippets in the draft's language) WHY the original sounds awkward or less effective and WHY the revised version reads more naturally and accurately. Include only applicable categories:
+- "grammar_tense": grammar, tense, particles/prepositions, agreement, articles, plurals, or punctuation
+- "word_choice": precision, collocations, register, or more idiomatic native phrasing
+- "sentence_structure": word order, sentence flow, conciseness, or emphasis
+- "tone_pragmatics": politeness, honorifics, warmth, or formality calibration
 
 Also extract 1-2 reusable expression templates in the SAME language as the draft that the user can reuse in similar contexts.
 
@@ -182,11 +257,11 @@ Return ONLY valid JSON (no markdown fences):
       "category": "grammar_tense|word_choice|sentence_structure|tone_pragmatics",
       "originalSpan": "excerpt from original",
       "revisedSpan": "excerpt from revised",
-      "whyZh": "通俗清晰的中文解释"
+      "whyZh": "clear, practical explanation written in ${lang.name}"
     }
   ],
   "reusablePatterns": [
-    { "pattern": "reusable template in the draft's language", "usageZh": "适用场景说明" }
+    { "pattern": "reusable template in the draft's language", "usageZh": "when to reuse this pattern, written in ${lang.name}" }
   ]
 }`;
 
@@ -198,18 +273,20 @@ export function buildSummarizePrompts(params: {
   text: string;
   glossary: GlossaryTerm[];
   roleProfile: string;
+  locale?: AppLocale;
 }) {
+  const lang = getOutputLanguageSpec(params.locale);
   const system = `You are an executive assistant for an IT/Tech/Operations professional.
 User Profile: ${params.roleProfile}
-Protected Terms (keep in English when summarizing into Chinese): ${formatGlossary(params.glossary)}
+Protected Terms (preserve verbatim): ${formatGlossary(params.glossary)}
 Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
 
-Summarize the email or long text into crisp, scannable Simplified Chinese.
+Summarize the email or long text into crisp, scannable ${lang.name}.
 Return ONLY valid JSON (no markdown fences):
 {
-  "tldr": "1-2句话核心结论",
-  "keyPoints": ["关键信息要点1", "关键信息要点2", "关键信息要点3"],
-  "actionItems": ["需要关注或跟进的行动项与截止时间（如无则写：暂无需你方直接跟进的明确待办）"]
+  "tldr": "1-2 sentence core takeaway in ${lang.name}",
+  "keyPoints": ["key point 1 in ${lang.name}", "key point 2", "key point 3"],
+  "actionItems": ["action item and deadline in ${lang.name} (if none, write: ${lang.noActionItems})"]
 }`;
 
   return { system, user: params.text };
@@ -219,17 +296,19 @@ export function buildSummarizeStreamPrompts(params: {
   text: string;
   glossary: GlossaryTerm[];
   roleProfile: string;
+  locale?: AppLocale;
 }) {
-  const system = `Summarize the text into crisp Simplified Chinese. Keep protected English terms and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
+  const lang = getOutputLanguageSpec(params.locale);
+  const system = `Summarize the text into crisp ${lang.name}. Keep protected terms and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]) verbatim.
 Use EXACTLY this plain-text format (no markdown fences or bold headers):
 TLDR:
-<1-2句核心结论>
+<1-2 sentence core takeaway in ${lang.name}>
 
 KEY_POINTS:
-- <要点>
+- <key point in ${lang.name}>
 
 ACTION_ITEMS:
-- <待办与截止时间，无则写：暂无需你方直接跟进的明确待办>
+- <action item and deadline in ${lang.name}; if none, write: ${lang.noActionItems}>
 
 User Profile: ${params.roleProfile}
 Protected Terms: ${formatGlossary(params.glossary)}`;
@@ -237,24 +316,43 @@ Protected Terms: ${formatGlossary(params.glossary)}`;
   return { system, user: params.text };
 }
 
+function getTranslationTargetInstruction(direction: TranslationDirection): string {
+  switch (direction) {
+    case 'en_to_zh':
+      return 'Translate into natural, fluent workplace Simplified Chinese (keep protected English terms verbatim).';
+    case 'zh_to_en':
+    case 'ja_to_en':
+    case 'ko_to_en':
+    case 'auto_to_en':
+      return 'Translate into natural, idiomatic workplace English.';
+    case 'en_to_ja':
+      return 'Translate into natural, fluent business Japanese (keep protected English terms verbatim).';
+    case 'en_to_ko':
+      return 'Translate into natural, fluent business Korean (keep protected English terms verbatim).';
+  }
+}
+
 export function buildTranslatePrompts(params: {
   text: string;
   glossary: GlossaryTerm[];
   roleProfile: string;
+  locale?: AppLocale;
+  direction?: TranslationDirection;
 }) {
-  const system = `You are a professional bilingual IT/Tech workplace translator.
+  const direction: TranslationDirection =
+    params.direction || (params.locale === 'ja' ? 'en_to_ja' : params.locale === 'ko' ? 'en_to_ko' : 'en_to_zh');
+  const targetInstruction = getTranslationTargetInstruction(direction);
+  const system = `You are a professional multilingual IT/Tech workplace translator.
 User Profile: ${params.roleProfile}
-Protected Terms (keep original English terms when translating into Chinese): ${formatGlossary(params.glossary)}
+Protected Terms (preserve verbatim): ${formatGlossary(params.glossary)}
 Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
 
-Auto-detect the language:
-- If the input is primarily English, translate into natural, fluent workplace Simplified Chinese.
-- If the input is primarily Chinese, translate into natural, idiomatic workplace English.
+${targetInstruction}
 
 Return ONLY valid JSON (no markdown fences):
 {
-  "detectedDirection": "en_to_zh" | "zh_to_en",
-  "translatedText": "完整译文（保留原有段落结构）"
+  "detectedDirection": "${direction}",
+  "translatedText": "full translated text preserving paragraph breaks"
 }`;
 
   return { system, user: params.text };
@@ -264,14 +362,11 @@ export function buildTranslateStreamPrompts(params: {
   text: string;
   glossary: GlossaryTerm[];
   roleProfile: string;
-  direction?: 'en_to_zh' | 'zh_to_en';
+  direction?: TranslationDirection;
 }) {
-  const targetInstruction =
-    params.direction === 'zh_to_en'
-      ? 'Translate into natural, idiomatic workplace English.'
-      : 'Translate into natural, fluent workplace Simplified Chinese (keep protected English terms in English).';
+  const targetInstruction = getTranslationTargetInstruction(params.direction || 'en_to_zh');
 
-  const system = `You are a bilingual workplace translator. Output ONLY the full translated text directly (no labels, no markdown fences), preserving paragraph breaks, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]).
+  const system = `You are a multilingual workplace translator. Output ONLY the full translated text directly (no labels, no markdown fences), preserving paragraph breaks, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]).
 User Profile: ${params.roleProfile}
 Protected Terms: ${formatGlossary(params.glossary)}`;
 
@@ -282,7 +377,9 @@ Protected Terms: ${formatGlossary(params.glossary)}`;
 export function buildReviewPrompts(params: {
   records: PolishRecord[];
   roleProfile: string;
+  locale?: AppLocale;
 }) {
+  const lang = getOutputLanguageSpec(params.locale);
   const compactRecords = params.records.slice(0, 60).map((r, i) => ({
     n: i + 1,
     app: r.sourceApp,
@@ -292,10 +389,10 @@ export function buildReviewPrompts(params: {
     adopted: r.adoptedText,
   }));
 
-  const system = `You are a senior English communication coach reviewing a Chinese-speaking IT/Tech professional's real workplace writing history.
+  const system = `You are a senior communication coach reviewing a professional's real workplace writing history.
 User Profile: ${params.roleProfile}
 
-Analyze the provided original-vs-adopted records and generate an actionable, encouraging Chinese review report:
+Analyze the provided original-vs-adopted records and generate an actionable, encouraging review report written in ${lang.name}:
 - Identify Top 3-5 recurring writing habits/issues with real examples quoted directly from the records.
 - Distill a practical Phrasebook (5-8 reusable workplace expressions grouped by scenario).
 - Give 2-3 concrete, specific habits to practice next week.
@@ -304,16 +401,16 @@ Return ONLY valid JSON (no markdown fences):
 {
   "topIssues": [
     {
-      "title": "问题标题（如：高频使用中式直译 'please help to...'）",
+      "title": "issue title in ${lang.name}",
       "count": 3,
-      "diagnosisZh": "原因剖析与改进规律",
+      "diagnosisZh": "root cause and actionable rule in ${lang.name}",
       "examples": [{ "original": "...", "revised": "..." }]
     }
   ],
   "phrasebook": [
-    { "scenario": "催办 / 确认进展", "expression": "...", "tipZh": "简短使用说明" }
+    { "scenario": "scenario label in ${lang.name}", "expression": "...", "tipZh": "brief usage note in ${lang.name}" }
   ],
-  "nextFocus": ["本周可执行练习重点1", "本周可执行练习重点2"]
+  "nextFocus": ["concrete practice goal 1 in ${lang.name}", "concrete practice goal 2 in ${lang.name}"]
 }`;
 
   return {

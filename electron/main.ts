@@ -6,6 +6,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  nativeTheme,
   net,
   screen,
   shell,
@@ -13,12 +14,16 @@ import {
   Tray,
 } from 'electron';
 import path from 'node:path';
+import { normalizeLocale, translate } from '../src/i18n';
+import { normalizeThemeMode } from '../src/theme/ThemeProvider';
 import type {
+  AppLocale,
   PersistedState,
   PolishRecord,
   PopoverMode,
   ProviderConfig,
   TaskType,
+  ThemeMode,
   ToneKey,
 } from '../src/types';
 import {
@@ -95,6 +100,53 @@ function formatTrayShortcut(accelerator: string): string {
   return isMac ? parts.join('') : parts.join('+');
 }
 
+const LIGHT_WINDOW_BG = '#FAF9F7';
+const DARK_WINDOW_BG = '#111113';
+
+function applyNativeTheme(theme?: ThemeMode): void {
+  const normalized = normalizeThemeMode(theme);
+  nativeTheme.themeSource = normalized;
+  const bg = nativeTheme.shouldUseDarkColors ? DARK_WINDOW_BG : LIGHT_WINDOW_BG;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setBackgroundColor(bg);
+  }
+}
+
+function updateMacApplicationMenu(locale?: AppLocale): void {
+  if (process.platform !== 'darwin') return;
+  const normalized = normalizeLocale(locale);
+  const macMenu = Menu.buildFromTemplate([
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        { type: 'separator' },
+        {
+          label: translate(normalized, 'menu.settings'),
+          accelerator: 'CommandOrControl+,',
+          click: () => {
+            if (!mainWindow || mainWindow.isDestroyed()) {
+              mainWindow = createDashboardWindow();
+            }
+            mainWindow.show();
+            mainWindow.focus();
+            mainWindow.webContents.send('hone:navigate-tab', 'settings');
+          },
+        },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    },
+    { role: 'editMenu' },
+    { role: 'windowMenu' },
+  ]);
+  Menu.setApplicationMenu(macMenu);
+}
+
 function createDashboardWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin';
   const win = new BrowserWindow({
@@ -105,7 +157,7 @@ function createDashboardWindow(): BrowserWindow {
     show: false,
     title: 'Hone',
     icon: getAppIconPath(),
-    backgroundColor: '#FAF9F7',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
     autoHideMenuBar: !isMac,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
     ...(isMac ? { trafficLightPosition: { x: 20, y: 24 } } : {}),
@@ -143,7 +195,7 @@ function createDashboardWindow(): BrowserWindow {
 
 function createPopoverWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    width: 436,
+    width: 484,
     height: 68,
     show: false,
     frame: false,
@@ -184,24 +236,33 @@ function createPopoverWindow(): BrowserWindow {
 
 function attachContextMenu(win: BrowserWindow): void {
   win.webContents.on('context-menu', (_event, params) => {
+    const locale = normalizeLocale(loadState().settings.language);
     const template: Electron.MenuItemConstructorOptions[] = [];
     const hasSelection = Boolean(params.selectionText && params.selectionText.trim().length > 0);
 
     if (params.isEditable) {
       template.push(
-        { role: 'undo', label: '撤销', enabled: params.editFlags.canUndo },
-        { role: 'redo', label: '重做', enabled: params.editFlags.canRedo },
+        { role: 'undo', label: translate(locale, 'menu.undo'), enabled: params.editFlags.canUndo },
+        { role: 'redo', label: translate(locale, 'menu.redo'), enabled: params.editFlags.canRedo },
         { type: 'separator' },
-        { role: 'cut', label: '剪切', enabled: params.editFlags.canCut },
-        { role: 'copy', label: '复制', enabled: params.editFlags.canCopy },
-        { role: 'paste', label: '粘贴', enabled: params.editFlags.canPaste },
+        { role: 'cut', label: translate(locale, 'menu.cut'), enabled: params.editFlags.canCut },
+        { role: 'copy', label: translate(locale, 'menu.copy'), enabled: params.editFlags.canCopy },
+        { role: 'paste', label: translate(locale, 'menu.paste'), enabled: params.editFlags.canPaste },
         { type: 'separator' },
-        { role: 'selectAll', label: '全选', enabled: params.editFlags.canSelectAll }
+        {
+          role: 'selectAll',
+          label: translate(locale, 'menu.selectAll'),
+          enabled: params.editFlags.canSelectAll,
+        }
       );
     } else if (hasSelection) {
       template.push(
-        { role: 'copy', label: '复制', enabled: params.editFlags.canCopy },
-        { role: 'selectAll', label: '全选', enabled: params.editFlags.canSelectAll }
+        { role: 'copy', label: translate(locale, 'menu.copy'), enabled: params.editFlags.canCopy },
+        {
+          role: 'selectAll',
+          label: translate(locale, 'menu.selectAll'),
+          enabled: params.editFlags.canSelectAll,
+        }
       );
     }
 
@@ -319,7 +380,7 @@ async function triggerPopover(mode: PopoverMode) {
   popoverStage = isCapsule ? 'capsule' : 'expanded';
   positionPopoverNearCursor(
     popoverWindow,
-    isCapsule ? 436 : 584,
+    isCapsule ? 484 : 584,
     isCapsule ? 68 : 556
   );
   if (process.platform === 'darwin') {
@@ -368,6 +429,7 @@ function registerShortcuts(initialState?: PersistedState) {
 function updateTrayMenu(initialState?: PersistedState) {
   if (!tray) return;
   const state = initialState ?? loadState();
+  const locale = normalizeLocale(state.settings.language);
   const polishKey = formatTrayShortcut(
     state.settings.polishShortcut || 'CommandOrControl+Shift+R'
   );
@@ -375,11 +437,17 @@ function updateTrayMenu(initialState?: PersistedState) {
     state.settings.summarizeShortcut || 'CommandOrControl+Shift+T'
   );
   const menu = Menu.buildFromTemplate([
-    { label: `呼出润色浮窗 (${polishKey})`, click: () => void triggerPopover('polish') },
-    { label: `长邮件总结与翻译 (${summarizeKey})`, click: () => void triggerPopover('summarize') },
+    {
+      label: translate(locale, 'menu.trayPolish', { shortcut: polishKey }),
+      click: () => void triggerPopover('polish'),
+    },
+    {
+      label: translate(locale, 'menu.traySummarize', { shortcut: summarizeKey }),
+      click: () => void triggerPopover('summarize'),
+    },
     { type: 'separator' },
     {
-      label: '打开工作台与复盘',
+      label: translate(locale, 'menu.trayDashboard'),
       click: () => {
         mainWindow?.show();
         mainWindow?.focus();
@@ -387,7 +455,7 @@ function updateTrayMenu(initialState?: PersistedState) {
     },
     { type: 'separator' },
     {
-      label: '退出 Hone',
+      label: translate(locale, 'menu.trayQuit'),
       click: () => {
         isQuitting = true;
         app.quit();
@@ -550,6 +618,9 @@ function notifyStateChanged() {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('hone:records-updated');
   }
+  if (popoverWindow && !popoverWindow.isDestroyed()) {
+    popoverWindow.webContents.send('hone:records-updated');
+  }
 }
 
 async function executeWithProviderFallback<T>(
@@ -593,8 +664,12 @@ function registerIpc() {
 
   handleTrustedIpc('hone:save-state', (_e, nextState: PersistedState) => {
     saveState(nextState);
-    registerShortcuts();
-    return loadState();
+    const saved = loadState();
+    applyNativeTheme(saved.settings.theme);
+    updateMacApplicationMenu(saved.settings.language);
+    registerShortcuts(saved);
+    notifyStateChanged();
+    return saved;
   });
 
   handleTrustedIpc(
@@ -666,6 +741,7 @@ function registerIpc() {
           glossary: state.glossary,
           enableMasking: state.settings.enablePrivacyMasking,
           demoMode: state.settings.demoMode,
+          locale: state.settings.language,
           onStream: payload.requestId
             ? (text) => {
                 if (!event.sender.isDestroyed()) {
@@ -713,6 +789,7 @@ function registerIpc() {
           glossary: state.glossary,
           enableMasking: state.settings.enablePrivacyMasking,
           demoMode: state.settings.demoMode,
+          locale: state.settings.language,
           onStream: payload.requestId
             ? (text) => {
                 if (!event.sender.isDestroyed()) {
@@ -749,6 +826,7 @@ function registerIpc() {
           roleProfile: state.settings.roleProfile,
           enableMasking: state.settings.enablePrivacyMasking,
           demoMode: state.settings.demoMode,
+          locale: state.settings.language,
         })
       );
     }
@@ -769,6 +847,7 @@ function registerIpc() {
           glossary: state.glossary,
           enableMasking: state.settings.enablePrivacyMasking,
           demoMode: state.settings.demoMode,
+          locale: state.settings.language,
           onStream: payload.requestId
             ? (partial) => {
                 if (!event.sender.isDestroyed()) {
@@ -802,6 +881,7 @@ function registerIpc() {
           glossary: state.glossary,
           enableMasking: state.settings.enablePrivacyMasking,
           demoMode: state.settings.demoMode,
+          locale: state.settings.language,
           onStream: payload.requestId
             ? (partial) => {
                 if (!event.sender.isDestroyed()) {
@@ -831,6 +911,7 @@ function registerIpc() {
         roleProfile: state.settings.roleProfile,
         enableMasking: state.settings.enablePrivacyMasking,
         demoMode: state.settings.demoMode,
+        locale: state.settings.language,
       })
     );
     const latestState = loadState();
@@ -900,7 +981,7 @@ function registerIpc() {
       if (!popoverWindow || popoverWindow.isDestroyed()) return;
       if (width >= 500) {
         popoverStage = 'expanded';
-      } else if (width <= 460) {
+      } else if (width <= 496) {
         popoverStage = 'capsule';
       }
       const bounds = popoverWindow.getBounds();
@@ -977,41 +1058,20 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     setLlmFetch((input, init) => net.fetch(input, init));
+    const initialState = loadState();
+    applyNativeTheme(initialState.settings.theme);
+    nativeTheme.on('updated', () => {
+      const bg = nativeTheme.shouldUseDarkColors ? DARK_WINDOW_BG : LIGHT_WINDOW_BG;
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.setBackgroundColor(bg);
+      }
+    });
     if (process.platform === 'win32') {
       app.setAppUserModelId('com.hone.desktop');
       Menu.setApplicationMenu(null);
     }
     if (process.platform === 'darwin') {
-      const macMenu = Menu.buildFromTemplate([
-        {
-          label: app.name,
-          submenu: [
-            { role: 'about' },
-            { type: 'separator' },
-            {
-              label: '偏好与模型设置…',
-              accelerator: 'CommandOrControl+,',
-              click: () => {
-                if (!mainWindow || mainWindow.isDestroyed()) {
-                  mainWindow = createDashboardWindow();
-                }
-                mainWindow.show();
-                mainWindow.focus();
-                mainWindow.webContents.send('hone:navigate-tab', 'settings');
-              },
-            },
-            { type: 'separator' },
-            { role: 'hide' },
-            { role: 'hideOthers' },
-            { role: 'unhide' },
-            { type: 'separator' },
-            { role: 'quit' },
-          ],
-        },
-        { role: 'editMenu' },
-        { role: 'windowMenu' },
-      ]);
-      Menu.setApplicationMenu(macMenu);
+      updateMacApplicationMenu(initialState.settings.language);
     }
     if (process.platform === 'darwin' && app.dock) {
       const dockImg = nativeImage.createFromPath(getAppIconPath());
@@ -1021,7 +1081,6 @@ if (!gotSingleInstanceLock) {
     }
     registerIpc();
     mainWindow = createDashboardWindow();
-    const initialState = loadState();
     createTray(initialState);
     registerShortcuts(initialState);
 

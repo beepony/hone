@@ -1,4 +1,14 @@
-import { ArrowDownToLine, Loader2, SlidersHorizontal, X } from 'lucide-react';
+import {
+  ArrowDownToLine,
+  Check,
+  Globe,
+  Loader2,
+  Monitor,
+  Moon,
+  SlidersHorizontal,
+  Sun,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { HistoryView } from './components/HistoryView';
 import { HonePanel } from './components/HonePanel';
@@ -12,8 +22,25 @@ import {
   formatShortcutKeys,
   isMacPlatform,
 } from './constants/presets';
+import {
+  LOCALE_OPTIONS,
+  getLocaleOption,
+  getThemeLabel,
+  normalizeLocale,
+  translate,
+  type MessageKey,
+} from './i18n';
+import { I18nProvider } from './i18n/I18nProvider';
+import { ThemeProvider, normalizeThemeMode } from './theme/ThemeProvider';
 import { honeBridge } from './services/bridge';
-import type { PersistedState, ReviewReport, UpdateCheckResult, UpdateProgress } from './types';
+import type {
+  AppLocale,
+  PersistedState,
+  ReviewReport,
+  ThemeMode,
+  UpdateCheckResult,
+  UpdateProgress,
+} from './types';
 
 type NavTab = 'playground' | 'history' | 'review';
 
@@ -30,6 +57,8 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>('playground');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [state, setState] = useState<PersistedState | null>(null);
   const [appVersion, setAppVersion] = useState<string>('');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
@@ -40,6 +69,16 @@ export function App() {
   const previousFocusedRef = useRef<HTMLElement | null>(null);
   const checkingUpdateRef = useRef<boolean>(false);
   const prevSettingsOpenRef = useRef<boolean>(false);
+  const languageMenuRef = useRef<HTMLDivElement | null>(null);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const locale = normalizeLocale(state?.settings.language);
+  const themeMode = normalizeThemeMode(state?.settings.theme);
+  const currentLocaleOption = getLocaleOption(locale);
+  const t = useCallback(
+    (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params),
+    [locale]
+  );
 
   const refreshState = useCallback(async () => {
     const loaded = await honeBridge.getState();
@@ -68,12 +107,16 @@ export function App() {
       await honeBridge.openExternal(updateInfo.releaseUrl);
       return;
     }
-    setUpdateProgress({ stage: 'downloading', percent: 0, message: '准备下载更新…' });
+    setUpdateProgress({
+      stage: 'downloading',
+      percent: 0,
+      message: t('header.preparingDownload'),
+    });
     await honeBridge.installUpdate({
       downloadUrl: updateInfo.downloadUrl,
       assetName: updateInfo.assetName,
     });
-  }, [updateInfo]);
+  }, [t, updateInfo]);
 
   useEffect(() => {
     void refreshState();
@@ -177,27 +220,72 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === ',') {
         e.preventDefault();
+        setLanguageMenuOpen(false);
+        setThemeMenuOpen(false);
         setSettingsOpen((open) => !open);
-      } else if (e.key === 'Escape' && settingsOpen) {
-        e.preventDefault();
-        setSettingsOpen(false);
+      } else if (e.key === 'Escape') {
+        if (languageMenuOpen || themeMenuOpen) {
+          e.preventDefault();
+          setLanguageMenuOpen(false);
+          setThemeMenuOpen(false);
+        } else if (settingsOpen) {
+          e.preventDefault();
+          setSettingsOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [view, settingsOpen]);
+  }, [view, settingsOpen, languageMenuOpen, themeMenuOpen]);
+
+  useEffect(() => {
+    if (!languageMenuOpen && !themeMenuOpen) return;
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (languageMenuOpen && languageMenuRef.current && !languageMenuRef.current.contains(target)) {
+        setLanguageMenuOpen(false);
+      }
+      if (themeMenuOpen && themeMenuRef.current && !themeMenuRef.current.contains(target)) {
+        setThemeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, [languageMenuOpen, themeMenuOpen]);
 
   if (view === 'popover') {
     return (
-      <div className="h-screen w-screen bg-transparent p-2.5">
-        <HonePanel variant="popover" onRecordSaved={() => void refreshState()} />
-      </div>
+      <ThemeProvider theme={themeMode}>
+        <I18nProvider locale={locale}>
+          <div className="h-screen w-screen bg-transparent p-2.5">
+            <HonePanel variant="popover" onRecordSaved={() => void refreshState()} />
+          </div>
+        </I18nProvider>
+      </ThemeProvider>
     );
   }
 
   const handleSaveState = async (next: PersistedState) => {
     const saved = await honeBridge.saveState(next);
     setState(saved);
+  };
+
+  const handleSelectLanguage = async (nextLocale: AppLocale) => {
+    setLanguageMenuOpen(false);
+    if (!state || nextLocale === locale) return;
+    await handleSaveState({
+      ...state,
+      settings: { ...state.settings, language: nextLocale },
+    });
+  };
+
+  const handleSelectTheme = async (nextTheme: ThemeMode) => {
+    setThemeMenuOpen(false);
+    if (!state || nextTheme === themeMode) return;
+    await handleSaveState({
+      ...state,
+      settings: { ...state.settings, theme: nextTheme },
+    });
   };
 
   const handleToggleStar = async (id: string) => {
@@ -226,9 +314,12 @@ export function App() {
   );
   const settingsShortcutLabel = formatPrimaryShortcut(',');
   const isMac = isMacPlatform();
+  const ActiveThemeIcon = themeMode === 'dark' ? Moon : themeMode === 'light' ? Sun : Monitor;
 
   return (
-    <div className="apple-canvas relative flex h-screen w-screen flex-col overflow-hidden">
+    <ThemeProvider theme={themeMode}>
+      <I18nProvider locale={locale}>
+        <div className="apple-canvas relative flex h-screen w-screen flex-col overflow-hidden">
       {/* 2026 Liquid Glass Floating Top Bar — No Sidebar, Pure Canvas */}
       <header
         className={`${isMac ? 'app-drag ' : ''}relative z-20 flex h-16 shrink-0 items-center`}
@@ -245,20 +336,20 @@ export function App() {
             <WoodpeckerLogo size={30} className="shrink-0" />
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-1.5">
-                <span className="text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-[#18181B]">
+                <span className="text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-[#18181B] dark:text-[#F5F5F7]">
                   Hone
                 </span>
                 {state?.settings.demoMode && (
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(true)}
-                    className="app-no-drag rounded-full bg-black/[0.045] px-2 py-0.5 text-[10.5px] font-medium leading-none text-[#71717A] transition hover:bg-black/[0.08] hover:text-[#18181B]"
+                    className="app-no-drag whitespace-nowrap rounded-full bg-black/[0.045] px-2 py-0.5 text-[10.5px] font-medium leading-none text-[#71717A] transition hover:bg-black/[0.08] hover:text-[#18181B] dark:bg-white/[0.09] dark:text-[#A1A1AA] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
                   >
-                    体验模式
+                    {t('header.demoMode')}
                   </button>
                 )}
               </div>
-              <span className="text-[10.5px] font-normal leading-none tracking-[0.01em] text-[#A1A1AA]">
+              <span className="text-[10.5px] font-normal leading-none tracking-[0.01em] text-[#A1A1AA] dark:text-[#71717A]">
                 Words shape worlds
               </span>
             </div>
@@ -268,9 +359,9 @@ export function App() {
           <nav className="app-no-drag liquid-pill flex shrink-0 items-center gap-0.5 justify-self-center rounded-full p-1">
             {(
               [
-                { key: 'playground', label: '工作台' },
-                { key: 'history', label: '语料库' },
-                { key: 'review', label: '复盘' },
+                { key: 'playground', label: t('header.nav.playground') },
+                { key: 'history', label: t('header.nav.history') },
+                { key: 'review', label: t('header.nav.review') },
               ] as Array<{ key: NavTab; label: string }>
             ).map(({ key, label }) => {
               const active = activeTab === key;
@@ -279,10 +370,10 @@ export function App() {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium transition-all ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all ${
                     active
-                      ? 'bg-[#18181B] text-white shadow-sm'
-                      : 'text-[#52525B] hover:bg-black/[0.045] hover:text-[#18181B]'
+                      ? 'bg-[#18181B] text-white shadow-sm dark:bg-[#F5F5F7] dark:text-[#111113]'
+                      : 'text-[#52525B] hover:bg-black/[0.045] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
                   }`}
                 >
                   <span>{label}</span>
@@ -291,8 +382,8 @@ export function App() {
             })}
           </nav>
 
-          {/* Right Quiet Controls: Live Shortcut Pill + Settings Sheet Trigger */}
-          <div className="app-no-drag flex shrink-0 items-center gap-2 justify-self-end">
+          {/* Right Quiet Controls: Update + Shortcut Pill + Language + Theme + Settings */}
+          <div className="app-no-drag flex shrink-0 items-center gap-1.5 justify-self-end">
             {updateInfo?.hasUpdate && (
               <button
                 type="button"
@@ -305,8 +396,8 @@ export function App() {
                 onClick={() => void handleInstallUpdate()}
                 title={
                   updateInfo.downloadUrl
-                    ? `一键下载并安装 Hone v${updateInfo.latestVersion}`
-                    : `前往下载 Hone v${updateInfo.latestVersion}`
+                    ? t('header.updateDownloadTitle', { version: updateInfo.latestVersion })
+                    : t('header.updatePageTitle', { version: updateInfo.latestVersion })
                 }
                 className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0071E3] px-3 text-[12px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75"
               >
@@ -322,8 +413,8 @@ export function App() {
                     ? `${updateProgress.percent ?? 0}%`
                     : updateProgress?.stage === 'installing' ||
                       updateProgress?.stage === 'restarting'
-                    ? '安装中'
-                    : '更新'}
+                    ? t('header.updateInstalling')
+                    : t('header.update')}
                 </span>
               </button>
             )}
@@ -331,25 +422,136 @@ export function App() {
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              title="当前全局划词快捷键（点击自定义）"
-              className="hidden h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-black/[0.11] bg-white/95 pl-2.5 pr-2 text-[12px] font-medium text-[#3F3F46] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:border-black/[0.2] hover:bg-white hover:text-[#18181B] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] sm:inline-flex"
+              title={t('header.shortcutTitle')}
+              className="hidden h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-black/[0.11] bg-white/95 pl-2.5 pr-2 text-[12px] font-medium text-[#3F3F46] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:border-black/[0.2] hover:bg-white hover:text-[#18181B] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] dark:border-white/[0.12] dark:bg-[#1C1C1E]/95 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7] min-[960px]:inline-flex"
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3] shadow-[0_0_0_2px_rgba(0,113,227,0.16)]" />
                 <span className="hidden lg:inline">
-                  划词<span className="hidden xl:inline">快捷键</span>
+                  {t('header.shortcutShort')}
+                  <span className="hidden xl:inline">{t('header.shortcutLong')}</span>
                 </span>
               </span>
               <ShortcutKeycaps keys={polishKeys} size="sm" variant="pill" />
             </button>
 
+            {/* Language Switcher */}
+            <div ref={languageMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="language-switcher"
+                onClick={() => {
+                  setThemeMenuOpen(false);
+                  setLanguageMenuOpen((open) => !open);
+                }}
+                title={t('header.languageTitle')}
+                aria-label={t('header.languageAria')}
+                aria-haspopup="menu"
+                aria-expanded={languageMenuOpen}
+                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-black/[0.1] bg-white/90 px-2.5 text-[11.5px] font-medium text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7]"
+              >
+                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <span>{currentLocaleOption.shortLabel}</span>
+              </button>
+
+              {languageMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="language-menu"
+                  aria-label={t('header.languageAria')}
+                  className="apple-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[148px] rounded-2xl p-1.5"
+                >
+                  {LOCALE_OPTIONS.map((opt) => {
+                    const active = opt.value === locale;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        data-testid={`language-option-${opt.value}`}
+                        onClick={() => void handleSelectLanguage(opt.value)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition ${
+                          active
+                            ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]'
+                            : 'text-[#1D1D1F] hover:bg-black/[0.045] dark:text-[#E5E5EA] dark:hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <span>{opt.nativeLabel}</span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Theme Switcher */}
+            <div ref={themeMenuRef} className="relative">
+              <button
+                type="button"
+                data-testid="theme-switcher"
+                onClick={() => {
+                  setLanguageMenuOpen(false);
+                  setThemeMenuOpen((open) => !open);
+                }}
+                title={t('header.themeTitle', { mode: getThemeLabel(locale, themeMode) })}
+                aria-label={t('header.themeAria')}
+                aria-haspopup="menu"
+                aria-expanded={themeMenuOpen}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7]"
+              >
+                <ActiveThemeIcon className="h-3.5 w-3.5" />
+              </button>
+
+              {themeMenuOpen && (
+                <div
+                  role="menu"
+                  data-testid="theme-menu"
+                  aria-label={t('header.themeAria')}
+                  className="apple-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[144px] rounded-2xl p-1.5"
+                >
+                  {(
+                    [
+                      { value: 'system', icon: Monitor, label: t('theme.system') },
+                      { value: 'light', icon: Sun, label: t('theme.light') },
+                      { value: 'dark', icon: Moon, label: t('theme.dark') },
+                    ] as Array<{ value: ThemeMode; icon: typeof Monitor; label: string }>
+                  ).map(({ value, icon: Icon, label }) => {
+                    const active = themeMode === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        data-testid={`theme-option-${value}`}
+                        onClick={() => void handleSelectTheme(value)}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition ${
+                          active
+                            ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]'
+                            : 'text-[#1D1D1F] hover:bg-black/[0.045] dark:text-[#E5E5EA] dark:hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <span>{label}</span>
+                        </span>
+                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <button
               ref={settingsTriggerRef}
               type="button"
               onClick={() => setSettingsOpen(true)}
-              title={`偏好与模型设置 (${settingsShortcutLabel})`}
-              aria-label="偏好与模型设置"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B]"
+              title={t('header.settingsTitle', { shortcut: settingsShortcutLabel })}
+              aria-label={t('header.settingsAria')}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7]"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
             </button>
@@ -376,15 +578,15 @@ export function App() {
           </div>
 
           {/* Whisper-Quiet Growth Pulse */}
-          <div className="mt-3 flex items-center justify-between px-1 text-[11.5px] text-[#71717A]">
+          <div className="mt-3 flex items-center justify-between px-1 text-[11.5px] text-[#71717A] dark:text-[#8E8E93]">
             <button
               type="button"
               onClick={() => setActiveTab('history')}
-              className="transition hover:text-[#18181B]"
+              className="transition hover:text-[#18181B] dark:hover:text-[#F5F5F7]"
             >
-              已沉淀 {state?.records.length ?? 0} 条真实写作语料
+              {t('header.footerCorpus', { count: state?.records.length ?? 0 })}
             </button>
-              <span>按 {settingsShortcutLabel} 打开设置 · 按 1–4 瞬切口吻</span>
+            <span>{t('header.footerHint', { shortcut: settingsShortcutLabel })}</span>
           </div>
         </div>
 
@@ -412,7 +614,7 @@ export function App() {
       {/* Frosted macOS Settings Sheet Overlay (⌘,) */}
       {settingsOpen && state && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-6 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-6 backdrop-blur-sm dark:bg-black/55"
           onClick={() => setSettingsOpen(false)}
         >
           <div
@@ -421,22 +623,22 @@ export function App() {
             aria-modal="true"
             aria-labelledby="settings-dialog-title"
             tabIndex={-1}
-            className="flex max-h-[86vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[22px] border border-black/[0.08] bg-[#FAF9F7]/96 shadow-[0_32px_80px_rgba(0,0,0,0.22)] backdrop-blur-2xl"
+            className="flex max-h-[86vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[22px] border border-black/[0.08] bg-[#FAF9F7]/96 shadow-[0_32px_80px_rgba(0,0,0,0.22)] backdrop-blur-2xl dark:border-white/[0.12] dark:bg-[#141416]/96 dark:shadow-[0_32px_80px_rgba(0,0,0,0.65)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-black/[0.06] px-6 py-4">
+            <div className="flex items-center justify-between border-b border-black/[0.06] px-6 py-4 dark:border-white/[0.08]">
               <span
                 id="settings-dialog-title"
-                className="text-[14px] font-semibold tracking-[-0.015em] text-[#18181B]"
+                className="text-[14px] font-semibold tracking-[-0.015em] text-[#18181B] dark:text-[#F5F5F7]"
               >
-                偏好与模型设置
+                {t('header.settingsDialogTitle')}
               </span>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(false)}
-                aria-label="关闭设置"
-                title="关闭设置 (Esc)"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.05] text-[#52525B] transition hover:bg-black/[0.1] hover:text-[#18181B]"
+                aria-label={t('header.closeSettingsAria')}
+                title={t('header.closeSettingsTitle')}
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.05] text-[#52525B] transition hover:bg-black/[0.1] hover:text-[#18181B] dark:bg-white/[0.08] dark:text-[#A1A1AA] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -456,7 +658,9 @@ export function App() {
           </div>
         </div>
       )}
-    </div>
+        </div>
+      </I18nProvider>
+    </ThemeProvider>
   );
 }
 

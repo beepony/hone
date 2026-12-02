@@ -1,6 +1,7 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatShortcutKeys } from '../constants/presets';
+import { useI18n } from '../i18n/I18nProvider';
 import { ShortcutKeycaps } from './ShortcutKeycaps';
 
 interface ShortcutRecorderProps {
@@ -31,6 +32,7 @@ function eventToAccelerator(e: KeyboardEvent): string | null {
 
 export function ShortcutRecorder({ value, defaultValue, onChange }: ShortcutRecorderProps) {
   const [recording, setRecording] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     if (!recording) return;
@@ -67,8 +69,8 @@ export function ShortcutRecorder({ value, defaultValue, onChange }: ShortcutReco
         <button
           type="button"
           onClick={() => onChange(defaultValue)}
-          title="恢复默认快捷键"
-          className="rounded-lg p-1.5 text-[#86868B] transition hover:bg-black/[0.05] hover:text-[#1D1D1F]"
+          title={t('shortcut.resetTitle')}
+          className="rounded-lg p-1.5 text-[#86868B] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F4F4F5]"
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
@@ -79,12 +81,12 @@ export function ShortcutRecorder({ value, defaultValue, onChange }: ShortcutReco
         onClick={() => setRecording((r) => !r)}
         className={`inline-flex min-w-[138px] items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] transition-all ${
           recording
-            ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] ring-2 ring-[#0071E3]/35'
-            : 'bg-[#F5F5F7] text-[#1D1D1F] ring-1 ring-black/[0.08] hover:bg-black/[0.06]'
+            ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] ring-2 ring-[#0071E3]/35 dark:bg-[#0A84FF]/20 dark:text-[#60A5FA] dark:ring-[#0A84FF]/45'
+            : 'bg-[#F5F5F7] text-[#1D1D1F] ring-1 ring-black/[0.08] hover:bg-black/[0.06] dark:bg-white/[0.06] dark:text-[#F4F4F5] dark:ring-white/[0.12] dark:hover:bg-white/[0.1]'
         }`}
       >
         {recording ? (
-          <span className="animate-pulse">请按下组合键…</span>
+          <span className="animate-pulse">{t('shortcut.recording')}</span>
         ) : (
           <ShortcutKeycaps keys={keys} size="md" variant="recorder" />
         )}
