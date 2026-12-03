@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.3 (2026-12-03)
+
+**English**
+- **Improved**: When a polished sentence has already been saved to the Library without an explanation and you later generate **Explain Changes**, the footer action now switches to **Update with Notes** (and re-copying/replacing also syncs it) so the explanation is merged into the existing Library record in place—preserving its timestamp and star status without creating duplicate entries or showing an "Already saved" blocker.
+- **Testing**: Added `tests/features/corpus-explanation-sync.test.tsx` and expanded `tests/e2e/electron-e2e.cjs` to verify saving before explanation, generating notes, updating the Library entry in place without duplicates, and expanding the synced notes in History.
+
+**中文**
+- **优化**：当润色结果已在未生成解析时加入语料库，后续再点击 **润色分析和解释** 后，底部按钮会自动切换为 **连同解析更新**（再次复制或替换也会自动同步），点击即可将润色解析原地合并更新到原有语料记录中，保留原时间戳与收藏状态，不再错误拦截为“该条内容已在语料库中”，也不会产生重复记录。
+- **测试**：新增 `tests/features/corpus-explanation-sync.test.tsx` 功能测试，并在 `tests/e2e/electron-e2e.cjs` 中补充“先入库 → 生成解析 → 原地更新 → 语料库展开查看解析”的端到端校验。
+
 ## v0.4.2 (2026-12-03)
 
 **English**

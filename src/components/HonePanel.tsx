@@ -61,6 +61,11 @@ interface HonePanelProps {
   onOpenSettings?: () => void;
 }
 
+interface SavedRecordMeta {
+  id: string;
+  hasExplanation: boolean;
+}
+
 const TONE_ORDER: ToneKey[] = ['natural', 'polite', 'formal', 'concise'];
 
 export function HonePanel({
@@ -132,7 +137,7 @@ export function HonePanel({
   } | null>(null);
 
   const [copiedMode, setCopiedMode] = useState<PopoverMode | null>(null);
-  const [savedSignatures, setSavedSignatures] = useState<Record<string, boolean>>({});
+  const [savedRecords, setSavedRecords] = useState<Record<string, SavedRecordMeta>>({});
   const [clearedDraft, setClearedDraft] = useState<string | null>(null);
   const [captureError, setCaptureError] = useState<'accessibility' | 'empty' | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -281,7 +286,17 @@ export function HonePanel({
     translateResult,
   ]);
 
-  const isCurrentSaved = Boolean(currentRecordSignature && savedSignatures[currentRecordSignature]);
+  const currentSavedRecord = currentRecordSignature
+    ? savedRecords[currentRecordSignature]
+    : undefined;
+  const currentExplanation =
+    mode === 'polish' && selectedVariant
+      ? explanationMap[selectedVariant.tone]
+      : undefined;
+  const canUpdateWithExplanation = Boolean(
+    currentSavedRecord && !currentSavedRecord.hasExplanation && currentExplanation
+  );
+  const isCurrentSaved = Boolean(currentSavedRecord && !canUpdateWithExplanation);
 
   const executePolish = useCallback(
     async (
@@ -571,10 +586,16 @@ export function HonePanel({
   const persistAdoptedRecord = useCallback(async () => {
     const originalForRecord = polishedSourceText || lastPolishedTextRef.current;
     if (skipHistory || !selectedVariant || !polishResult || !originalForRecord) return;
-    if (currentRecordSignature && savedSignatures[currentRecordSignature]) return;
+    const existingSaved = currentRecordSignature
+      ? savedRecords[currentRecordSignature]
+      : undefined;
     const existingExplanation = explanationMap[selectedVariant.tone];
+    const isUpdatingWithExplanation = Boolean(
+      existingSaved && !existingSaved.hasExplanation && existingExplanation
+    );
+    if (existingSaved && !isUpdatingWithExplanation) return;
     const record: PolishRecord = {
-      id: `rec-${Date.now()}`,
+      id: existingSaved?.id || `rec-${Date.now()}`,
       createdAt: new Date().toISOString(),
       sourceApp,
       recordType: 'polish',
@@ -589,7 +610,13 @@ export function HonePanel({
     };
     await honeBridge.saveRecord(record);
     if (currentRecordSignature) {
-      setSavedSignatures((prev) => ({ ...prev, [currentRecordSignature]: true }));
+      setSavedRecords((prev) => ({
+        ...prev,
+        [currentRecordSignature]: {
+          id: record.id,
+          hasExplanation: Boolean(record.explanation),
+        },
+      }));
     }
     onRecordSaved?.();
   }, [
@@ -597,7 +624,7 @@ export function HonePanel({
     selectedVariant,
     polishResult,
     currentRecordSignature,
-    savedSignatures,
+    savedRecords,
     explanationMap,
     sourceApp,
     polishedSourceText,
@@ -606,7 +633,17 @@ export function HonePanel({
 
   const handleSaveToCorpus = useCallback(async () => {
     const trimmed = inputText.trim();
-    if (currentRecordSignature && savedSignatures[currentRecordSignature]) {
+    const existingSaved = currentRecordSignature
+      ? savedRecords[currentRecordSignature]
+      : undefined;
+    const explanationForSelected =
+      mode === 'polish' && selectedVariant
+        ? explanationMap[selectedVariant.tone]
+        : undefined;
+    const isUpdatingWithExplanation = Boolean(
+      existingSaved && !existingSaved.hasExplanation && explanationForSelected
+    );
+    if (existingSaved && !isUpdatingWithExplanation) {
       showToast(t('panel.toast.alreadySaved'));
       return;
     }
@@ -616,7 +653,7 @@ export function HonePanel({
       const polishOriginal = polishedSourceText || lastPolishedTextRef.current;
       if (!polishOriginal) return;
       record = {
-        id: `rec-${Date.now()}`,
+        id: existingSaved?.id || `rec-${Date.now()}`,
         createdAt: new Date().toISOString(),
         sourceApp,
         recordType: 'polish',
@@ -624,7 +661,7 @@ export function HonePanel({
         adoptedText: selectedVariant.text,
         adoptedTone: selectedVariant.tone,
         oneLineTip: selectedVariant.tipZh,
-        explanation: explanationMap[selectedVariant.tone],
+        explanation: explanationForSelected,
         issueTags: polishResult.issueTags,
         modelUsed: polishResult.modelUsed,
         isStarred: false,
@@ -681,14 +718,24 @@ export function HonePanel({
     if (!record) return;
     await honeBridge.saveRecord(record);
     if (currentRecordSignature) {
-      setSavedSignatures((prev) => ({ ...prev, [currentRecordSignature]: true }));
+      setSavedRecords((prev) => ({
+        ...prev,
+        [currentRecordSignature]: {
+          id: record.id,
+          hasExplanation: Boolean(record.explanation),
+        },
+      }));
     }
     onRecordSaved?.();
-    showToast(t('panel.toast.saved'));
+    showToast(
+      isUpdatingWithExplanation
+        ? t('panel.toast.updatedWithExplain')
+        : t('panel.toast.saved')
+    );
   }, [
     inputText,
     currentRecordSignature,
-    savedSignatures,
+    savedRecords,
     showToast,
     mode,
     selectedVariant,
@@ -2016,6 +2063,8 @@ export function HonePanel({
               className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[12px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 ${
                 isCurrentSaved
                   ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
+                  : canUpdateWithExplanation
+                  ? 'bg-[#0071E3]/10 text-[#0071E3] ring-1 ring-[#0071E3]/25 hover:bg-[#0071E3]/15 dark:bg-[#0A84FF]/15 dark:text-[#60A5FA] dark:ring-[#0A84FF]/35 dark:hover:bg-[#0A84FF]/25'
                   : variant === 'popover' && (mode === 'polish' || mode === 'reply')
                   ? 'bg-black/[0.055] text-[#1D1D1F] hover:bg-black/[0.095] dark:bg-white/[0.1] dark:text-[#F5F5F7] dark:hover:bg-white/[0.16]'
                   : 'bg-[#18181B] text-white shadow-sm hover:bg-black dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white'
@@ -2026,7 +2075,13 @@ export function HonePanel({
               ) : (
                 <BookmarkPlus className="h-3.5 w-3.5 shrink-0" />
               )}
-              <span>{isCurrentSaved ? t('panel.savedToCorpus') : t('panel.saveToCorpus')}</span>
+              <span>
+                {isCurrentSaved
+                  ? t('panel.savedToCorpus')
+                  : canUpdateWithExplanation
+                  ? t('panel.updateCorpusWithExplain')
+                  : t('panel.saveToCorpus')}
+              </span>
             </button>
           )}
 

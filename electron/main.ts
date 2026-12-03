@@ -16,6 +16,7 @@ import {
 import path from 'node:path';
 import { getLocalizedProviderName, normalizeLocale, translate } from '../src/i18n';
 import { normalizeThemeMode } from '../src/theme/ThemeProvider';
+import { upsertCorpusRecord } from '../src/utils/records';
 import type {
   AppLocale,
   PersistedState,
@@ -939,7 +940,7 @@ function registerIpc() {
     const state = loadState();
     const nextState: PersistedState = {
       ...state,
-      records: [record, ...state.records],
+      records: upsertCorpusRecord(state.records, record),
     };
     saveState(nextState);
     if (mainWindow && !mainWindow.isDestroyed()) {

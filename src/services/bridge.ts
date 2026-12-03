@@ -8,6 +8,7 @@ import {
   mergeBuiltInProviders,
 } from '../constants/presets';
 import { translate } from '../i18n';
+import { upsertCorpusRecord } from '../utils/records';
 import type {
   CapturePayload,
   ExplanationResult,
@@ -268,8 +269,10 @@ const webFallbackApi: HoneDesktopApi = {
   },
   async saveRecord(record: PolishRecord) {
     const state = loadWebState();
-    state.records = [record, ...state.records];
-    return saveWebState(state);
+    state.records = upsertCorpusRecord(state.records, record);
+    const saved = saveWebState(state);
+    emitWebRecordsUpdated();
+    return saved;
   },
   async replaceText(text: string) {
     await navigator.clipboard?.writeText(text).catch(() => {});

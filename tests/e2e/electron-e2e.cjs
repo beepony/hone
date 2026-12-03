@@ -147,10 +147,11 @@ async function runDashboardLayoutAndFeatureChecks(baseUrl, width, height) {
     );
 
     // 3. Verify draft isolation before clicking 润色
+    const marker = `UNSUBMITTED_E2E_TEXT_${width}x${height}`;
     const draftIsolation = await win.webContents.executeJavaScript(`(async () => {
       const textarea = document.querySelector('#hone-draft-input');
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-      const marker = 'UNSUBMITTED_E2E_TEXT_4482';
+      const marker = ${JSON.stringify(marker)};
       setter.call(textarea, marker);
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
       await new Promise((r) => setTimeout(r, 80));
@@ -161,7 +162,7 @@ async function runDashboardLayoutAndFeatureChecks(baseUrl, width, height) {
         containsMarker: stage ? stage.textContent.includes(marker) : false,
       };
     })()`);
-    assert.equal(draftIsolation.textareaValue, 'UNSUBMITTED_E2E_TEXT_4482');
+    assert.equal(draftIsolation.textareaValue, marker);
     assert.equal(
       draftIsolation.containsMarker,
       false,
@@ -233,6 +234,77 @@ async function runDashboardLayoutAndFeatureChecks(baseUrl, width, height) {
       `[PASS] Dashboard ${width}x${height}: draftHeight=${layoutMetrics.beforeDraftHeight}px (delta 0px), toneBarTop=${layoutMetrics.beforeToneTop}px (delta 0px), modes=${modeCheck
         .map((m) => m.label)
         .join(' → ')}`
+    );
+
+    // 5. Verify saving to corpus before explanation, then generating explanation and updating in-place
+    const corpusSyncResult = await win.webContents.executeJavaScript(`(async () => {
+      const waitFor = async (predicate, timeout = 5000) => {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+          const val = predicate();
+          if (val) return val;
+          await new Promise((r) => setTimeout(r, 30));
+        }
+        throw new Error('Timed out waiting for condition');
+      };
+      const findBtn = (label) =>
+        Array.from(document.querySelectorAll('button')).find(
+          (btn) => btn.textContent && btn.textContent.trim() === label
+        );
+
+      // Save polished result before opening explanation
+      const saveBtn = await waitFor(() => findBtn('加入语料库'));
+      saveBtn.click();
+      await waitFor(() => findBtn('已入语料库'));
+
+      // Generate explanation & verify button switches to "连同解析更新"
+      const explainBtn = await waitFor(() => findBtn('润色分析和解释'));
+      explainBtn.click();
+      const updateBtn = await waitFor(() => findBtn('连同解析更新'));
+      const updateBtnLabel = updateBtn.textContent.trim();
+      updateBtn.click();
+      await waitFor(() => findBtn('已入语料库'));
+
+      // Switch to 语料库 and verify single updated entry has expandable explanation
+      const historyTab = await waitFor(() => findBtn('语料库'));
+      historyTab.click();
+      const historyContainer = await waitFor(() =>
+        document.querySelector('[data-testid="dashboard-history-container"]')
+      );
+      await new Promise((r) => setTimeout(r, 80));
+      const matchingCards = Array.from(
+        historyContainer.querySelectorAll('[data-testid="history-record-card"]')
+      ).filter(
+        (el) => el.textContent && el.textContent.includes(${JSON.stringify(marker)})
+      );
+      const firstCard = matchingCards[0];
+      const expandBtn = firstCard
+        ? Array.from(firstCard.querySelectorAll('button')).find(
+            (btn) => btn.textContent && btn.textContent.trim() === '查看详细解析'
+          )
+        : null;
+
+      return {
+        updateBtnLabel,
+        hasExpandExplainBtn: Boolean(expandBtn),
+        matchingCardCount: matchingCards.length,
+      };
+    })()`);
+
+    assert.equal(
+      corpusSyncResult.updateBtnLabel,
+      '连同解析更新',
+      `[${width}x${height}] Expected update button label "连同解析更新", got ${corpusSyncResult.updateBtnLabel}`
+    );
+    assert.equal(
+      corpusSyncResult.matchingCardCount,
+      1,
+      `[${width}x${height}] Expected exactly 1 corpus card after updating with explanation, got ${corpusSyncResult.matchingCardCount}`
+    );
+    assert.equal(
+      corpusSyncResult.hasExpandExplainBtn,
+      true,
+      `[${width}x${height}] Updated corpus record should show "查看详细解析" button`
     );
   } finally {
     win.destroy();

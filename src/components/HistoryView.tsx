@@ -230,6 +230,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                   return (
                     <div
                       key={rec.id}
+                      data-testid="history-record-card"
                       className="apple-card relative rounded-2xl bg-white p-4 dark:bg-[#1A1A1E]"
                     >
                       <span className="absolute top-5 -left-[21px] h-2 w-2 rounded-full bg-[#18181B]/30 ring-4 ring-[#FAF9F7] dark:bg-[#A1A1AA]/55 dark:ring-[#121215]" />
