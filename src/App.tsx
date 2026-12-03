@@ -44,6 +44,9 @@ import type {
 
 type NavTab = 'playground' | 'history' | 'review';
 
+const DASHBOARD_CONTENT_MAX_WIDTH = 1120;
+const DASHBOARD_CONTENT_HALF_WIDTH = DASHBOARD_CONTENT_MAX_WIDTH / 2;
+
 export function App() {
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view') === 'popover' ? 'popover' : 'dashboard';
@@ -325,9 +328,9 @@ export function App() {
         className={`${isMac ? 'app-drag ' : ''}relative z-20 flex h-16 shrink-0 items-center`}
         style={{
           paddingLeft: isMac
-            ? 'max(92px, calc(50% - 410px))'
-            : 'max(24px, calc(50% - 410px))',
-          paddingRight: 'max(24px, calc(50% - 410px))',
+            ? `max(92px, calc(50% - ${DASHBOARD_CONTENT_HALF_WIDTH}px))`
+            : `max(24px, calc(50% - ${DASHBOARD_CONTENT_HALF_WIDTH}px))`,
+          paddingRight: `max(24px, calc(50% - ${DASHBOARD_CONTENT_HALF_WIDTH}px))`,
         }}
       >
         <div className="grid w-full grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3">
@@ -562,9 +565,10 @@ export function App() {
       {/* Spacious Single-Canvas Content */}
       <main className="flex-1 overflow-y-auto px-6 pt-3 pb-8">
         <div
+          data-testid="dashboard-playground-container"
           className={
             activeTab === 'playground'
-              ? 'mx-auto flex h-full max-w-[820px] flex-col'
+              ? 'mx-auto flex h-full w-full max-w-[1120px] flex-col'
               : 'hidden'
           }
         >
@@ -591,7 +595,10 @@ export function App() {
         </div>
 
         {activeTab === 'history' && state && (
-          <div className="mx-auto max-w-[820px] pt-2">
+          <div
+            data-testid="dashboard-history-container"
+            className="mx-auto w-full max-w-[1120px] pt-2"
+          >
             <HistoryView
               records={state.records}
               onToggleStar={(id) => void handleToggleStar(id)}
@@ -601,7 +608,10 @@ export function App() {
         )}
 
         {activeTab === 'review' && state && (
-          <div className="mx-auto max-w-[820px] pt-2">
+          <div
+            data-testid="dashboard-review-container"
+            className="mx-auto w-full max-w-[1120px] pt-2"
+          >
             <ReviewView
               records={state.records}
               reports={state.reports}
@@ -623,7 +633,8 @@ export function App() {
             aria-modal="true"
             aria-labelledby="settings-dialog-title"
             tabIndex={-1}
-            className="flex max-h-[86vh] w-full max-w-[780px] flex-col overflow-hidden rounded-[22px] border border-black/[0.08] bg-[#FAF9F7]/96 shadow-[0_32px_80px_rgba(0,0,0,0.22)] backdrop-blur-2xl dark:border-white/[0.12] dark:bg-[#141416]/96 dark:shadow-[0_32px_80px_rgba(0,0,0,0.65)]"
+            data-testid="settings-dialog"
+            className="flex max-h-[86vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[22px] border border-black/[0.08] bg-[#FAF9F7]/96 shadow-[0_32px_80px_rgba(0,0,0,0.22)] backdrop-blur-2xl dark:border-white/[0.12] dark:bg-[#141416]/96 dark:shadow-[0_32px_80px_rgba(0,0,0,0.65)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-black/[0.06] px-6 py-4 dark:border-white/[0.08]">

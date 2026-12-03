@@ -55,12 +55,14 @@ async function createControlledWindow(url, width, height) {
   const win = new BrowserWindow({
     width,
     height,
+    enableLargerThanScreen: true,
     show: false,
     webPreferences: {
       contextIsolation: false,
       nodeIntegration: false,
     },
   });
+  win.setContentSize(width, height);
   await win.loadURL(url);
   return win;
 }
@@ -624,6 +626,96 @@ async function runElectronUpdaterNetChecks() {
   }
 }
 
+async function runWidescreenLayoutChecks(baseUrl, width = 1600, height = 900) {
+  const win = await createControlledWindow(baseUrl, width, height);
+  try {
+    await waitForSelector(win, '[data-testid="polish-result-stage"]');
+
+    const metrics = await win.webContents.executeJavaScript(`(async () => {
+      const flush = () => new Promise((r) => requestAnimationFrame(() => r()));
+      await flush();
+      const headerGrid = document.querySelector('header').firstElementChild;
+      const playground = document.querySelector('[data-testid="dashboard-playground-container"]');
+      const headerRect = headerGrid.getBoundingClientRect();
+      const playgroundRect = playground.getBoundingClientRect();
+
+      const clickNav = (label) => {
+        const btn = Array.from(document.querySelectorAll('header nav button')).find((b) =>
+          b.textContent.trim().includes(label)
+        );
+        if (!btn) throw new Error('Nav button not found: ' + label);
+        btn.click();
+      };
+
+      clickNav('语料库');
+      await flush();
+      await flush();
+      const historyRect = document
+        .querySelector('[data-testid="dashboard-history-container"]')
+        .getBoundingClientRect();
+
+      clickNav('复盘');
+      await flush();
+      await flush();
+      const reviewRect = document
+        .querySelector('[data-testid="dashboard-review-container"]')
+        .getBoundingClientRect();
+
+      const settingsBtn = Array.from(document.querySelectorAll('button')).find(
+        (b) => b.getAttribute('title') === '模型与设置'
+      );
+      settingsBtn.click();
+      await flush();
+      await flush();
+      const settingsRect = document
+        .querySelector('[data-testid="settings-dialog"]')
+        .getBoundingClientRect();
+
+      return {
+        headerLeft: Math.round(headerRect.left),
+        headerRight: Math.round(headerRect.right),
+        headerWidth: Math.round(headerRect.width),
+        playgroundLeft: Math.round(playgroundRect.left),
+        playgroundRight: Math.round(playgroundRect.right),
+        playgroundWidth: Math.round(playgroundRect.width),
+        historyWidth: Math.round(historyRect.width),
+        reviewWidth: Math.round(reviewRect.width),
+        settingsWidth: Math.round(settingsRect.width),
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+      };
+    })()`);
+
+    assert.equal(metrics.horizontalOverflow, false, `[${width}x${height}] Unexpected horizontal overflow`);
+    assert.ok(
+      Math.abs(metrics.playgroundWidth - 1120) <= 2,
+      `[${width}x${height}] Expected playground width ~1120px, got ${metrics.playgroundWidth}px`
+    );
+    assert.ok(
+      Math.abs(metrics.historyWidth - 1120) <= 2,
+      `[${width}x${height}] Expected history width ~1120px, got ${metrics.historyWidth}px`
+    );
+    assert.ok(
+      Math.abs(metrics.reviewWidth - 1120) <= 2,
+      `[${width}x${height}] Expected review width ~1120px, got ${metrics.reviewWidth}px`
+    );
+    assert.ok(
+      Math.abs(metrics.settingsWidth - 880) <= 2,
+      `[${width}x${height}] Expected settings dialog width ~880px, got ${metrics.settingsWidth}px`
+    );
+    assert.ok(
+      Math.abs(metrics.headerLeft - metrics.playgroundLeft) <= 2 &&
+        Math.abs(metrics.headerRight - metrics.playgroundRight) <= 2,
+      `[${width}x${height}] Header (${metrics.headerLeft}..${metrics.headerRight}) misaligned with content (${metrics.playgroundLeft}..${metrics.playgroundRight})`
+    );
+
+    console.log(
+      `[PASS] Widescreen ${width}x${height}: playground=${metrics.playgroundWidth}px, history=${metrics.historyWidth}px, review=${metrics.reviewWidth}px, settings=${metrics.settingsWidth}px, headerAligned=true`
+    );
+  } finally {
+    win.destroy();
+  }
+}
+
 async function main() {
   assert.ok(fs.existsSync(path.join(DIST_DIR, 'index.html')), 'dist/index.html missing; run npm run build first');
   const { server, port } = await startStaticServer();
@@ -631,6 +723,7 @@ async function main() {
   try {
     await runDashboardLayoutAndFeatureChecks(baseUrl, 1020, 740);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 820, 600);
+    await runWidescreenLayoutChecks(baseUrl, 1600, 900);
     await runSettingsProvidersLayoutChecks(baseUrl, 1020, 740);
     await runSettingsProvidersLayoutChecks(baseUrl, 820, 600);
     await runPopoverCapsuleChecks(baseUrl);

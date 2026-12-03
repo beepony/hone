@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.2 (2026-12-03)
+
+**English**
+- **Improved**: Widened the main dashboard content column cap (Playground, History, and Review) from `820px` to `1120px` with synchronized header alignment (`calc(50% - 560px)`) and widened the Settings sheet from `780px` to `880px`, giving maximized and fullscreen windows on Windows and macOS noticeably better screen utilization while keeping comfortable single-column readability and macOS traffic-light clearance.
+- **Testing**: Added `tests/features/widescreen-layout.test.tsx` and expanded `tests/e2e/electron-e2e.cjs` with `1600×900` widescreen geometry & header-alignment verification.
+
+**中文**
+- **优化**：将主工作台内容区（工作台、语料库、复盘）最大宽度上限由 `820px` 放宽至 `1120px`，并同步调整顶部导航栏对齐计算（`calc(50% - 560px)`），同时将设置弹窗最大宽度由 `780px` 放宽至 `880px`，显著改善 Windows 与 macOS 全屏/最大化窗口下的宽屏利用率，兼顾单栏阅读舒适度与 macOS 交通灯避让。
+- **测试**：新增 `tests/features/widescreen-layout.test.tsx` 功能测试，并在 `tests/e2e/electron-e2e.cjs` 中补充 `1600×900` 宽屏视口下的宽度与顶栏对齐校验。
+
 ## v0.4.1 (2026-12-02)
 
 **English**
