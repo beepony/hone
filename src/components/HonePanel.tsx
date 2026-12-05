@@ -1019,15 +1019,15 @@ export function HonePanel({
                 onClick={() => handleSwitchMode(key)}
                 className={`flex items-center whitespace-nowrap font-medium transition-all ${
                   variant === 'popover'
-                    ? 'gap-1.5 rounded-[10px] px-3 py-1.5 text-[13px]'
-                    : 'gap-2 rounded-[11px] px-4 py-2 text-[14.5px]'
+                    ? 'gap-1.5 rounded-[9px] px-2.5 py-1 text-[12.5px]'
+                    : 'gap-1.5 rounded-[10px] px-3.5 py-1.5 text-[13.5px]'
                 } ${
                   active
                     ? 'bg-white text-[#1D1D1F] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
                     : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F7]'
                 }`}
               >
-                <Icon className={variant === 'popover' ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                <Icon className="h-3.5 w-3.5" />
                 <span>{label}</span>
               </button>
             );
@@ -1035,10 +1035,10 @@ export function HonePanel({
         </div>
 
         {/* Right Utility Controls */}
-        <div className="app-no-drag flex items-center gap-2.5">
+        <div className="app-no-drag flex items-center gap-2">
           <span
             className={`rounded-full bg-black/[0.045] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA] ${
-              variant === 'popover' ? 'px-2.5 py-0.5 text-[11.5px]' : 'px-3 py-1 text-[12.5px]'
+              variant === 'popover' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-[12px]'
             }`}
           >
             {sourceApp}
@@ -1050,8 +1050,8 @@ export function HonePanel({
               title={t('panel.skipHistoryTitle')}
               className={`flex items-center whitespace-nowrap rounded-full font-medium transition ${
                 variant === 'popover'
-                  ? 'gap-1 px-2.5 py-1 text-[11.5px]'
-                  : 'gap-1.5 px-3 py-1.5 text-[12.5px]'
+                  ? 'gap-1 px-2 py-1 text-[11px]'
+                  : 'gap-1 px-2.5 py-1 text-[12px]'
               } ${
                 skipHistory
                   ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/35'
@@ -1071,11 +1071,11 @@ export function HonePanel({
                 : onOpenSettings?.()
             }
             className={`rounded-lg text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7] ${
-              variant === 'popover' ? 'p-1.5' : 'p-2'
+              variant === 'popover' ? 'p-1.5' : 'p-1.5'
             }`}
             title={t('panel.settingsTitle')}
           >
-            <Settings2 className={variant === 'popover' ? 'h-4 w-4' : 'h-[17px] w-[17px]'} />
+            <Settings2 className="h-4 w-4" />
           </button>
           {variant === 'popover' && (
             <button
@@ -1111,7 +1111,7 @@ export function HonePanel({
           <div className="mb-1.5 flex items-center justify-between">
             <span
               className={`font-medium tracking-wide text-[#86868B] uppercase dark:text-[#A1A1AA] ${
-                variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                variant === 'popover' ? 'text-[11px]' : 'text-[12px]'
               }`}
             >
               {mode === 'polish'
@@ -1128,8 +1128,8 @@ export function HonePanel({
                   onClick={() => runCurrentMode(mode)}
                   className={`inline-flex items-center rounded-full bg-[#1D1D1F] font-medium text-white transition hover:bg-black disabled:opacity-40 dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white ${
                     variant === 'popover'
-                      ? 'gap-1 px-3 py-1 text-[12px]'
-                      : 'gap-1.5 px-4 py-1.5 text-[13.5px]'
+                      ? 'gap-1 px-2.5 py-1 text-[11.5px]'
+                      : 'gap-1.5 px-3.5 py-1 text-[12.5px]'
                   }`}
                 >
                   {isLoading ? (
@@ -1168,8 +1168,8 @@ export function HonePanel({
             }
             className={`w-full resize-none bg-transparent text-[#18181B] placeholder:text-[#A1A1AA] focus:outline-none dark:text-[#F5F5F7] dark:placeholder:text-[#71717A] ${
               variant === 'popover'
-                ? 'text-[14px] leading-[1.65]'
-                : 'min-h-0 flex-1 text-[16px] leading-[1.68]'
+                ? 'text-[13.5px] leading-[1.6]'
+                : 'min-h-0 flex-1 text-[15px] leading-[1.65]'
             }`}
           />
           {(inputText.length > 0 || clearedDraft) && (
@@ -1179,7 +1179,7 @@ export function HonePanel({
                   type="button"
                   onClick={handleClearInput}
                   className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[#71717A] transition hover:bg-black/[0.045] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7] ${
-                    variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                    variant === 'popover' ? 'text-[11px]' : 'text-[12px]'
                   }`}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -1189,7 +1189,7 @@ export function HonePanel({
                 clearedDraft && (
                   <div
                     className={`inline-flex items-center gap-2 text-[#86868B] dark:text-[#A1A1AA] ${
-                      variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                      variant === 'popover' ? 'text-[11px]' : 'text-[12px]'
                     }`}
                   >
                     <span>{t('panel.cleared')}</span>
@@ -1253,7 +1253,7 @@ export function HonePanel({
         )}
 
         {errorMsg && (
-          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13.5px] text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300">
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-[12.5px] text-rose-700 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300">
             {t('panel.requestFailed', { error: errorMsg })}
           </div>
         )}
@@ -1296,8 +1296,8 @@ export function HonePanel({
                         onClick={() => handleSelectTone(toneKey)}
                         className={`flex items-center justify-between font-medium transition-all ${
                           variant === 'popover'
-                            ? 'rounded-[10px] px-3 py-2 text-[13px]'
-                            : 'rounded-[11px] px-4 py-2.5 text-[14px]'
+                            ? 'rounded-[9px] px-2.5 py-1.5 text-[12.5px]'
+                            : 'rounded-[10px] px-3.5 py-2 text-[13px]'
                         } ${
                           active
                             ? 'bg-white text-[#18181B] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
@@ -1311,7 +1311,7 @@ export function HonePanel({
                           {meta.showSubLabel && (
                             <span
                               className={`font-normal ${
-                                variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                                variant === 'popover' ? 'text-[11px]' : 'text-[11.5px]'
                               } ${
                                 active
                                   ? 'text-[#52525B] dark:text-[#D4D4D8]'
@@ -1344,7 +1344,7 @@ export function HonePanel({
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <span
                           className={`inline-flex items-center gap-1.5 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] ${
-                            variant === 'popover' ? 'text-[12.5px]' : 'text-[14px]'
+                            variant === 'popover' ? 'text-[12px]' : 'text-[13px]'
                           }`}
                         >
                           <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071E3]" />
@@ -1352,15 +1352,15 @@ export function HonePanel({
                             {getToneMeta(locale, loadingTone || selectedTone).heading}
                           </span>
                         </span>
-                        <span className="text-[12px] text-[#0071E3] dark:text-[#3898FF]">
+                        <span className="text-[11.5px] text-[#0071E3] dark:text-[#3898FF]">
                           {t('panel.streaming')}
                         </span>
                       </div>
                       <p
                         className={`whitespace-pre-wrap text-[#18181B] dark:text-[#F5F5F7] ${
                           variant === 'popover'
-                            ? 'text-[15px] leading-[1.68] tracking-[-0.005em]'
-                            : 'text-[17.5px] leading-[1.78] tracking-[-0.01em]'
+                            ? 'text-[14.5px] leading-[1.65] tracking-[-0.005em]'
+                            : 'text-[16px] leading-[1.72] tracking-[-0.01em]'
                         }`}
                       >
                         {polishStreamText}
@@ -1370,7 +1370,7 @@ export function HonePanel({
                   ) : (
                     <div
                       className={`flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-12 text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA] ${
-                        variant === 'popover' ? 'text-[13px]' : 'flex-1 text-[14.5px]'
+                        variant === 'popover' ? 'text-[12.5px]' : 'flex-1 text-[13.5px]'
                       }`}
                     >
                       <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
@@ -1402,7 +1402,7 @@ export function HonePanel({
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <span
                           className={`font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] ${
-                            variant === 'popover' ? 'text-[12.5px]' : 'text-[14px]'
+                            variant === 'popover' ? 'text-[12px]' : 'text-[13px]'
                           }`}
                         >
                           {getToneMeta(locale, selectedVariant.tone).heading}
@@ -1412,8 +1412,8 @@ export function HonePanel({
                           <span
                             className={`inline-flex items-center gap-1.5 rounded-full bg-emerald-50 font-medium text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30 ${
                               variant === 'popover'
-                                ? 'px-2.5 py-1 text-[11.5px]'
-                                : 'px-3 py-1.5 text-[12.5px]'
+                                ? 'px-2 py-0.5 text-[11px]'
+                                : 'px-2.5 py-1 text-[12px]'
                             }`}
                           >
                             <Check className="h-3.5 w-3.5" />
@@ -1425,8 +1425,8 @@ export function HonePanel({
                             onClick={() => setShowDiff((v) => !v)}
                             className={`inline-flex items-center gap-1.5 rounded-full font-medium transition ${
                               variant === 'popover'
-                                ? 'px-2.5 py-1 text-[11.5px]'
-                                : 'px-3 py-1.5 text-[12.5px]'
+                                ? 'px-2 py-0.5 text-[11px]'
+                                : 'px-2.5 py-1 text-[12px]'
                             } ${
                               showDiff
                                 ? 'bg-[#0071E3]/10 text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]'
@@ -1446,16 +1446,16 @@ export function HonePanel({
                             revised={selectedVariant.text}
                             className={
                               variant === 'popover'
-                                ? 'text-[15px] leading-[1.68] tracking-[-0.005em]'
-                                : 'text-[17.5px] leading-[1.78] tracking-[-0.01em]'
+                                ? 'text-[14.5px] leading-[1.65] tracking-[-0.005em]'
+                                : 'text-[16px] leading-[1.72] tracking-[-0.01em]'
                             }
                           />
                         ) : (
                           <p
                             className={`whitespace-pre-wrap text-[#18181B] dark:text-[#F5F5F7] ${
                               variant === 'popover'
-                                ? 'text-[15px] leading-[1.68] tracking-[-0.005em]'
-                                : 'text-[17.5px] leading-[1.78] tracking-[-0.01em]'
+                                ? 'text-[14.5px] leading-[1.65] tracking-[-0.005em]'
+                                : 'text-[16px] leading-[1.72] tracking-[-0.01em]'
                             }`}
                           >
                             {selectedVariant.text}
@@ -1468,7 +1468,7 @@ export function HonePanel({
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`mr-0.5 font-medium text-[#71717A] dark:text-[#A1A1AA] ${
-                              variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                              variant === 'popover' ? 'text-[11px]' : 'text-[12px]'
                             }`}
                           >
                             {t('panel.tweakLabel')}
@@ -1487,8 +1487,8 @@ export function HonePanel({
                             }}
                             className={`rounded-full bg-[#F5F5F7] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7] ${
                               variant === 'popover'
-                                ? 'px-3 py-1.5 text-[12px]'
-                                : 'px-3.5 py-1.5 text-[13px]'
+                                ? 'px-2.5 py-1 text-[11.5px]'
+                                : 'px-3 py-1 text-[12px]'
                             }`}
                           >
                             {t('panel.tweakShorter')}
@@ -1507,8 +1507,8 @@ export function HonePanel({
                             }}
                             className={`rounded-full bg-[#F5F5F7] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7] ${
                               variant === 'popover'
-                                ? 'px-3 py-1.5 text-[12px]'
-                                : 'px-3.5 py-1.5 text-[13px]'
+                                ? 'px-2.5 py-1 text-[11.5px]'
+                                : 'px-3 py-1 text-[12px]'
                             }`}
                           >
                             {t('panel.tweakSofter')}
@@ -1520,8 +1520,8 @@ export function HonePanel({
                           onClick={() => void handleCopyOnly()}
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium transition ${
                             variant === 'popover'
-                              ? 'px-3 py-1.5 text-[12px]'
-                              : 'px-3.5 py-1.5 text-[13px]'
+                              ? 'px-2.5 py-1 text-[11.5px]'
+                              : 'px-3 py-1 text-[12.5px]'
                           } ${
                             copiedMode === 'polish'
                               ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
@@ -1529,9 +1529,9 @@ export function HonePanel({
                           }`}
                         >
                           {copiedMode === 'polish' ? (
-                            <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                           ) : (
-                            <Copy className="h-4 w-4" />
+                            <Copy className="h-3.5 w-3.5" />
                           )}
                           <span>{copiedMode === 'polish' ? t('panel.copied') : t('panel.copy')}</span>
                         </button>
@@ -1541,17 +1541,17 @@ export function HonePanel({
                     {/* Standalone Polish Analysis & Explanation Card */}
                     <div
                       className={`apple-card rounded-2xl bg-white dark:bg-[#1C1C1E] ${
-                        variant === 'popover' ? 'p-4' : 'px-6 py-4.5'
+                        variant === 'popover' ? 'p-3.5' : 'px-5 py-4'
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
                             className={`inline-flex items-center gap-1.5 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] ${
-                              variant === 'popover' ? 'text-[13px]' : 'text-[14px]'
+                              variant === 'popover' ? 'text-[12px]' : 'text-[13px]'
                             }`}
                           >
-                            <BookOpen className="h-4 w-4 text-[#0071E3] dark:text-[#3898FF]" />
+                            <BookOpen className="h-3.5 w-3.5 text-[#0071E3] dark:text-[#3898FF]" />
                             <span>{t('panel.analysisTitle')}</span>
                           </span>
                           {polishResult.issueTags.map((tag) => (
@@ -1559,8 +1559,8 @@ export function HonePanel({
                               key={tag}
                               className={`rounded-full bg-[#F5F5F7] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA] ${
                                 variant === 'popover'
-                                  ? 'px-2 py-0.5 text-[11px]'
-                                  : 'px-2.5 py-0.5 text-[12px]'
+                                  ? 'px-2 py-0.5 text-[10.5px]'
+                                  : 'px-2 py-0.5 text-[11.5px]'
                               }`}
                             >
                               {getIssueTagLabel(locale, tag)}
@@ -1573,8 +1573,8 @@ export function HonePanel({
                           onClick={() => void handleToggleExplain()}
                           className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium transition ${
                             variant === 'popover'
-                              ? 'px-3 py-1 text-[12px]'
-                              : 'px-3.5 py-1.5 text-[13px]'
+                              ? 'px-2.5 py-1 text-[11.5px]'
+                              : 'px-3 py-1 text-[12px]'
                           } ${
                             explainOpen
                               ? 'bg-[#1D1D1F] text-white dark:bg-[#F5F5F7] dark:text-[#111113]'
@@ -1591,7 +1591,7 @@ export function HonePanel({
                         <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
                         <p
                           className={`leading-[1.65] text-[#52525B] dark:text-[#D4D4D8] ${
-                            variant === 'popover' ? 'text-[13px]' : 'text-[14px]'
+                            variant === 'popover' ? 'text-[12.5px]' : 'text-[13px]'
                           }`}
                         >
                           {selectedVariant.tipZh}
@@ -1632,7 +1632,7 @@ export function HonePanel({
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span
                   className={`inline-flex items-center gap-1.5 font-semibold tracking-wide text-[#0071E3] uppercase dark:text-[#3898FF] ${
-                    variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                    variant === 'popover' ? 'text-[11px]' : 'text-[12px]'
                   }`}
                 >
                   <Reply className="h-3.5 w-3.5" />
@@ -1653,8 +1653,8 @@ export function HonePanel({
                   }
                   className={`inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] font-medium text-white shadow-sm transition hover:bg-[#0062C4] disabled:opacity-40 ${
                     variant === 'popover'
-                      ? 'px-3 py-1 text-[12px]'
-                      : 'px-4 py-1.5 text-[13px]'
+                      ? 'px-2.5 py-1 text-[11.5px]'
+                      : 'px-3.5 py-1 text-[12.5px]'
                   }`}
                 >
                   {replyLoading ? (
@@ -1689,7 +1689,7 @@ export function HonePanel({
                   }}
                   placeholder={t('panel.replyIntentPlaceholder')}
                   className={`w-full rounded-xl bg-[#F5F5F7]/85 pr-8 pl-3.5 text-[#18181B] placeholder:text-[#9CA3AF] focus:bg-white focus:ring-2 focus:ring-[#0071E3]/20 focus:outline-none dark:bg-white/[0.07] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A] dark:focus:bg-[#26262B] dark:focus:ring-[#0A84FF]/30 ${
-                    variant === 'popover' ? 'py-2 text-[13.5px]' : 'py-2.5 text-[15px]'
+                    variant === 'popover' ? 'py-1.5 text-[13px]' : 'py-2 text-[14px]'
                   }`}
                 />
                 <ClearInputButton
@@ -1721,7 +1721,7 @@ export function HonePanel({
                     className={`rounded-full bg-[#F5F5F7] font-medium text-[#52525B] transition hover:bg-[#0071E3]/10 hover:text-[#0071E3] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-[#0A84FF]/20 dark:hover:text-[#3898FF] ${
                       variant === 'popover'
                         ? 'px-2.5 py-1 text-[12px]'
-                        : 'px-3 py-1.5 text-[13px]'
+                        : 'px-2.5 py-1 text-[12px]'
                     }`}
                   >
                     {preset.label}
@@ -1751,8 +1751,8 @@ export function HonePanel({
                       onClick={() => handleSelectReplyTone(toneKey)}
                       className={`flex items-center justify-between font-medium transition-all ${
                         variant === 'popover'
-                          ? 'rounded-[10px] px-3 py-2 text-[13px]'
-                          : 'rounded-[11px] px-4 py-2.5 text-[14px]'
+                            ? 'rounded-[9px] px-2.5 py-1.5 text-[12.5px]'
+                            : 'rounded-[10px] px-3.5 py-2 text-[13px]'
                       } ${
                         active
                           ? 'bg-white text-[#18181B] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
@@ -1766,7 +1766,7 @@ export function HonePanel({
                         {meta.showSubLabel && (
                           <span
                             className={`font-normal ${
-                              variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                              variant === 'popover' ? 'text-[11px]' : 'text-[11.5px]'
                             } ${
                               active
                                 ? 'text-[#52525B] dark:text-[#D4D4D8]'
@@ -1800,7 +1800,7 @@ export function HonePanel({
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <span
                       className={`inline-flex items-center gap-1.5 font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] ${
-                        variant === 'popover' ? 'text-[12.5px]' : 'text-[14px]'
+                        variant === 'popover' ? 'text-[12px]' : 'text-[13px]'
                       }`}
                     >
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071E3]" />
@@ -1808,15 +1808,15 @@ export function HonePanel({
                         {getToneMeta(locale, replyLoadingTone || selectedReplyTone).heading}
                       </span>
                     </span>
-                    <span className="text-[12px] text-[#0071E3] dark:text-[#3898FF]">
+                    <span className="text-[11.5px] text-[#0071E3] dark:text-[#3898FF]">
                       {t('panel.streaming')}
                     </span>
                   </div>
                   <p
                     className={`whitespace-pre-wrap text-[#18181B] dark:text-[#F5F5F7] ${
                       variant === 'popover'
-                        ? 'text-[15px] leading-[1.68]'
-                        : 'text-[17px] leading-[1.75]'
+                        ? 'text-[14.5px] leading-[1.65]'
+                        : 'text-[15.5px] leading-[1.72]'
                     }`}
                   >
                     {replyStreamText}
@@ -1824,7 +1824,7 @@ export function HonePanel({
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-10 text-[14px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
+                <div className="flex items-center justify-center gap-2.5 rounded-2xl border border-black/[0.06] bg-white/85 py-10 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
                   <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                   <span>
                     {t('panel.generatingReply', {
@@ -1844,12 +1844,12 @@ export function HonePanel({
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span
                     className={`font-semibold text-[#1D1D1F] dark:text-[#F5F5F7] ${
-                      variant === 'popover' ? 'text-[12.5px]' : 'text-[14px]'
+                      variant === 'popover' ? 'text-[12px]' : 'text-[13px]'
                     }`}
                   >
                     {getToneMeta(locale, selectedReplyVariant.tone).heading}
                   </span>
-                  <span className="text-[12px] text-[#86868B] dark:text-[#A1A1AA]">
+                  <span className="text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
                     {replyResult?.modelUsed}
                   </span>
                 </div>
@@ -1857,8 +1857,8 @@ export function HonePanel({
                 <div
                   className={`whitespace-pre-wrap py-1 text-[#18181B] dark:text-[#F5F5F7] ${
                     variant === 'popover'
-                      ? 'text-[15px] leading-[1.68] tracking-[-0.005em]'
-                      : 'text-[17px] leading-[1.75] tracking-[-0.01em]'
+                      ? 'text-[14.5px] leading-[1.65] tracking-[-0.005em]'
+                      : 'text-[15.5px] leading-[1.72] tracking-[-0.01em]'
                   }`}
                 >
                   {selectedReplyVariant.text}
@@ -1869,7 +1869,7 @@ export function HonePanel({
                     <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3]" />
                     <p
                       className={`leading-[1.62] text-[#52525B] dark:text-[#D4D4D8] ${
-                        variant === 'popover' ? 'text-[12.5px]' : 'text-[13.5px]'
+                        variant === 'popover' ? 'text-[12px]' : 'text-[12.5px]'
                       }`}
                     >
                       {selectedReplyVariant.tipZh}
@@ -1881,7 +1881,7 @@ export function HonePanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`mr-0.5 font-medium text-[#71717A] dark:text-[#A1A1AA] ${
-                        variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
+                        variant === 'popover' ? 'text-[11px]' : 'text-[12px]'
                       }`}
                     >
                       {t('panel.tweakLabel')}
@@ -1918,8 +1918,8 @@ export function HonePanel({
                         }
                         className={`rounded-full bg-[#F5F5F7] text-[#52525B] transition hover:bg-black/[0.07] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7] ${
                           variant === 'popover'
-                            ? 'px-3 py-1.5 text-[12px]'
-                            : 'px-3.5 py-1.5 text-[13px]'
+                            ? 'px-2.5 py-1 text-[11.5px]'
+                            : 'px-3 py-1 text-[12px]'
                         }`}
                       >
                         {item.label}
@@ -1932,8 +1932,8 @@ export function HonePanel({
                     onClick={() => void handleCopyOnly()}
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium transition ${
                       variant === 'popover'
-                        ? 'px-3 py-1.5 text-[12px]'
-                        : 'px-3.5 py-1.5 text-[13px]'
+                          ? 'px-2.5 py-1 text-[11.5px]'
+                          : 'px-3 py-1 text-[12.5px]'
                     } ${
                       copiedMode === 'reply'
                         ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
@@ -1941,9 +1941,9 @@ export function HonePanel({
                     }`}
                   >
                     {copiedMode === 'reply' ? (
-                      <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     ) : (
-                      <Copy className="h-4 w-4" />
+                      <Copy className="h-3.5 w-3.5" />
                     )}
                     <span>{copiedMode === 'reply' ? t('panel.copied') : t('panel.copy')}</span>
                   </button>
@@ -1963,7 +1963,7 @@ export function HonePanel({
             }
           >
             {summarizeLoading && !activeSummarize && (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[14px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                 <span>{t('panel.summarizeLoading')}</span>
               </div>
@@ -1972,7 +1972,7 @@ export function HonePanel({
             {!summarizeLoading && !activeSummarize && (
               <div
                 className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[#71717A] dark:border-white/[0.12] dark:bg-[#1C1C1E]/60 dark:text-[#A1A1AA] ${
-                  variant === 'popover' ? 'text-[13px]' : 'flex-1 text-[14.5px]'
+                  variant === 'popover' ? 'text-[12.5px]' : 'flex-1 text-[13.5px]'
                 }`}
               >
                 <span>{t('panel.summarizeEmpty')}</span>
@@ -1986,10 +1986,10 @@ export function HonePanel({
                 }`}
               >
                 <div className="rounded-2xl border border-[#0071E3]/20 bg-[#0071E3]/[0.04] p-4 dark:border-[#0A84FF]/30 dark:bg-[#0A84FF]/10">
-                  <div className="mb-1.5 flex items-center justify-between text-[13px] font-semibold text-[#0071E3] dark:text-[#3898FF]">
+                  <div className="mb-1.5 flex items-center justify-between text-[12.5px] font-semibold text-[#0071E3] dark:text-[#3898FF]">
                     <span>{t('panel.tldrTitle')}</span>
                     {summarizeLoading && (
-                      <span className="inline-flex items-center gap-1 text-[12px] font-medium">
+                      <span className="inline-flex items-center gap-1 text-[11.5px] font-medium">
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         {t('panel.streamingSummarize')}
                       </span>
@@ -1997,7 +1997,7 @@ export function HonePanel({
                   </div>
                   <p
                     className={`leading-[1.7] text-[#1D1D1F] dark:text-[#F5F5F7] ${
-                      variant === 'popover' ? 'text-[14px]' : 'text-[15.5px]'
+                      variant === 'popover' ? 'text-[13.5px]' : 'text-[14.5px]'
                     }`}
                   >
                     {activeSummarize.tldr}
@@ -2009,12 +2009,12 @@ export function HonePanel({
 
                 {activeSummarize.keyPoints.length > 0 && (
                   <div className="rounded-2xl border border-black/[0.06] bg-white p-4 dark:border-white/[0.08] dark:bg-white/[0.03]">
-                    <div className="mb-2 text-[13.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                    <div className="mb-1.5 text-[12.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                       {t('panel.keyPointsTitle')}
                     </div>
                     <ul
                       className={`space-y-2 leading-[1.68] text-[#424245] dark:text-[#D4D4D8] ${
-                        variant === 'popover' ? 'text-[13.5px]' : 'text-[14.5px]'
+                        variant === 'popover' ? 'text-[13px]' : 'text-[13.5px]'
                       }`}
                     >
                       {activeSummarize.keyPoints.map((pt, i) => (
@@ -2029,12 +2029,12 @@ export function HonePanel({
 
                 {activeSummarize.actionItems.length > 0 && (
                   <div className="rounded-2xl border border-amber-200/70 bg-amber-50/50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
-                    <div className="mb-2 text-[13.5px] font-semibold text-amber-900 dark:text-amber-300">
+                    <div className="mb-1.5 text-[12.5px] font-semibold text-amber-900 dark:text-amber-300">
                       {t('panel.actionItemsTitle')}
                     </div>
                     <ul
                       className={`space-y-2 leading-[1.68] text-amber-950/90 dark:text-amber-100/90 ${
-                        variant === 'popover' ? 'text-[13.5px]' : 'text-[14.5px]'
+                        variant === 'popover' ? 'text-[13px]' : 'text-[13.5px]'
                       }`}
                     >
                       {activeSummarize.actionItems.map((act, i) => (
@@ -2056,11 +2056,11 @@ export function HonePanel({
                       onClick={() => handleSwitchMode('reply')}
                       className={`inline-flex items-center gap-1.5 rounded-full bg-[#0071E3]/10 font-medium text-[#0071E3] transition hover:bg-[#0071E3]/15 dark:bg-[#0A84FF]/20 dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/30 ${
                         variant === 'popover'
-                          ? 'px-3 py-1.5 text-[12px]'
-                          : 'px-3.5 py-1.5 text-[13px]'
+                          ? 'px-2.5 py-1 text-[11.5px]'
+                          : 'px-3 py-1 text-[12.5px]'
                       }`}
                     >
-                      <Reply className="h-4 w-4" />
+                      <Reply className="h-3.5 w-3.5" />
                       <span>{t('panel.quickReplyAction')}</span>
                     </button>
                     <button
@@ -2075,11 +2075,11 @@ export function HonePanel({
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] font-medium text-[#1D1D1F] transition hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-[#F5F5F7] dark:hover:bg-white/[0.14] ${
                         variant === 'popover'
-                          ? 'px-3 py-1.5 text-[12px]'
-                          : 'px-3.5 py-1.5 text-[13px]'
+                          ? 'px-2.5 py-1 text-[11.5px]'
+                          : 'px-3 py-1 text-[12.5px]'
                       }`}
                     >
-                      <Languages className="h-4 w-4 text-[#0071E3] dark:text-[#3898FF]" />
+                      <Languages className="h-3.5 w-3.5 text-[#0071E3] dark:text-[#3898FF]" />
                       <span>{t('panel.fullTranslateAction')}</span>
                     </button>
                     <button
@@ -2087,8 +2087,8 @@ export function HonePanel({
                       onClick={() => void handleCopyOnly()}
                       className={`inline-flex items-center gap-1.5 rounded-full font-medium transition ${
                         variant === 'popover'
-                          ? 'px-3 py-1.5 text-[12px]'
-                          : 'px-3.5 py-1.5 text-[13px]'
+                          ? 'px-2.5 py-1 text-[11.5px]'
+                          : 'px-3 py-1 text-[12.5px]'
                       } ${
                         copiedMode === 'summarize'
                           ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
@@ -2096,9 +2096,9 @@ export function HonePanel({
                       }`}
                     >
                       {copiedMode === 'summarize' ? (
-                        <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       ) : (
-                        <Copy className="h-4 w-4" />
+                        <Copy className="h-3.5 w-3.5" />
                       )}
                       <span>{copiedMode === 'summarize' ? t('panel.copied') : t('panel.copy')}</span>
                     </button>
@@ -2119,7 +2119,7 @@ export function HonePanel({
             }
           >
             {translateLoading && !activeTranslate?.translatedText && (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[14px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.06] bg-white/75 py-10 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-[#1C1C1E]/90 dark:text-[#A1A1AA]">
                 <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
                 <span>{t('panel.translateLoading')}</span>
               </div>
@@ -2128,7 +2128,7 @@ export function HonePanel({
             {!translateLoading && !activeTranslate?.translatedText && (
               <div
                 className={`flex items-center justify-center rounded-2xl border border-dashed border-black/[0.08] bg-white/55 px-4 py-10 text-[#71717A] dark:border-white/[0.12] dark:bg-[#1C1C1E]/60 dark:text-[#A1A1AA] ${
-                  variant === 'popover' ? 'text-[13px]' : 'flex-1 text-[14.5px]'
+                  variant === 'popover' ? 'text-[12.5px]' : 'flex-1 text-[13.5px]'
                 }`}
               >
                 <span>{t('panel.translateEmpty')}</span>
@@ -2144,20 +2144,20 @@ export function HonePanel({
                 <div className="mb-2.5 flex items-center justify-between">
                   <span
                     className={`font-medium text-[#6E6E73] dark:text-[#A1A1AA] ${
-                      variant === 'popover' ? 'text-[12px]' : 'text-[13.5px]'
+                      variant === 'popover' ? 'text-[11.5px]' : 'text-[12.5px]'
                     }`}
                   >
                     {getDirectionLabel(locale, activeTranslate.detectedDirection || 'auto_to_en')}
                   </span>
-                  <span className="text-[12px] text-[#86868B] dark:text-[#A1A1AA]">
+                  <span className="text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
                     {translateLoading ? t('panel.streamingTranslate') : translateResult?.modelUsed}
                   </span>
                 </div>
                 <div
                   className={`whitespace-pre-wrap text-[#1D1D1F] dark:text-[#F5F5F7] ${
                     variant === 'popover'
-                      ? 'text-[14.5px] leading-[1.68]'
-                      : 'flex-1 text-[16.5px] leading-[1.76]'
+                      ? 'text-[14px] leading-[1.65]'
+                      : 'flex-1 text-[15.5px] leading-[1.72]'
                   }`}
                 >
                   {activeTranslate.translatedText}
@@ -2172,8 +2172,8 @@ export function HonePanel({
                       onClick={() => void handleCopyOnly()}
                       className={`inline-flex items-center gap-1.5 rounded-full font-medium transition ${
                         variant === 'popover'
-                          ? 'px-3 py-1.5 text-[12px]'
-                          : 'px-3.5 py-1.5 text-[13px]'
+                          ? 'px-2.5 py-1 text-[11.5px]'
+                          : 'px-3 py-1 text-[12.5px]'
                       } ${
                         copiedMode === 'translate'
                           ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
@@ -2181,9 +2181,9 @@ export function HonePanel({
                       }`}
                     >
                       {copiedMode === 'translate' ? (
-                        <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       ) : (
-                        <Copy className="h-4 w-4" />
+                        <Copy className="h-3.5 w-3.5" />
                       )}
                       <span>{copiedMode === 'translate' ? t('panel.copied') : t('panel.copy')}</span>
                     </button>
@@ -2207,7 +2207,7 @@ export function HonePanel({
           {toast ? (
             <span
               className={`inline-flex max-w-full items-center gap-1.5 rounded-full bg-emerald-50 font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 ${
-                variant === 'popover' ? 'px-2.5 py-1 text-[11.5px]' : 'px-3 py-1 text-[12.5px]'
+                variant === 'popover' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-0.5 text-[11.5px]'
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
@@ -2216,7 +2216,7 @@ export function HonePanel({
           ) : (
             <span
               className={`block truncate text-[#86868B] dark:text-[#A1A1AA] ${
-                variant === 'popover' ? 'text-[12px]' : 'text-[13px]'
+                variant === 'popover' ? 'text-[11.5px]' : 'text-[12px]'
               }`}
             >
               {mode === 'polish'
@@ -2240,8 +2240,8 @@ export function HonePanel({
               onClick={() => void handleSaveToCorpus()}
               className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 ${
                 variant === 'popover'
-                  ? 'h-8 px-3.5 text-[12.5px]'
-                  : 'h-9 px-4 text-[13.5px]'
+                  ? 'h-7 px-3 text-[12px]'
+                  : 'h-8 px-3.5 text-[12.5px]'
               } ${
                 isCurrentSaved
                   ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30'
@@ -2255,12 +2255,12 @@ export function HonePanel({
               {isCurrentSaved ? (
                 <BookmarkCheck
                   className={`shrink-0 text-emerald-600 dark:text-emerald-400 ${
-                    variant === 'popover' ? 'h-3.5 w-3.5' : 'h-4 w-4'
+                    variant === 'popover' ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5'
                   }`}
                 />
               ) : (
                 <BookmarkPlus
-                  className={`shrink-0 ${variant === 'popover' ? 'h-3.5 w-3.5' : 'h-4 w-4'}`}
+                  className="h-3.5 w-3.5 shrink-0"
                 />
               )}
               <span>

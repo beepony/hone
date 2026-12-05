@@ -118,10 +118,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 1.5rem;
-  height: 1.5rem;
-  padding: 0 0.42rem;
-  font-size: 12px;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding: 0 0.35rem;
+  font-size: 11px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -129,7 +129,7 @@
   background: #ffffff;
   border: 1px solid rgba(0, 0, 0, 0.1);
   border-bottom-width: 1.5px;
-  border-radius: 6px;
+  border-radius: 5.5px;
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.03);
 }
 
@@ -145,8 +145,8 @@
 .apple-switch {
   position: relative;
   display: inline-flex;
-  height: 24px;
-  width: 42px;
+  height: 22px;
+  width: 38px;
   flex-shrink: 0;
   cursor: pointer;
   align-items: center;
@@ -156,8 +156,8 @@
 
 .apple-switch-thumb {
   display: inline-block;
-  height: 20px;
-  width: 20px;
+  height: 18px;
+  width: 18px;
   border-radius: 999px;
   background: #ffffff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18), 0 0 1px rgba(0, 0, 0, 0.1);

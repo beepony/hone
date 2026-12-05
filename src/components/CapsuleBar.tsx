@@ -80,9 +80,9 @@ export function CapsuleBar({
             type="button"
             onClick={() => onSelectTone(recommendedTone)}
             title={t('capsule.polishTitle')}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-full py-1.5 pl-3 pr-1.5 text-[13px] font-medium"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-l-full py-1.5 pl-3 pr-1.5 text-[12.5px] font-medium"
           >
-            <Sparkles className="h-4 w-4 shrink-0" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
             <span>{t('mode.polish')}</span>
           </button>
           <button
@@ -116,9 +116,9 @@ export function CapsuleBar({
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectTranslate}
           title={t('capsule.translateTitle')}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
         >
-          <Languages className="h-4 w-4 shrink-0 text-[#6E6E73] dark:text-[#A1A1AA]" />
+          <Languages className="h-3.5 w-3.5 shrink-0 text-[#6E6E73] dark:text-[#A1A1AA]" />
           <span>{t('mode.translate')}</span>
         </button>
 
@@ -129,9 +129,9 @@ export function CapsuleBar({
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectReply}
           title={t('capsule.replyTitle')}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
         >
-          <Reply className="h-4 w-4 shrink-0 text-[#0071E3] dark:text-[#0A84FF]" />
+          <Reply className="h-3.5 w-3.5 shrink-0 text-[#0071E3] dark:text-[#0A84FF]" />
           <span>{t('mode.reply')}</span>
         </button>
 
@@ -142,9 +142,9 @@ export function CapsuleBar({
           onMouseEnter={() => setOpen(false)}
           onClick={onSelectSummarize}
           title={t('capsule.summarizeTitle')}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.06] dark:text-[#F4F4F5] dark:hover:bg-white/[0.1]"
         >
-          <FileText className="h-4 w-4 shrink-0 text-[#6E6E73] dark:text-[#A1A1AA]" />
+          <FileText className="h-3.5 w-3.5 shrink-0 text-[#6E6E73] dark:text-[#A1A1AA]" />
           <span>{t('mode.summarize')}</span>
         </button>
 
@@ -166,7 +166,7 @@ export function CapsuleBar({
         <div
           role="menu"
           aria-label={t('capsule.toneMenuAria')}
-          className="apple-popover mt-2 w-[336px] overflow-hidden rounded-2xl p-1.5"
+          className="apple-popover mt-2 w-[324px] overflow-hidden rounded-2xl p-1.5"
         >
           {TONE_ORDER.map((tone) => {
             const meta = getToneMeta(locale, tone);
@@ -181,21 +181,21 @@ export function CapsuleBar({
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[13.5px] font-semibold tracking-tight text-[#1D1D1F] group-hover:text-white dark:text-[#F4F4F5]">
+                    <span className="text-[13px] font-semibold tracking-tight text-[#1D1D1F] group-hover:text-white dark:text-[#F4F4F5]">
                       {meta.label}
                     </span>
                     {meta.showSubLabel && (
-                      <span className="text-[12.5px] text-[#6E6E73] group-hover:text-white/85 dark:text-[#A1A1AA]">
+                      <span className="text-[12px] text-[#6E6E73] group-hover:text-white/85 dark:text-[#A1A1AA]">
                         {meta.localizedLabel}
                       </span>
                     )}
                     {isRec && (
-                      <span className="rounded-full bg-[#0071E3]/10 px-2 py-0.5 text-[11px] font-medium text-[#0071E3] group-hover:bg-white/20 group-hover:text-white dark:bg-[#0A84FF]/20 dark:text-[#60A5FA]">
+                      <span className="rounded-full bg-[#0071E3]/10 px-1.5 py-0.5 text-[10.5px] font-medium text-[#0071E3] group-hover:bg-white/20 group-hover:text-white dark:bg-[#0A84FF]/20 dark:text-[#60A5FA]">
                         {t('capsule.recommended')}
                       </span>
                     )}
                   </div>
-                  <div className="mt-0.5 text-[12px] text-[#86868B] group-hover:text-white/75 dark:text-[#A1A1AA]">
+                  <div className="mt-0.5 text-[11.5px] text-[#86868B] group-hover:text-white/75 dark:text-[#A1A1AA]">
                     {meta.desc}
                   </div>
                 </div>

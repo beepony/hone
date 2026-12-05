@@ -61,11 +61,11 @@ export function ShortcutKeycaps({
   size = 'sm',
   variant = 'pill',
 }: ShortcutKeycapsProps) {
-  const iconSize = size === 'sm' ? 11.5 : 12.5;
+  const iconSize = size === 'sm' ? 10.5 : 11.5;
   const boxSizeClass =
     size === 'sm'
-      ? 'h-[22px] min-w-[22px] rounded-[6px] text-[11.5px]'
-      : 'h-[24px] min-w-[24px] rounded-[6px] text-[12px]';
+      ? 'h-[20px] min-w-[20px] rounded-[5.5px] text-[11px]'
+      : 'h-[22px] min-w-[22px] rounded-[6px] text-[11.5px]';
   const surfaceClass =
     variant === 'pill'
       ? 'bg-[#F4F4F5] text-[#18181B] border border-black/[0.12] border-b-[1.5px] border-b-black/[0.2] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:bg-[#27272A] dark:text-[#F4F4F5] dark:border-white/[0.12] dark:border-b-black/50 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'

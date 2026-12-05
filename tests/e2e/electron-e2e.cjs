@@ -788,7 +788,7 @@ async function runWidescreenLayoutChecks(baseUrl, width = 1600, height = 900) {
   }
 }
 
-async function runMacBookProScalingChecks(baseUrl, width = 1512, height = 982) {
+async function runMacBookProScalingChecks(baseUrl, width = 1440, height = 900) {
   const win = await createControlledWindow(baseUrl, width, height);
   try {
     await waitForSelector(win, '[data-testid="polish-result-stage"]');
@@ -835,36 +835,36 @@ async function runMacBookProScalingChecks(baseUrl, width = 1512, height = 982) {
     assert.equal(metrics.horizontalOverflow, false, `[${width}x${height}] Unexpected horizontal overflow`);
     assert.equal(metrics.headerNoOverlap, true, `[${width}x${height}] Header columns overlapped`);
     assert.ok(
-      metrics.headerHeight >= 70,
-      `[${width}x${height}] Expected header height >= 70px, got ${metrics.headerHeight}px`
+      metrics.headerHeight >= 56 && metrics.headerHeight <= 62,
+      `[${width}x${height}] Expected golden header height 56-62px, got ${metrics.headerHeight}px`
     );
     assert.ok(
-      metrics.logoWidth >= 36 && metrics.logoHeight >= 36,
-      `[${width}x${height}] Expected logo >= 36px, got ${metrics.logoWidth}x${metrics.logoHeight}`
+      metrics.logoWidth === 34 && metrics.logoHeight === 34,
+      `[${width}x${height}] Expected golden logo 34x34px, got ${metrics.logoWidth}x${metrics.logoHeight}`
     );
     assert.ok(
-      metrics.brandTitleFontSize >= 17.5,
-      `[${width}x${height}] Expected brand title >= 17.5px, got ${metrics.brandTitleFontSize}px`
+      metrics.brandTitleFontSize >= 15.5 && metrics.brandTitleFontSize <= 16.5,
+      `[${width}x${height}] Expected golden brand title ~16px, got ${metrics.brandTitleFontSize}px`
     );
     assert.ok(
-      metrics.minNavFontSize >= 14.5 && metrics.minNavHeight >= 34,
-      `[${width}x${height}] Expected top nav >= 14.5px / 34px tall, got ${metrics.minNavFontSize}px / ${metrics.minNavHeight}px`
+      metrics.minNavFontSize >= 13.5 && metrics.minNavFontSize <= 14.5 && metrics.minNavHeight >= 28 && metrics.minNavHeight <= 36,
+      `[${width}x${height}] Expected golden top nav 13.5-14px / 28-36px tall, got ${metrics.minNavFontSize}px / ${metrics.minNavHeight}px`
     );
     assert.ok(
-      metrics.minModeFontSize >= 14 && metrics.minModeHeight >= 34,
-      `[${width}x${height}] Expected mode tabs >= 14px / 34px tall, got ${metrics.minModeFontSize}px / ${metrics.minModeHeight}px`
+      metrics.minModeFontSize >= 13 && metrics.minModeFontSize <= 14 && metrics.minModeHeight >= 28 && metrics.minModeHeight <= 36,
+      `[${width}x${height}] Expected golden mode tabs 13.5px / 28-36px tall, got ${metrics.minModeFontSize}px / ${metrics.minModeHeight}px`
     );
     assert.ok(
-      metrics.settingsBtnHeight >= 38,
-      `[${width}x${height}] Expected header settings button >= 38px at ${width}px wide, got ${metrics.settingsBtnHeight}px`
+      metrics.settingsBtnHeight >= 32 && metrics.settingsBtnHeight <= 36,
+      `[${width}x${height}] Expected golden header settings button 32-36px, got ${metrics.settingsBtnHeight}px`
     );
     assert.ok(
-      metrics.draftFontSize >= 15.5,
-      `[${width}x${height}] Expected draft textarea >= 15.5px, got ${metrics.draftFontSize}px`
+      metrics.draftFontSize >= 14.5 && metrics.draftFontSize <= 15.5,
+      `[${width}x${height}] Expected golden draft textarea ~15px, got ${metrics.draftFontSize}px`
     );
 
     console.log(
-      `[PASS] MacBook Pro HIG ${width}x${height}: header=${metrics.headerHeight}px, logo=${metrics.logoWidth}px, title=${metrics.brandTitleFontSize}px, nav=${metrics.minNavFontSize}px/${metrics.minNavHeight}px, mode=${metrics.minModeFontSize}px/${metrics.minModeHeight}px, settings=${metrics.settingsBtnHeight}px`
+      `[PASS] Golden Proportions ${width}x${height}: header=${metrics.headerHeight}px, logo=${metrics.logoWidth}px, title=${metrics.brandTitleFontSize}px, nav=${metrics.minNavFontSize}px/${metrics.minNavHeight}px, mode=${metrics.minModeFontSize}px/${metrics.minModeHeight}px, settings=${metrics.settingsBtnHeight}px`
     );
   } finally {
     win.destroy();
@@ -879,7 +879,8 @@ async function main() {
     await runDashboardLayoutAndFeatureChecks(baseUrl, 1020, 740);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 820, 600);
     await runWidescreenLayoutChecks(baseUrl, 1600, 900);
-    await runMacBookProScalingChecks(baseUrl, 1512, 982);
+    await runMacBookProScalingChecks(baseUrl, 1440, 900);
+    await runMacBookProScalingChecks(baseUrl, 1040, 740);
     await runSettingsProvidersLayoutChecks(baseUrl, 1020, 740);
     await runSettingsProvidersLayoutChecks(baseUrl, 820, 600);
     await runPopoverCapsuleChecks(baseUrl);

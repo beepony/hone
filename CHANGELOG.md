@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.5 (2026-12-05)
+
+**English**
+- **Improved**: Calibrated Hone's cross-platform UI to golden proportions (combining macOS HIG and Windows 11 Fluent ergonomics) so every screen—M1 MacBook Pro (`1440×900`), Mac mini portrait displays (`1080×1920`), and 13"/14" Windows 1080p/2K laptops—feels crisp without oversized chrome: default window `1040×740` (`1040×700` on Windows), `60px` macOS header (`56px` Windows) with traffic lights centered at `y: 24`, `34px` logo, `16px` brand title, `13.5–14px` navigation & mode tabs, `34px` right toolbar controls, `15px` draft input, `16px` polish output, `22px` Library/Review headings, and balanced Settings controls (`38×22px` switches).
+- **Testing**: Updated `tests/features/macos-hig-scaling.test.tsx` and `tests/e2e/electron-e2e.cjs` to assert golden proportion ranges across both `1440×900` (MacBook Pro) and `1040×740` (default/portrait-fit) viewports with zero overlap and zero horizontal overflow.
+
+**中文**
+- **优化**：将界面全面校准为跨平台黄金比例（兼顾 macOS HIG 与 Windows 11 Fluent 规范），在 M1 MacBook Pro（`1440×900`）、Mac mini 竖屏显示器（`1080×1920`）以及 13/14 寸 1080P/2K Windows 笔记本上都清晰舒展且不显臃肿：默认窗口 `1040×740`（Windows `1040×700`），顶栏 `60px`（Windows `56px`，macOS 交通灯垂直居中于 `y: 24`），Logo `34px`、品牌名 `16px`、顶栏导航与模式切换 `13.5–14px`、右侧工具按钮 `34px`、草稿输入 `15px`、润色正文 `16px`、语料库与复盘标题 `22px`，并同步微调设置页控件与开关比例（`38×22px`）。
+- **测试**：更新 `tests/features/macos-hig-scaling.test.tsx` 与 `tests/e2e/electron-e2e.cjs`，覆盖 `1440×900`（MacBook Pro）与 `1040×740`（默认/竖屏适配）双视口的黄金比例区间、零重叠及零横向溢出校验。
+
 ## v0.4.4 (2026-12-05)
 
 **English**

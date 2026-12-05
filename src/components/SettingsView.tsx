@@ -461,34 +461,34 @@ export function SettingsView({
 
   return (
     <div className="space-y-5 pb-8">
-      <p className="text-[13.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
+      <p className="text-[13px] text-[#6E6E73] dark:text-[#A1A1AA]">
         {t('settings.privacyNote')}
       </p>
 
       {/* Demo Mode & Privacy Toggles */}
       {/* macOS System Settings Style: Shortcuts & General */}
       <div className="apple-card overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
-        <div className="border-b border-black/[0.055] px-5 py-3.5 dark:border-white/[0.08]">
-          <div className="flex items-center gap-2 text-[13px] font-semibold tracking-wide text-[#86868B] uppercase dark:text-[#A1A1AA]">
-            <Keyboard className="h-4 w-4" />
+        <div className="border-b border-black/[0.055] px-5 py-3 dark:border-white/[0.08]">
+          <div className="flex items-center gap-1.5 text-[12.5px] font-semibold tracking-wide text-[#86868B] uppercase dark:text-[#A1A1AA]">
+            <Keyboard className="h-3.5 w-3.5" />
             <span>{t('settings.generalHeader')}</span>
           </div>
         </div>
 
         <div className="divide-y divide-black/[0.055] px-5 dark:divide-white/[0.08]">
-          <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 py-3.5">
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-[14.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                <Globe className="h-4 w-4 text-[#86868B] dark:text-[#A1A1AA]" />
+              <div className="flex items-center gap-1.5 text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <Globe className="h-3.5 w-3.5 text-[#86868B] dark:text-[#A1A1AA]" />
                 <span>{t('settings.languageLabel')}</span>
               </div>
-              <div className="mt-0.5 text-[13px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
                 {t('settings.languageDesc')}
               </div>
             </div>
             <div
               data-testid="settings-language-selector"
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl bg-black/[0.05] p-1 dark:bg-white/[0.08]"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl bg-black/[0.05] p-0.5 dark:bg-white/[0.08]"
             >
               {LOCALE_OPTIONS.map((opt) => {
                 const active = currentLanguage === opt.value;
@@ -499,7 +499,7 @@ export function SettingsView({
                     data-testid={`settings-lang-${opt.value}`}
                     aria-pressed={active}
                     onClick={() => void handleLanguageChange(opt.value)}
-                    className={`rounded-[9px] px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition ${
+                    className={`rounded-[9px] px-2.5 py-1 text-[12.5px] font-medium whitespace-nowrap transition ${
                       active
                         ? 'bg-white text-[#1D1D1F] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
                         : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F7]'
@@ -512,18 +512,18 @@ export function SettingsView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 py-3.5">
             <div className="min-w-0 flex-1">
-              <div className="text-[14.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.themeLabel')}
               </div>
-              <div className="mt-0.5 text-[13px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
                 {t('settings.themeDesc')}
               </div>
             </div>
             <div
               data-testid="settings-theme-selector"
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl bg-black/[0.05] p-1 dark:bg-white/[0.08]"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl bg-black/[0.05] p-0.5 dark:bg-white/[0.08]"
             >
               {(
                 [
@@ -540,13 +540,13 @@ export function SettingsView({
                     data-testid={`settings-theme-${value}`}
                     aria-pressed={active}
                     onClick={() => void handleThemeChange(value)}
-                    className={`inline-flex items-center gap-1.5 rounded-[9px] px-3 py-1.5 text-[13px] font-medium whitespace-nowrap transition ${
+                    className={`inline-flex items-center gap-1.5 rounded-[9px] px-2.5 py-1 text-[12.5px] font-medium whitespace-nowrap transition ${
                       active
                         ? 'bg-white text-[#1D1D1F] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
                         : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F7]'
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-3.5 w-3.5" />
                     <span>{label}</span>
                   </button>
                 );
@@ -554,12 +554,12 @@ export function SettingsView({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 py-4">
+          <div className="flex items-center justify-between gap-4 py-3.5">
             <div>
-              <div className="text-[14.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.polishShortcutLabel')}
               </div>
-              <div className="mt-0.5 text-[13px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
                 {t('settings.polishShortcutDesc')}
               </div>
             </div>
@@ -576,12 +576,12 @@ export function SettingsView({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 py-4">
+          <div className="flex items-center justify-between gap-4 py-3.5">
             <div>
-              <div className="text-[14.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.summarizeShortcutLabel')}
               </div>
-              <div className="mt-0.5 text-[13px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
                 {t('settings.summarizeShortcutDesc')}
               </div>
             </div>
@@ -598,12 +598,12 @@ export function SettingsView({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 py-4">
+          <div className="flex items-center justify-between gap-4 py-3.5">
             <div>
-              <div className="text-[14.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.demoModeLabel')}
               </div>
-              <div className="mt-0.5 text-[13px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
                 {t('settings.demoModeDesc')}
               </div>
             </div>
@@ -626,19 +626,19 @@ export function SettingsView({
             >
               <span
                 className={`apple-switch-thumb ${
-                  state.settings.demoMode ? 'translate-x-[20px]' : 'translate-x-[2px]'
+                  state.settings.demoMode ? 'translate-x-[18px]' : 'translate-x-[2px]'
                 }`}
               />
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-4 py-4">
+          <div className="flex items-center justify-between gap-4 py-3.5">
             <div>
-              <div className="flex items-center gap-2 text-[14.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                <ShieldCheck className="h-4 w-4 text-[#86868B] dark:text-[#A1A1AA]" />
+              <div className="flex items-center gap-1.5 text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#86868B] dark:text-[#A1A1AA]" />
                 <span>{t('settings.privacyMaskLabel')}</span>
               </div>
-              <div className="mt-0.5 text-[13px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
                 {t('settings.privacyMaskDesc')}
               </div>
             </div>
@@ -664,7 +664,7 @@ export function SettingsView({
             >
               <span
                 className={`apple-switch-thumb ${
-                  state.settings.enablePrivacyMasking ? 'translate-x-[20px]' : 'translate-x-[2px]'
+                  state.settings.enablePrivacyMasking ? 'translate-x-[18px]' : 'translate-x-[2px]'
                 }`}
               />
             </button>
@@ -674,30 +674,30 @@ export function SettingsView({
 
       {/* Multi-Provider Config */}
       <div className="apple-card rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]">
-        <div className="mb-3.5">
-          <h3 className="text-[16px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+        <div className="mb-3">
+          <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
             {t('settings.providersTitle')}
           </h3>
-          <p className="mt-1 text-[13px] text-[#6E6E73] dark:text-[#A1A1AA]">
+          <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('settings.providersDesc')}
           </p>
         </div>
 
         {addingCustom && (
-          <div className="mb-4 grid grid-cols-1 gap-2.5 rounded-xl border border-[#0071E3]/25 bg-[#0071E3]/[0.03] p-4 dark:border-[#0A84FF]/35 dark:bg-[#0A84FF]/10 md:grid-cols-2">
+          <div className="mb-4 grid grid-cols-1 gap-2.5 rounded-xl border border-[#0071E3]/25 bg-[#0071E3]/[0.03] p-3.5 dark:border-[#0A84FF]/35 dark:bg-[#0A84FF]/10 md:grid-cols-2">
             <div className="relative">
               <input
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 placeholder={t('settings.customNamePlaceholder')}
-                className="w-full rounded-lg border border-black/[0.1] bg-white py-2 pr-8 pl-3 text-[13px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
+                className="w-full rounded-lg border border-black/[0.1] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
               />
               <ClearInputButton visible={Boolean(customName)} onClick={() => setCustomName('')} />
             </div>
             <select
               value={customProtocol}
               onChange={(e) => setCustomProtocol(e.target.value as ProtocolType)}
-              className="rounded-lg border border-black/[0.1] bg-white px-3 py-2 text-[13px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
+              className="rounded-lg border border-black/[0.1] bg-white px-3 py-1.5 text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
             >
               <option value="openai_compatible">{t('settings.protocol.openai')}</option>
               <option value="anthropic">{t('settings.protocol.anthropic')}</option>
@@ -709,7 +709,7 @@ export function SettingsView({
                 value={customBaseUrl}
                 onChange={(e) => setCustomBaseUrl(e.target.value)}
                 placeholder={t('settings.customBaseUrlPlaceholder')}
-                className="w-full rounded-lg border border-black/[0.1] bg-white py-2 pr-8 pl-3 text-[13px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
+                className="w-full rounded-lg border border-black/[0.1] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
               />
               <ClearInputButton
                 visible={Boolean(customBaseUrl)}
@@ -721,7 +721,7 @@ export function SettingsView({
                 value={customModels}
                 onChange={(e) => setCustomModels(e.target.value)}
                 placeholder={t('settings.customModelsPlaceholder')}
-                className="w-full rounded-lg border border-black/[0.1] bg-white py-2 pr-8 pl-3 text-[13px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
+                className="w-full rounded-lg border border-black/[0.1] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
               />
               <ClearInputButton
                 visible={Boolean(customModels)}
@@ -732,7 +732,7 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={() => setAddingCustom(false)}
-                className="rounded-full px-3.5 py-1.5 text-[13px] text-[#6E6E73] hover:bg-black/[0.05] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08]"
+                className="rounded-full px-3 py-1.5 text-[12.5px] text-[#6E6E73] hover:bg-black/[0.05] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08]"
               >
                 {t('settings.cancel')}
               </button>
@@ -740,9 +740,9 @@ export function SettingsView({
                 type="button"
                 disabled={savingCustom}
                 onClick={() => void handleAddCustomProvider()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-4 py-1.5 text-[13px] font-medium text-white transition-all duration-150 hover:bg-[#0077ED] active:scale-[0.96] disabled:opacity-75"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3.5 py-1.5 text-[12.5px] font-medium text-white transition-all duration-150 hover:bg-[#0077ED] active:scale-[0.96] disabled:opacity-75"
               >
-                {savingCustom && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {savingCustom && <Loader2 className="h-3 w-3 animate-spin" />}
                 <span>{savingCustom ? t('settings.saving') : t('settings.saveProviderBtn')}</span>
               </button>
             </div>
@@ -753,7 +753,7 @@ export function SettingsView({
           {/* Provider List — Fixed-height scrollable master column matched to editor card */}
           <div
             data-testid="provider-list-column"
-            className="flex flex-col rounded-xl border border-black/[0.06] bg-[#FAFAFC] p-2 dark:border-white/[0.08] dark:bg-[#161618] md:h-[436px]"
+            className="flex flex-col rounded-xl border border-black/[0.06] bg-[#FAFAFC] p-2 dark:border-white/[0.08] dark:bg-[#161618] md:h-[404px]"
           >
             <div
               data-testid="provider-region-filter"
@@ -772,7 +772,7 @@ export function SettingsView({
                     key={tab.key}
                     type="button"
                     onClick={() => setProviderRegionFilter(tab.key)}
-                    className={`rounded-md px-1.5 py-1.5 text-[12px] font-medium whitespace-nowrap transition ${
+                    className={`rounded-md px-1.5 py-1 text-[11.5px] font-medium whitespace-nowrap transition ${
                       isSelected
                         ? 'bg-white text-[#1D1D1F] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
                         : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F7]'
@@ -795,7 +795,7 @@ export function SettingsView({
                     key={p.id}
                     type="button"
                     onClick={() => handleSelectProvider(p)}
-                    className={`flex h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-[13.5px] transition ${
+                    className={`flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[13px] transition ${
                       active
                         ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]'
                         : 'text-[#1D1D1F] hover:bg-black/[0.04] dark:text-[#E5E5EA] dark:hover:bg-white/[0.06]'
@@ -833,13 +833,13 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={() => setAddingCustom((v) => !v)}
-                className={`flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-2 text-[13px] font-medium transition ${
+                className={`flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-[12.5px] font-medium transition ${
                   addingCustom
                     ? 'border-[#0071E3]/50 bg-[#0071E3]/[0.06] text-[#0071E3] dark:border-[#0A84FF]/55 dark:bg-[#0A84FF]/15 dark:text-[#3898FF]'
                     : 'border-black/[0.13] bg-white/70 text-[#6E6E73] hover:border-[#0071E3]/45 hover:bg-[#0071E3]/[0.04] hover:text-[#0071E3] dark:border-white/[0.15] dark:bg-white/[0.04] dark:text-[#A1A1AA] dark:hover:border-[#0A84FF]/50 dark:hover:bg-[#0A84FF]/10 dark:hover:text-[#3898FF]'
                 }`}
               >
-                <Plus className="h-4 w-4 shrink-0" />
+                <Plus className="h-3.5 w-3.5 shrink-0" />
                 <span className="whitespace-nowrap">{t('settings.addCustomProvider')}</span>
               </button>
             </div>
@@ -849,26 +849,26 @@ export function SettingsView({
           {activeProvider && (
             <div
               data-testid="provider-editor-card"
-              className="flex flex-col justify-between gap-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/65 p-4.5 dark:border-white/[0.08] dark:bg-[#161618] md:col-span-2 md:min-h-[436px]"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/65 p-4 dark:border-white/[0.08] dark:bg-[#161618] md:col-span-2 md:min-h-[404px]"
             >
               <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[16px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  <div className="truncate text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {getLocalizedProviderName(locale, activeProvider.id, activeProvider.name)}
                   </div>
-                  <div className="mt-0.5 text-[13px] leading-[1.48] text-[#6E6E73] dark:text-[#A1A1AA]">
+                  <div className="mt-0.5 text-[12.5px] leading-[1.48] text-[#6E6E73] dark:text-[#A1A1AA]">
                     {getLocalizedProviderNote(locale, activeProvider.id, activeProvider.note)}
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[12px] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA]">
+                <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA]">
                   {activeProvider.protocol}
                 </span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <div>
-                  <label className="mb-1 block text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+                  <label className="mb-1 block text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
                     Base URL
                   </label>
                   <div className="relative">
@@ -880,7 +880,7 @@ export function SettingsView({
                         );
                         void onChangeState({ ...state, providers: next });
                       }}
-                      className="w-full rounded-lg border border-black/[0.09] bg-white py-2 pr-8 pl-3 font-mono text-[13px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
+                      className="w-full rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 font-mono text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
                     />
                     <ClearInputButton
                       visible={Boolean(activeProvider.baseUrl)}
@@ -895,15 +895,15 @@ export function SettingsView({
                 </div>
 
                 <div>
-                  <label className="mb-1 flex items-center gap-1.5 text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
-                    <KeyRound className="h-3.5 w-3.5" />
+                  <label className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+                    <KeyRound className="h-3 w-3" />
                     <span>
                       API Key / Token {activeProvider.hasApiKey ? t('settings.apiKeySavedHint') : ''}
                     </span>
                   </label>
                   {activeProvider.hasApiKey && !isEditingKey ? (
-                    <div className="flex items-center gap-1.5 rounded-lg border border-black/[0.09] bg-white px-3 py-2 dark:border-white/[0.12] dark:bg-[#26262B]">
-                      <span className="min-w-0 flex-1 truncate font-mono text-[13px] tracking-wider text-[#6E6E73] dark:text-[#A1A1AA]">
+                    <div className="flex items-center gap-1.5 rounded-lg border border-black/[0.09] bg-white px-3 py-1.5 dark:border-white/[0.12] dark:bg-[#26262B]">
+                      <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] tracking-wider text-[#6E6E73] dark:text-[#A1A1AA]">
                         {activeProvider.apiKeyHint || '••••••••••••••••••••••••'}
                       </span>
                       <button
@@ -912,7 +912,7 @@ export function SettingsView({
                           setIsEditingKey(true);
                           setApiKeyDraft('');
                         }}
-                        className="shrink-0 rounded-md px-2.5 py-0.5 text-[12px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.07] dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/15"
+                        className="shrink-0 rounded-md px-2 py-0.5 text-[11.5px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.07] dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/15"
                       >
                         {t('settings.changeKey')}
                       </button>
@@ -931,7 +931,7 @@ export function SettingsView({
                               ? t('settings.keyPlaceholderReplace')
                               : t('settings.keyPlaceholderNew')
                           }
-                          className="w-full rounded-lg border border-black/[0.09] bg-white py-2 pr-8 pl-3 text-[13px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
+                          className="w-full rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
                         />
                         <ClearInputButton
                           visible={Boolean(apiKeyDraft)}
@@ -945,7 +945,7 @@ export function SettingsView({
                             setIsEditingKey(false);
                             setApiKeyDraft('');
                           }}
-                          className="shrink-0 rounded-lg px-3 py-2 text-[12.5px] text-[#6E6E73] transition hover:bg-black/[0.05] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08]"
+                          className="shrink-0 rounded-lg px-2.5 py-1.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.05] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08]"
                         >
                           {t('settings.cancel')}
                         </button>
@@ -956,16 +956,16 @@ export function SettingsView({
 
                 <div>
                   <div className="mb-1 flex items-center justify-between">
-                    <label className="text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+                    <label className="text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
                       {t('settings.modelsLabel')}
                     </label>
                     <button
                       type="button"
                       disabled={fetchingModels}
                       onClick={() => void handleFetchModels()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] font-medium text-[#0071E3] ring-1 ring-black/[0.08] transition hover:bg-[#0071E3]/[0.06] disabled:opacity-50 dark:bg-[#26262B] dark:text-[#3898FF] dark:ring-white/[0.12] dark:hover:bg-[#0A84FF]/15"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-[#0071E3] ring-1 ring-black/[0.08] transition hover:bg-[#0071E3]/[0.06] disabled:opacity-50 dark:bg-[#26262B] dark:text-[#3898FF] dark:ring-white/[0.12] dark:hover:bg-[#0A84FF]/15"
                     >
-                      <RefreshCw className={`h-3.5 w-3.5 ${fetchingModels ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`h-3 w-3 ${fetchingModels ? 'animate-spin' : ''}`} />
                       <span>
                         {fetchingModels ? t('settings.fetchingModels') : t('settings.fetchModels')}
                       </span>
@@ -976,7 +976,7 @@ export function SettingsView({
                       value={modelsDraft}
                       onChange={(e) => setModelsDraft(e.target.value)}
                       placeholder={t('settings.modelsPlaceholder')}
-                      className="w-full rounded-lg border border-black/[0.09] bg-white py-2 pr-8 pl-3 font-mono text-[13px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
+                      className="w-full rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 font-mono text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
                     />
                     <ClearInputButton
                       visible={Boolean(modelsDraft)}
@@ -993,12 +993,12 @@ export function SettingsView({
                   type="button"
                   disabled={testing}
                   onClick={() => void handleTestProvider()}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-[#1D1D1F] ring-1 ring-black/[0.08] transition hover:bg-black/[0.03] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:ring-white/[0.12] dark:hover:bg-[#323238]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] ring-1 ring-black/[0.08] transition hover:bg-black/[0.03] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:ring-white/[0.12] dark:hover:bg-[#323238]"
                 >
                   {testing ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-[#0071E3]" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071E3]" />
                   ) : (
-                    <Zap className="h-4 w-4 text-[#0071E3]" />
+                    <Zap className="h-3.5 w-3.5 text-[#0071E3]" />
                   )}
                   <span>{t('settings.testConnection')}</span>
                 </button>
@@ -1007,7 +1007,7 @@ export function SettingsView({
                   type="button"
                   disabled={savingProvider}
                   onClick={() => void handleSaveProvider()}
-                  className={`inline-flex min-w-[96px] items-center justify-center gap-1.5 rounded-full px-4.5 py-2 text-[13px] font-medium text-white transition-all duration-200 active:scale-[0.95] disabled:cursor-wait ${
+                  className={`inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-[12.5px] font-medium text-white transition-all duration-200 active:scale-[0.95] disabled:cursor-wait ${
                     justSavedProvider
                       ? 'bg-emerald-600 shadow-[0_2px_10px_rgba(16,185,129,0.3)] hover:bg-emerald-600'
                       : 'bg-[#0071E3] shadow-[0_1px_2px_rgba(0,113,227,0.25)] hover:bg-[#0077ED]'
@@ -1015,12 +1015,12 @@ export function SettingsView({
                 >
                   {savingProvider ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       <span>{t('settings.saving')}</span>
                     </>
                   ) : justSavedProvider ? (
                     <>
-                      <Check className="save-check-pop h-4 w-4" />
+                      <Check className="save-check-pop h-3.5 w-3.5" />
                       <span>{t('settings.saved')}</span>
                     </>
                   ) : (
@@ -1031,7 +1031,7 @@ export function SettingsView({
 
               {testStatus && (
                 <p
-                  className={`rounded-lg px-3.5 py-2.5 text-[13px] ${
+                  className={`rounded-lg px-3 py-2 text-[12.5px] ${
                     testStatus.ok
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
                       : 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
@@ -1047,12 +1047,12 @@ export function SettingsView({
       </div>
 
       {/* Task-based Model Routing */}
-      <div className="apple-card space-y-3.5 rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]">
+      <div className="apple-card space-y-3 rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]">
         <div>
-          <h3 className="text-[16px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
             {t('settings.routingTitle')}
           </h3>
-          <p className="mt-1 text-[13px] text-[#6E6E73] dark:text-[#A1A1AA]">
+          <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('settings.routingDesc')}
           </p>
         </div>
@@ -1065,13 +1065,13 @@ export function SettingsView({
               <div
                 key={taskType}
                 data-testid={`task-route-row-${taskType}`}
-                className="flex flex-col gap-2.5 rounded-xl bg-[#F5F5F7]/70 px-4 py-3 dark:bg-white/[0.05] sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2.5 rounded-xl bg-[#F5F5F7]/70 px-3.5 py-2.5 dark:bg-white/[0.05] sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+                  <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {taskLabels[taskType].title}
                   </div>
-                  <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
+                  <div className="mt-0.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]">
                     {taskLabels[taskType].desc}
                   </div>
                 </div>
@@ -1082,7 +1082,7 @@ export function SettingsView({
                     })}
                     value={route.providerId}
                     onChange={(e) => void handleUpdateRoute(taskType, e.target.value)}
-                    className="w-[168px] truncate rounded-lg border border-black/[0.09] bg-white px-3 py-2 text-[13px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
+                    className="w-[164px] truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
                   >
                     {state.providers.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1098,7 +1098,7 @@ export function SettingsView({
                     onChange={(e) =>
                       void handleUpdateRoute(taskType, route.providerId, e.target.value)
                     }
-                    className="w-[216px] truncate rounded-lg border border-black/[0.09] bg-white px-3 py-2 font-mono text-[13px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
+                    className="w-[212px] truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 font-mono text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
                   >
                     {provider.models.map((m) => (
                       <option key={m} value={m}>
@@ -1116,19 +1116,19 @@ export function SettingsView({
       {/* Role Profile & Glossary */}
       <div className="apple-card space-y-4 rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]">
         <div>
-          <h3 className="text-[16px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
             {t('settings.profileGlossaryTitle')}
           </h3>
-          <p className="mt-1 text-[13px] text-[#6E6E73] dark:text-[#A1A1AA]">
+          <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('settings.profileGlossaryDesc')}
           </p>
         </div>
 
         <div>
-          <label className="mb-1.5 block text-[13px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+          <label className="mb-1 block text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('settings.roleProfileLabel')}
           </label>
-          <div className="rounded-xl border border-black/[0.09] bg-[#F5F5F7]/50 px-3.5 py-2.5 transition focus-within:border-[#0071E3] focus-within:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:focus-within:border-[#0A84FF] dark:focus-within:bg-[#26262B]">
+          <div className="rounded-xl border border-black/[0.09] bg-[#F5F5F7]/50 px-3 py-2 transition focus-within:border-[#0071E3] focus-within:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:focus-within:border-[#0A84FF] dark:focus-within:bg-[#26262B]">
             <textarea
               rows={2}
               value={state.settings.roleProfile}
@@ -1139,7 +1139,7 @@ export function SettingsView({
                   settings: { ...state.settings, roleProfile: e.target.value },
                 });
               }}
-              className="w-full resize-none bg-transparent text-[13.5px] leading-[1.6] text-[#1D1D1F] focus:outline-none dark:text-[#F5F5F7]"
+              className="w-full resize-none bg-transparent text-[13px] leading-[1.58] text-[#1D1D1F] focus:outline-none dark:text-[#F5F5F7]"
             />
             {(state.settings.roleProfile.length > 0 || clearedRoleProfile) && (
               <div className="mt-1 flex items-center justify-end gap-2">
@@ -1161,14 +1161,14 @@ export function SettingsView({
                         roleUndoTimerRef.current = null;
                       }, 4500);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] text-[#71717A] transition hover:bg-black/[0.05] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-[#71717A] transition hover:bg-black/[0.05] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3 w-3" />
                     <span>{t('panel.clear')}</span>
                   </button>
                 ) : (
                   clearedRoleProfile && (
-                    <div className="inline-flex items-center gap-2 text-[12px] text-[#86868B] dark:text-[#A1A1AA]">
+                    <div className="inline-flex items-center gap-2 text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
                       <span>{t('panel.cleared')}</span>
                       <button
                         type="button"
@@ -1186,7 +1186,7 @@ export function SettingsView({
                         }}
                         className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.08] dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/15"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" />
+                        <RotateCcw className="h-3 w-3" />
                         <span>{t('panel.undo')}</span>
                       </button>
                     </div>
@@ -1197,16 +1197,16 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             {state.glossary.map((g) => (
               <span
                 key={g.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] bg-[#F5F5F7] px-3.5 py-1.5 text-[13px] text-[#1D1D1F] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] bg-[#F5F5F7] px-3 py-1 text-[12.5px] text-[#1D1D1F] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
               >
                 <span className="font-medium">{g.term}</span>
                 {g.note && (
-                  <span className="text-[12px] text-[#86868B] dark:text-[#A1A1AA]">
+                  <span className="text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
                     · {getLocalizedGlossaryNote(locale, g.id, g.note)}
                   </span>
                 )}
@@ -1215,7 +1215,7 @@ export function SettingsView({
                   onClick={() => void handleDeleteGlossary(g.id)}
                   className="text-[#86868B] hover:text-rose-600 dark:text-[#A1A1AA] dark:hover:text-rose-400"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3 w-3" />
                 </button>
               </span>
             ))}
@@ -1227,7 +1227,7 @@ export function SettingsView({
                 value={newTerm}
                 onChange={(e) => setNewTerm(e.target.value)}
                 placeholder={t('settings.newTermPlaceholder')}
-                className="rounded-lg border border-black/[0.09] bg-white py-2 pr-8 pl-3 text-[13px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
+                className="rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
               />
               <ClearInputButton visible={Boolean(newTerm)} onClick={() => setNewTerm('')} />
             </div>
@@ -1236,14 +1236,14 @@ export function SettingsView({
                 value={newTermNote}
                 onChange={(e) => setNewTermNote(e.target.value)}
                 placeholder={t('settings.newTermNotePlaceholder')}
-                className="rounded-lg border border-black/[0.09] bg-white py-2 pr-8 pl-3 text-[13px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
+                className="rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
               />
               <ClearInputButton visible={Boolean(newTermNote)} onClick={() => setNewTermNote('')} />
             </div>
             <button
               type="button"
               onClick={() => void handleAddGlossary()}
-              className="rounded-full bg-[#1D1D1F] px-4 py-2 text-[13px] font-medium text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white"
+              className="rounded-full bg-[#1D1D1F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white"
             >
               {t('settings.addTerm')}
             </button>
@@ -1260,21 +1260,21 @@ export function SettingsView({
           <div>
             <div className="flex items-center gap-2">
               <Info className="h-4 w-4 text-[#6E6E73] dark:text-[#A1A1AA]" />
-              <h3 className="text-[16px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.versionTitle')}
               </h3>
-              <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[12.5px] font-medium text-[#52525B] dark:bg-white/[0.1] dark:text-[#D4D4D8]">
+              <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[12px] font-medium text-[#52525B] dark:bg-white/[0.1] dark:text-[#D4D4D8]">
                 v{appVersion || updateInfo?.currentVersion || '—'}
               </span>
               {updateInfo?.hasUpdate && (
-                <span className="rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-[12px] font-medium text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]">
+                <span className="rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-[11.5px] font-medium text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]">
                   {t('settings.newVersionBadge', { version: updateInfo.latestVersion })}
                 </span>
               )}
             </div>
             <p
               data-testid="settings-update-status"
-              className={`mt-1 text-[13px] ${
+              className={`mt-1 text-[12.5px] ${
                 updateInfo?.error
                   ? 'text-rose-600 dark:text-rose-400'
                   : 'text-[#6E6E73] dark:text-[#A1A1AA]'
@@ -1297,10 +1297,10 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={() => void honeBridge.openExternal(updateInfo.releaseUrl)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.045] px-3.5 py-2 text-[13px] font-medium text-[#52525B] transition hover:bg-black/[0.08] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.045] px-3.5 py-1.5 text-[12.5px] font-medium text-[#52525B] transition hover:bg-black/[0.08] hover:text-[#1D1D1F] dark:bg-white/[0.08] dark:text-[#D4D4D8] dark:hover:bg-white/[0.14] dark:hover:text-[#F5F5F7]"
               >
                 <span>{t('settings.changelog')}</span>
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ExternalLink className="h-3 w-3" />
               </button>
             )}
 
@@ -1309,9 +1309,9 @@ export function SettingsView({
               data-testid="settings-check-update-btn"
               disabled={checkingUpdate}
               onClick={() => void onCheckUpdates?.()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-[#1D1D1F] ring-1 ring-black/[0.09] transition hover:bg-black/[0.03] disabled:opacity-50 dark:bg-[#26262B] dark:text-[#F5F5F7] dark:ring-white/[0.12] dark:hover:bg-[#323238]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] ring-1 ring-black/[0.09] transition hover:bg-black/[0.03] disabled:opacity-50 dark:bg-[#26262B] dark:text-[#F5F5F7] dark:ring-white/[0.12] dark:hover:bg-[#323238]"
             >
-              <RefreshCw className={`h-4 w-4 ${checkingUpdate ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
               <span>{checkingUpdate ? t('settings.checking') : t('settings.checkUpdates')}</span>
             </button>
 
@@ -1325,14 +1325,14 @@ export function SettingsView({
                   updateProgress?.stage === 'restarting'
                 }
                 onClick={() => void onInstallUpdate?.()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-4 py-2 text-[13px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-70"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0071E3] px-3.5 py-1.5 text-[12.5px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-70"
               >
                 {updateProgress?.stage === 'downloading' ||
                 updateProgress?.stage === 'installing' ||
                 updateProgress?.stage === 'restarting' ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <ArrowDownToLine className="h-4 w-4" />
+                  <ArrowDownToLine className="h-3.5 w-3.5" />
                 )}
                 <span>
                   {updateProgress?.stage === 'downloading'
@@ -1351,7 +1351,7 @@ export function SettingsView({
 
         {updateProgress && updateProgress.stage !== 'idle' && (
           <div
-            className={`rounded-xl px-4 py-3 text-[13px] ${
+            className={`rounded-xl px-3.5 py-2.5 text-[12.5px] ${
               updateProgress.stage === 'error'
                 ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
                 : 'bg-[#0071E3]/[0.06] text-[#1D1D1F] dark:bg-[#0A84FF]/15 dark:text-[#F5F5F7]'
@@ -1361,7 +1361,7 @@ export function SettingsView({
               <span>{updateProgress.message}</span>
               {typeof updateProgress.percent === 'number' &&
                 updateProgress.stage === 'downloading' && (
-                  <span className="font-mono text-[12.5px] text-[#0071E3] dark:text-[#3898FF]">
+                  <span className="font-mono text-[12px] text-[#0071E3] dark:text-[#3898FF]">
                     {updateProgress.percent}%
                   </span>
                 )}
@@ -1385,7 +1385,7 @@ export function SettingsView({
             key={savedNotice.id}
             role="status"
             aria-live="polite"
-            className={`settings-toast-in inline-flex max-w-full items-center gap-2 rounded-full px-4.5 py-2.5 text-[13.5px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-xl ${
+            className={`settings-toast-in inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-xl ${
               savedNotice.tone === 'warning'
                 ? 'bg-amber-600/95 text-white ring-1 ring-amber-400/40'
                 : 'bg-[#18181B]/92 text-white ring-1 ring-white/15'
