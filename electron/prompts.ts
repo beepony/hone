@@ -337,20 +337,47 @@ Protected Terms: ${formatGlossary(params.glossary)}`;
   return { system, user: params.text };
 }
 
-function getTranslationTargetInstruction(direction: TranslationDirection): string {
+function getTranslationTargetLanguageName(direction: TranslationDirection): string {
   switch (direction) {
     case 'en_to_zh':
-      return 'Translate into natural, fluent workplace Simplified Chinese (keep protected English terms verbatim).';
+      return 'Simplified Chinese';
     case 'zh_to_en':
     case 'ja_to_en':
     case 'ko_to_en':
     case 'auto_to_en':
-      return 'Translate into natural, idiomatic workplace English.';
+      return 'English';
     case 'en_to_ja':
-      return 'Translate into natural, fluent business Japanese (keep protected English terms verbatim).';
+      return 'Japanese';
     case 'en_to_ko':
-      return 'Translate into natural, fluent business Korean (keep protected English terms verbatim).';
+      return 'Korean';
   }
+}
+
+function getTranslationTargetInstruction(
+  direction: TranslationDirection,
+  hasProtectedTerms: boolean
+): string {
+  const protectedSuffix = hasProtectedTerms ? ' (keep protected terms verbatim)' : '';
+  switch (direction) {
+    case 'en_to_zh':
+      return `Translate into natural, fluent Simplified Chinese${protectedSuffix}.`;
+    case 'zh_to_en':
+    case 'ja_to_en':
+    case 'ko_to_en':
+    case 'auto_to_en':
+      return `Translate into natural, idiomatic English${protectedSuffix}.`;
+    case 'en_to_ja':
+      return `Translate into natural, fluent Japanese${protectedSuffix}.`;
+    case 'en_to_ko':
+      return `Translate into natural, fluent Korean${protectedSuffix}.`;
+  }
+}
+
+function buildProperNounTranslationRule(targetLangName: string): string {
+  return `CRITICAL TRANSLATION RULES:
+- Always produce output in ${targetLangName}. NEVER return the source text unchanged or merely echo a foreign word back verbatim.
+- For sentences or paragraphs: output natural, fluent ${targetLangName} directly (well-known brand or personal names may remain inline inside a translated sentence when natural).
+- For a standalone word, proper noun, person's name, brand/product name, or acronym that has no single literal translation: provide its standard ${targetLangName} transliteration or common name followed by a brief ${targetLangName} explanation (e.g., "中文译名（原文）— 简短说明").`;
 }
 
 export function buildTranslatePrompts(params: {
@@ -362,13 +389,20 @@ export function buildTranslatePrompts(params: {
 }) {
   const direction: TranslationDirection =
     params.direction || (params.locale === 'ja' ? 'en_to_ja' : params.locale === 'ko' ? 'en_to_ko' : 'en_to_zh');
-  const targetInstruction = getTranslationTargetInstruction(direction);
-  const system = `You are a professional multilingual IT/Tech workplace translator.
+  const activeGlossary = params.glossary.filter((g) => g.enabled);
+  const hasProtectedTerms = activeGlossary.length > 0;
+  const targetLangName = getTranslationTargetLanguageName(direction);
+  const targetInstruction = getTranslationTargetInstruction(direction, hasProtectedTerms);
+  const protectedLine = hasProtectedTerms
+    ? `\nProtected Terms (preserve verbatim): ${formatGlossary(activeGlossary)}`
+    : '';
+  const system = `You are a professional multilingual translator.
 User Profile: ${params.roleProfile}
-Protected Terms (preserve verbatim): ${formatGlossary(params.glossary)}
 Preserve any privacy placeholders like [EMAIL_1], [IP_1], [SECRET_1] verbatim.
+${protectedLine}
 
 ${targetInstruction}
+${buildProperNounTranslationRule(targetLangName)}
 
 Return ONLY valid JSON (no markdown fences):
 {
@@ -385,11 +419,20 @@ export function buildTranslateStreamPrompts(params: {
   roleProfile: string;
   direction?: TranslationDirection;
 }) {
-  const targetInstruction = getTranslationTargetInstruction(params.direction || 'en_to_zh');
+  const direction = params.direction || 'en_to_zh';
+  const activeGlossary = params.glossary.filter((g) => g.enabled);
+  const hasProtectedTerms = activeGlossary.length > 0;
+  const targetLangName = getTranslationTargetLanguageName(direction);
+  const targetInstruction = getTranslationTargetInstruction(direction, hasProtectedTerms);
+  const protectedLine = hasProtectedTerms
+    ? `\nProtected Terms (preserve verbatim): ${formatGlossary(activeGlossary)}`
+    : '';
 
-  const system = `You are a multilingual workplace translator. Output ONLY the full translated text directly (no labels, no markdown fences), preserving paragraph breaks, protected terms, and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]).
+  const system = `You are a professional multilingual translator. Output ONLY the translated result directly (no labels, no markdown fences), preserving paragraph breaks and privacy placeholders ([EMAIL_1], [IP_1], [SECRET_1]).
 User Profile: ${params.roleProfile}
-Protected Terms: ${formatGlossary(params.glossary)}`;
+${protectedLine}
+
+${buildProperNounTranslationRule(targetLangName)}`;
 
   const user = `${targetInstruction}\n\n${params.text}`;
   return { system, user };

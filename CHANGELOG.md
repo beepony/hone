@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.8 (2026-12-05)
+
+**English**
+- **Fixed**: Translation mode no longer echoes standalone English proper nouns, personal names, brand/product names, or acronyms (such as `Dragos`) back verbatim in English—updated translation prompts in `electron/prompts.ts` to forbid unchanged echoing and instruct models to return the target-language transliteration/common name with a concise explanation when translating standalone terms.
+- **Improved**: Omitted `Protected Terms` prompt instructions when the glossary is empty and simplified translation direction labels across all 4 locales (e.g., `English → Simplified Chinese` / `英文 → 简体中文`).
+- **Testing**: Added `tests/features/translate-proper-noun.test.tsx` covering proper-noun translation prompt constraints, empty-glossary handling, and localized direction labels.
+
+**中文**
+- **修复**：修复翻译模式下划选单个英文专有名词、人名、品牌名或缩写（如 `Dragos`）时模型原样返回英文的问题——在 `electron/prompts.ts` 中新增翻译规则，禁止原样复读原文，针对无单一对应直译词的专有名词输出目标语言常见译名/音译及简短释义。
+- **优化**：术语表为空时不再向翻译 Prompt 拼接 `Protected Terms` 冗余指令，并将 4 种界面语言的翻译方向标签精简为更通用的表述（如 `英文 → 简体中文`）。
+- **测试**：新增 `tests/features/translate-proper-noun.test.tsx`，覆盖专有名词翻译 Prompt 约束、空术语表逻辑及多语言方向标签。
+
 ## v0.4.7 (2026-12-05)
 
 **English**
