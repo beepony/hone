@@ -6,10 +6,18 @@ on:
       - main
     paths:
       - 'website/**'
+      - 'scripts/sync-website-release.mjs'
       - '.github/workflows/pages.yml'
+  workflow_run:
+    workflows:
+      - 'Build & Release Desktop Installers'
+    types:
+      - completed
   release:
     types:
       - published
+      - released
+      - edited
   workflow_dispatch:
 
 permissions:
@@ -23,12 +31,20 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
-      - name: Fetch latest GitHub Release metadata
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch & sync latest GitHub Release metadata
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -36,7 +52,8 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer ${GH_TOKEN}" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" \
-            -o website/latest.json || true
+            -o /tmp/latest-release.json
+          node scripts/sync-website-release.mjs --input /tmp/latest-release.json --website-dir website
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

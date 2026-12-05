@@ -1,6 +1,6 @@
 (() => {
   const GITHUB_REPO = "beepony/hone";
-  const DEFAULT_VERSION = "0.3.21";
+  const DEFAULT_VERSION = "0.4.7";
 
   const RELEASE_FALLBACK = {
     version: DEFAULT_VERSION,
@@ -336,6 +336,35 @@
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   }
 
+  function normalizeVersion(raw) {
+    return String(raw || "").trim().replace(/^v/i, "");
+  }
+
+  function compareSemver(a, b) {
+    const pa = normalizeVersion(a)
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
+    const pb = normalizeVersion(b)
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let idx = 0; idx < len; idx += 1) {
+      const diff = (pa[idx] || 0) - (pb[idx] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+
+  function shouldApplyRelease(candidate, current) {
+    if (!candidate || !candidate.version) return false;
+    const cmp = compareSemver(candidate.version, current.version);
+    if (cmp > 0) return true;
+    if (cmp < 0) return false;
+    const currentSizedCount = Object.values(current.assets || {}).filter((a) => Boolean(a && a.sizeLabel)).length;
+    const candidateSizedCount = Object.values(candidate.assets || {}).filter((a) => Boolean(a && a.sizeLabel)).length;
+    return candidateSizedCount > currentSizedCount;
+  }
+
   function pickAssetsFromRelease(releaseData) {
     const version = (releaseData.tag_name || DEFAULT_VERSION).replace(/^v/i, "");
     const tagName = releaseData.tag_name || `v${version}`;
@@ -440,37 +469,41 @@
     });
   }
 
-  async function fetchLatestRelease() {
+  async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 5000) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
-      const localRes = await fetch("./latest.json", {
-        cache: "no-store",
-        signal: controller.signal
-      });
-      if (localRes.ok) {
-        const localData = await localRes.json();
-        if (localData && localData.tag_name) {
-          clearTimeout(timeout);
-          state.release = pickAssetsFromRelease(localData);
+      const res = await fetch(url, { ...options, signal: controller.signal });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (_err) {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  async function fetchLatestRelease() {
+    const [localData, apiData] = await Promise.all([
+      fetchJsonWithTimeout("./latest.json", { cache: "no-store" }, 4000),
+      fetchJsonWithTimeout(
+        `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+        {
+          cache: "no-store",
+          headers: { Accept: "application/vnd.github+json" }
+        },
+        6000
+      )
+    ]);
+
+    for (const data of [localData, apiData]) {
+      if (data && data.tag_name) {
+        const parsed = pickAssetsFromRelease(data);
+        if (shouldApplyRelease(parsed, state.release)) {
+          state.release = parsed;
           renderDownloadUI();
-          return;
         }
       }
-
-      const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
-        headers: { Accept: "application/vnd.github+json" },
-        signal: controller.signal
-      });
-      clearTimeout(timeout);
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data && data.tag_name) {
-        state.release = pickAssetsFromRelease(data);
-        renderDownloadUI();
-      }
-    } catch (_err) {
-      // Keep fallback silently
     }
   }
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.7 (2026-12-05)
+
+**English**
+- **Fixed**: Automatically redeploy the official GitHub Pages website whenever **Build & Release Desktop Installers** completes via `workflow_run` (working around GitHub Actions' `GITHUB_TOKEN` release-event suppression that previously prevented `pages.yml` from firing after automated releases).
+- **Improved**: Added `scripts/sync-website-release.mjs` to stamp the latest release version and direct macOS/Windows installer URLs into `website/latest.json`, `website/index.html`, and `website/app.js` during every GitHub Pages build, and updated `website/app.js` to query both `./latest.json` and the live GitHub Releases API in parallel with semver comparison so visitors always receive the newest version.
+- **Testing**: Expanded `tests/features/website.test.ts` to verify `workflow_run` Pages trigger configuration, build-time release metadata stamping, and frontend semver upgrade logic.
+
+**中文**
+- **修复**：在 GitHub Pages 工作流 `.github/workflows/pages.yml` 中接入 `workflow_run`（监听 `Build & Release Desktop Installers` 完成事件），彻底解决此前由 `GITHUB_TOKEN` 自动发布 Release 时不会触发 `on: release`、导致官网版本停留在旧版的问题。
+- **优化**：新增 `scripts/sync-website-release.mjs`，每次构建官网时自动将最新版本号与 macOS / Windows 安装包直链同步写入 `website/latest.json`、`website/index.html` 与 `website/app.js`；同时升级前端版本检测逻辑，并行请求 `./latest.json` 与 GitHub Releases 实时接口并按语义化版本择优展示，确保每次发版都能即时同步到官网。
+- **测试**：扩展 `tests/features/website.test.ts`，覆盖 `workflow_run` 自动触发配置、构建期版本号/直链同步脚本与前端版本比较逻辑校验。
+
 ## v0.4.6 (2026-12-05)
 
 **English**

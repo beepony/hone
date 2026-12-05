@@ -1,6 +1,12 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  buildMinimalLatestJson,
+  compareSemver,
+  stampWebsiteFiles,
+} from '../../scripts/sync-website-release.mjs';
 
 const websiteDir = path.resolve(process.cwd(), 'website');
 
@@ -30,6 +36,8 @@ describe('Static Website (GitHub Pages)', () => {
 
     expect(js).toContain('./latest.json');
     expect(js).toContain('beepony/hone');
+    expect(js).toContain('compareSemver');
+    expect(js).toContain('Promise.all');
   });
 
   it('links to the GitHub Pages website in both Chinese and English READMEs', () => {
@@ -38,5 +46,85 @@ describe('Static Website (GitHub Pages)', () => {
 
     expect(readmeZh).toContain('https://beepony.github.io/hone/');
     expect(readmeEn).toContain('https://beepony.github.io/hone/');
+  });
+
+  it('triggers GitHub Pages deployment automatically after desktop release workflow completes', () => {
+    const pagesWorkflow = fs.readFileSync(
+      path.resolve(process.cwd(), '.github/workflows/pages.yml'),
+      'utf8'
+    );
+    const releaseWorkflow = fs.readFileSync(
+      path.resolve(process.cwd(), '.github/workflows/release.yml'),
+      'utf8'
+    );
+
+    const releaseNameMatch = releaseWorkflow.match(/^name:\s*(.+)$/m);
+    expect(releaseNameMatch).toBeTruthy();
+    const releaseWorkflowName = releaseNameMatch?.[1].trim() || '';
+
+    expect(pagesWorkflow).toContain('workflow_run:');
+    expect(pagesWorkflow).toContain(releaseWorkflowName);
+    expect(pagesWorkflow).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(pagesWorkflow).toContain('ref: main');
+    expect(pagesWorkflow).toContain('node scripts/sync-website-release.mjs');
+  });
+
+  it('stamps latest release version and asset URLs across latest.json, index.html, and app.js', () => {
+    expect(compareSemver('v0.4.7', '0.4.6')).toBeGreaterThan(0);
+    expect(compareSemver('0.4.6', '0.4.6')).toBe(0);
+    expect(compareSemver('0.3.21', '0.4.6')).toBeLessThan(0);
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hone-website-sync-'));
+    try {
+      fs.copyFileSync(path.join(websiteDir, 'index.html'), path.join(tmpDir, 'index.html'));
+      fs.copyFileSync(path.join(websiteDir, 'app.js'), path.join(tmpDir, 'app.js'));
+
+      const mockRelease = {
+        tag_name: 'v0.9.1',
+        html_url: 'https://github.com/beepony/hone/releases/tag/v0.9.1',
+        published_at: '2026-12-06T00:00:00Z',
+        assets: [
+          {
+            name: 'Hone-0.9.1-mac-arm64.dmg',
+            browser_download_url:
+              'https://github.com/beepony/hone/releases/download/v0.9.1/Hone-0.9.1-mac-arm64.dmg',
+            size: 112_000_000,
+          },
+          {
+            name: 'Hone-0.9.1-mac-x64.dmg',
+            browser_download_url:
+              'https://github.com/beepony/hone/releases/download/v0.9.1/Hone-0.9.1-mac-x64.dmg',
+            size: 118_000_000,
+          },
+          {
+            name: 'Hone-0.9.1-win-x64-setup.exe',
+            browser_download_url:
+              'https://github.com/beepony/hone/releases/download/v0.9.1/Hone-0.9.1-win-x64-setup.exe',
+            size: 95_000_000,
+          },
+        ],
+      };
+
+      const minimal = buildMinimalLatestJson(mockRelease);
+      expect(minimal.tag_name).toBe('v0.9.1');
+      expect(minimal.assets).toHaveLength(3);
+
+      const summary = stampWebsiteFiles({ websiteDir: tmpDir, releaseData: mockRelease });
+      expect(summary).toEqual({ version: '0.9.1', tagName: 'v0.9.1', assetsCount: 3 });
+
+      const stampedHtml = fs.readFileSync(path.join(tmpDir, 'index.html'), 'utf8');
+      const stampedJs = fs.readFileSync(path.join(tmpDir, 'app.js'), 'utf8');
+      const stampedJson = JSON.parse(fs.readFileSync(path.join(tmpDir, 'latest.json'), 'utf8'));
+
+      expect(stampedHtml).toContain('v0.9.1');
+      expect(stampedHtml).toContain('Hone-0.9.1-mac-arm64.dmg');
+      expect(stampedHtml).toContain('Hone-0.9.1-mac-x64.dmg');
+      expect(stampedHtml).toContain('Hone-0.9.1-win-x64-setup.exe');
+      expect(stampedJs).toContain('const DEFAULT_VERSION = "0.9.1";');
+      expect(stampedJson.tag_name).toBe('v0.9.1');
+      expect(stampedJson.assets).toHaveLength(3);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
