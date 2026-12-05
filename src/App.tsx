@@ -333,7 +333,7 @@ export function App() {
           paddingRight: `max(24px, calc(50% - ${DASHBOARD_CONTENT_HALF_WIDTH}px))`,
         }}
       >
-        <div className="grid w-full grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3">
+        <div className="flex w-full items-center justify-between gap-2 min-[760px]:grid min-[760px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] min-[760px]:gap-3">
           {/* Brand Lockup — woodpecker logo anchored left of Hone wordmark, aligned with workspace */}
           <div
             data-testid="brand-lockup"
@@ -352,13 +352,13 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(true)}
-                    className="app-no-drag whitespace-nowrap rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-medium leading-none text-[#6E6E73] transition hover:bg-black/[0.09] hover:text-[#18181B] dark:bg-white/[0.1] dark:text-[#A1A1AA] dark:hover:bg-white/[0.16] dark:hover:text-[#F5F5F7]"
+                    className="app-no-drag hidden whitespace-nowrap rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-medium leading-none text-[#6E6E73] transition hover:bg-black/[0.09] hover:text-[#18181B] dark:bg-white/[0.1] dark:text-[#A1A1AA] dark:hover:bg-white/[0.16] dark:hover:text-[#F5F5F7] min-[640px]:inline-flex"
                   >
                     {t('header.demoMode')}
                   </button>
                 )}
               </div>
-              <span className="text-[11px] font-normal leading-none tracking-[0.005em] text-[#71717A] dark:text-[#8E8E93]">
+              <span className="hidden text-[11px] font-normal leading-none tracking-[0.005em] text-[#71717A] dark:text-[#8E8E93] min-[640px]:block">
                 Words shape worlds
               </span>
             </div>
@@ -379,7 +379,7 @@ export function App() {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13.5px] font-medium transition-all min-[1120px]:px-4 min-[1120px]:text-[14px] ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13.5px] font-medium transition-all min-[640px]:px-3.5 min-[1120px]:px-4 min-[1120px]:text-[14px] ${
                     active
                       ? 'bg-[#18181B] text-white shadow-sm dark:bg-[#F5F5F7] dark:text-[#111113]'
                       : 'text-[#52525B] hover:bg-black/[0.045] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
@@ -569,7 +569,7 @@ export function App() {
       </header>
 
       {/* Spacious Single-Canvas Content */}
-      <main className="flex-1 overflow-y-auto px-6 pt-3 pb-7">
+      <main className="flex-1 overflow-y-auto px-4 pt-3 pb-7 sm:px-6">
         <div
           data-testid="dashboard-playground-container"
           className={
@@ -630,7 +630,7 @@ export function App() {
       {/* Frosted macOS Settings Sheet Overlay (⌘,) */}
       {settingsOpen && state && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-6 backdrop-blur-sm dark:bg-black/55"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-3 backdrop-blur-sm dark:bg-black/55 sm:p-6"
           onClick={() => setSettingsOpen(false)}
         >
           <div

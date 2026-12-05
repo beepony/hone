@@ -87,8 +87,9 @@ describe('Feature: Cross-platform golden UI proportions (macOS HIG + Windows Flu
 
   it('sets cross-platform golden default dashboard window size and vertically centered traffic lights in electron/main.ts', () => {
     const mainTs = fs.readFileSync(path.resolve(process.cwd(), 'electron/main.ts'), 'utf8');
-    expect(mainTs).toMatch(/function createDashboardWindow[\s\S]*?width:\s*1040/);
-    expect(mainTs).toMatch(/function createDashboardWindow[\s\S]*?height:\s*isMac \? 740 : 700/);
+    expect(mainTs).toMatch(/function createDashboardWindow[\s\S]*?getDefaultDashboardWindowSize/);
+    expect(mainTs).toMatch(/function createDashboardWindow[\s\S]*?minWidth:\s*MIN_DASHBOARD_WIDTH/);
+    expect(mainTs).toMatch(/function createDashboardWindow[\s\S]*?minHeight:\s*MIN_DASHBOARD_HEIGHT/);
     expect(mainTs).toContain('trafficLightPosition: { x: 20, y: 24 }');
   });
 });

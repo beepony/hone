@@ -929,11 +929,86 @@ async function runMacBookProScalingChecks(baseUrl, width = 1440, height = 900) {
   }
 }
 
+async function runPortraitGoldenWindowChecks(baseUrl, width, height) {
+  const win = await createControlledWindow(`${baseUrl}?view=dashboard`, width, height);
+  try {
+    await waitForSelector(win, '[data-testid="polish-result-stage"]');
+
+    const ratio = width / height;
+    assert.ok(
+      width < height && Math.abs(ratio - 0.618) <= 0.003,
+      `Expected portrait golden ratio ~0.618, got ${width}x${height} (${ratio.toFixed(4)})`
+    );
+
+    const dashboardMetrics = await win.webContents.executeJavaScript(`(() => {
+      const header = document.querySelector('header');
+      const brand = document.querySelector('[data-testid="brand-lockup"]');
+      const nav = document.querySelector('header nav');
+      const settingsBtn = document.querySelector('[aria-label="偏好与模型设置"]');
+      const brandRect = brand.getBoundingClientRect();
+      const navRect = nav.getBoundingClientRect();
+      const settingsRect = settingsBtn.getBoundingClientRect();
+      return {
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+        headerHeight: Math.round(header.getBoundingClientRect().height),
+        brandRight: Math.round(brandRect.right),
+        navLeft: Math.round(navRect.left),
+        navRight: Math.round(navRect.right),
+        settingsRight: Math.round(settingsRect.right),
+        viewportWidth: window.innerWidth,
+      };
+    })()`);
+
+    assert.ok(
+      !dashboardMetrics.horizontalOverflow,
+      `Portrait ${width}x${height} dashboard has horizontal overflow`
+    );
+    assert.ok(
+      dashboardMetrics.brandRight <= dashboardMetrics.navLeft + 2,
+      `Portrait header brand (${dashboardMetrics.brandRight}) overlaps nav (${dashboardMetrics.navLeft})`
+    );
+    assert.ok(
+      dashboardMetrics.settingsRight <= dashboardMetrics.viewportWidth + 2,
+      `Portrait header settings button (${dashboardMetrics.settingsRight}) clips past viewport (${dashboardMetrics.viewportWidth})`
+    );
+
+    // Open Settings dialog in portrait mode and confirm zero horizontal overflow
+    await win.webContents.executeJavaScript(`(() => {
+      document.querySelector('[aria-label="偏好与模型设置"]').click();
+    })()`);
+    await waitForSelector(win, '[data-testid="settings-dialog"]');
+    await waitForSelector(win, '[data-testid="provider-priority-section"]');
+
+    const settingsOverflow = await win.webContents.executeJavaScript(`(() => {
+      const dialog = document.querySelector('[data-testid="settings-dialog"]');
+      const rect = dialog.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+        dialogWidth: Math.round(rect.width),
+        viewportWidth: window.innerWidth,
+      };
+    })()`);
+
+    assert.ok(!settingsOverflow.docOverflow, `Portrait ${width}x${height} settings has overflow`);
+    assert.ok(
+      settingsOverflow.dialogWidth <= settingsOverflow.viewportWidth,
+      `Portrait settings dialog (${settingsOverflow.dialogWidth}px) exceeds viewport (${settingsOverflow.viewportWidth}px)`
+    );
+
+    console.log(
+      `[PASS] Portrait Golden ${width}x${height} (ratio=${ratio.toFixed(4)}): header=${dashboardMetrics.headerHeight}px, settingsDialog=${settingsOverflow.dialogWidth}px, overflow=false`
+    );
+  } finally {
+    win.destroy();
+  }
+}
+
 async function main() {
   assert.ok(fs.existsSync(path.join(DIST_DIR, 'index.html')), 'dist/index.html missing; run npm run build first');
   const { server, port } = await startStaticServer();
   const baseUrl = `http://127.0.0.1:${port}/`;
   try {
+    await runPortraitGoldenWindowChecks(baseUrl, 532, 860);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 1020, 740);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 820, 600);
     await runWidescreenLayoutChecks(baseUrl, 1600, 900);

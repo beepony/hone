@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.10 (2026-12-06)
+
+**English**
+- **Changed**: Switched the default dashboard window from widescreen (`1040×740`) to a portrait **0.618 golden ratio** layout (`532×860` on macOS / `519×840` on Windows, proportionally clamped to smaller displays while preserving `width / height ≈ 0.618` and allowing manual resizing from `460×680` up to widescreen/fullscreen).
+- **Improved**: Refined responsive header and padding breakpoints in `src/App.tsx` so portrait mode keeps the top navigation bar, controls, and Settings sheet clean with zero horizontal overflow.
+- **Testing**: Added `tests/features/portrait-golden-window.test.tsx`, updated `tests/features/macos-hig-scaling.test.tsx`, and added a `532×860` portrait golden-ratio verification pass to `tests/e2e/electron-e2e.cjs`.
+
+**中文**
+- **变更**：将主窗口默认尺寸从宽屏（`1040×740`）调整为 **竖屏 0.618 黄金分割比例**（macOS 默认 `532×860`、Windows 默认 `519×840`，在较矮屏幕上按 `0.618` 等比自适应缩放，最小支持 `460×680`，仍可随时拖拽调整为宽屏或全屏）。
+- **优化**：优化 `src/App.tsx` 在竖屏窄宽下的顶栏与设置弹窗响应式布局，确保导航栏、按钮与设置页在竖屏模式下零溢出、无遮挡。
+- **测试**：新增 `tests/features/portrait-golden-window.test.tsx`，更新 `tests/features/macos-hig-scaling.test.tsx`，并在 `tests/e2e/electron-e2e.cjs` 中新增 `532×860` 竖屏黄金比例几何与零溢出端到端校验。
+
 ## v0.4.9 (2026-12-06)
 
 **English**

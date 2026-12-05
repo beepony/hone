@@ -20,6 +20,11 @@ import {
   buildOrderedFallbackCandidates,
   type FallbackCandidate,
 } from '../src/utils/providerPriority';
+import {
+  getDefaultDashboardWindowSize,
+  MIN_DASHBOARD_HEIGHT,
+  MIN_DASHBOARD_WIDTH,
+} from '../src/utils/windowLayout';
 import { upsertCorpusRecord } from '../src/utils/records';
 import type {
   AppLocale,
@@ -154,11 +159,13 @@ function updateMacApplicationMenu(locale?: AppLocale): void {
 
 function createDashboardWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin';
+  const workArea = screen.getPrimaryDisplay()?.workAreaSize;
+  const { width, height } = getDefaultDashboardWindowSize({ isMac, workArea });
   const win = new BrowserWindow({
-    width: 1040,
-    height: isMac ? 740 : 700,
-    minWidth: 820,
-    minHeight: 600,
+    width,
+    height,
+    minWidth: MIN_DASHBOARD_WIDTH,
+    minHeight: MIN_DASHBOARD_HEIGHT,
     show: false,
     title: 'Hone',
     icon: getAppIconPath(),
