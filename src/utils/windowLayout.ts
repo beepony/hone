@@ -1,29 +1,38 @@
-export const PORTRAIT_GOLDEN_RATIO = 0.618;
-export const DEFAULT_DASHBOARD_HEIGHT_MAC = 860;
-export const DEFAULT_DASHBOARD_HEIGHT_WIN = 840;
-export const MIN_DASHBOARD_WIDTH = 460;
-export const MIN_DASHBOARD_HEIGHT = 680;
+export const DASHBOARD_ASPECT_RATIO = 1612 / 1866;
+export const DEFAULT_DASHBOARD_HEIGHT = 933;
+export const MAX_DEFAULT_DASHBOARD_HEIGHT = 960;
+export const MIN_DASHBOARD_HEIGHT = 600;
+export const MIN_DASHBOARD_WIDTH = Math.round(MIN_DASHBOARD_HEIGHT * DASHBOARD_ASPECT_RATIO);
 
 export function getDefaultDashboardWindowSize(options: {
-  isMac: boolean;
+  isMac?: boolean;
   workArea?: { width: number; height: number };
 }): { width: number; height: number } {
-  const baseHeight = options.isMac
-    ? DEFAULT_DASHBOARD_HEIGHT_MAC
-    : DEFAULT_DASHBOARD_HEIGHT_WIN;
-  const maxFitHeight = options.workArea?.height
-    ? Math.max(MIN_DASHBOARD_HEIGHT, options.workArea.height - 24)
-    : baseHeight;
-  let height = Math.min(baseHeight, maxFitHeight);
-  let width = Math.round(height * PORTRAIT_GOLDEN_RATIO);
+  const workArea = options.workArea;
+  if (!workArea || workArea.width <= 0 || workArea.height <= 0) {
+    const height = DEFAULT_DASHBOARD_HEIGHT;
+    return {
+      width: Math.round(height * DASHBOARD_ASPECT_RATIO),
+      height,
+    };
+  }
 
-  if (options.workArea?.width && width > options.workArea.width - 24) {
-    width = Math.max(MIN_DASHBOARD_WIDTH, options.workArea.width - 24);
-    height = Math.round(width / PORTRAIT_GOLDEN_RATIO);
+  const maxAvailableHeight = Math.max(320, workArea.height - 24);
+  const maxAvailableWidth = Math.max(320, workArea.width - 24);
+  const scaledHeight = Math.round(workArea.height * 0.88);
+  const preferredHeight = Math.min(MAX_DEFAULT_DASHBOARD_HEIGHT, scaledHeight, maxAvailableHeight);
+  const minHeightBound = Math.min(MIN_DASHBOARD_HEIGHT, maxAvailableHeight);
+
+  let height = Math.max(minHeightBound, preferredHeight);
+  let width = Math.round(height * DASHBOARD_ASPECT_RATIO);
+
+  if (width > maxAvailableWidth) {
+    width = maxAvailableWidth;
+    height = Math.round(width / DASHBOARD_ASPECT_RATIO);
   }
 
   return {
-    width: Math.max(MIN_DASHBOARD_WIDTH, width),
-    height: Math.max(MIN_DASHBOARD_HEIGHT, height),
+    width,
+    height,
   };
 }

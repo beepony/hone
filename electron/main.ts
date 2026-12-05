@@ -166,6 +166,7 @@ function createDashboardWindow(): BrowserWindow {
     height,
     minWidth: MIN_DASHBOARD_WIDTH,
     minHeight: MIN_DASHBOARD_HEIGHT,
+    center: true,
     show: false,
     title: 'Hone',
     icon: getAppIconPath(),

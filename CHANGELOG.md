@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.11 (2026-12-06)
+
+**English**
+- **Changed**: Standardized the default dashboard window across macOS and Windows to the balanced `1612:1866` (`≈ 0.864`) upright aspect ratio (`806×933` baseline, centered on launch) with dynamic resolution-aware scaling (`88%` of work-area height, capped at `960px` tall and safely bounded inside smaller or narrow screens from `518×600` upward).
+- **Testing**: Updated `tests/features/portrait-golden-window.test.tsx` to cover 8 cross-platform macOS/Windows display resolutions and expanded `tests/e2e/electron-e2e.cjs` to verify both `806×933` and `620×718` layouts with zero overflow.
+
+**中文**
+- **变更**：全平台（macOS 与 Windows）统一采用均衡的 `1612:1866`（约 `0.864`）竖向比例作为主窗口默认尺寸（基准 `806×933` 并居中打开），并按不同屏幕分辨率自动等比适配（按可用工作区高度的 `88%` 自适应，上限 `960px` 高，最小支持 `518×600`，在小屏或窄屏下保持等比不裁切）。
+- **测试**：更新 `tests/features/portrait-golden-window.test.tsx` 覆盖 8 种 macOS/Windows 常见分辨率适配，并在 `tests/e2e/electron-e2e.cjs` 中补充 `806×933` 与 `620×718` 双分辨率实机零溢出校验。
+
 ## v0.4.10 (2026-12-06)
 
 **English**

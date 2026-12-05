@@ -929,15 +929,16 @@ async function runMacBookProScalingChecks(baseUrl, width = 1440, height = 900) {
   }
 }
 
-async function runPortraitGoldenWindowChecks(baseUrl, width, height) {
+async function runAdaptiveRatioWindowChecks(baseUrl, width, height) {
   const win = await createControlledWindow(`${baseUrl}?view=dashboard`, width, height);
   try {
     await waitForSelector(win, '[data-testid="polish-result-stage"]');
 
+    const targetRatio = 1612 / 1866;
     const ratio = width / height;
     assert.ok(
-      width < height && Math.abs(ratio - 0.618) <= 0.003,
-      `Expected portrait golden ratio ~0.618, got ${width}x${height} (${ratio.toFixed(4)})`
+      width < height && Math.abs(ratio - targetRatio) <= 0.003,
+      `Expected adaptive aspect ratio ~${targetRatio.toFixed(4)}, got ${width}x${height} (${ratio.toFixed(4)})`
     );
 
     const dashboardMetrics = await win.webContents.executeJavaScript(`(() => {
@@ -996,7 +997,7 @@ async function runPortraitGoldenWindowChecks(baseUrl, width, height) {
     );
 
     console.log(
-      `[PASS] Portrait Golden ${width}x${height} (ratio=${ratio.toFixed(4)}): header=${dashboardMetrics.headerHeight}px, settingsDialog=${settingsOverflow.dialogWidth}px, overflow=false`
+      `[PASS] Adaptive Ratio ${width}x${height} (ratio=${ratio.toFixed(4)}): header=${dashboardMetrics.headerHeight}px, settingsDialog=${settingsOverflow.dialogWidth}px, overflow=false`
     );
   } finally {
     win.destroy();
@@ -1008,7 +1009,8 @@ async function main() {
   const { server, port } = await startStaticServer();
   const baseUrl = `http://127.0.0.1:${port}/`;
   try {
-    await runPortraitGoldenWindowChecks(baseUrl, 532, 860);
+    await runAdaptiveRatioWindowChecks(baseUrl, 806, 933);
+    await runAdaptiveRatioWindowChecks(baseUrl, 620, 718);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 1020, 740);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 820, 600);
     await runWidescreenLayoutChecks(baseUrl, 1600, 900);
