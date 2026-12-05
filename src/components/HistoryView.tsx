@@ -129,44 +129,44 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
   }, [filtered, locale]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[20px] font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F4F4F5]">
+          <h2 className="text-[24px] font-semibold tracking-tight text-[#1D1D1F] dark:text-[#F4F4F5]">
             {t('history.title')}
           </h2>
-          <p className="mt-0.5 text-[13px] text-[#6E6E73] dark:text-[#A1A1AA]">
+          <p className="mt-1 text-[14px] text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('history.subtitle', { count: records.length })}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#86868B] dark:text-[#A1A1AA]" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#86868B] dark:text-[#A1A1AA]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('history.searchPlaceholder')}
-              className="w-56 rounded-full border border-black/[0.08] bg-white py-1.5 pr-7 pl-8 text-[12.5px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#1E1E22] dark:text-[#F4F4F5] dark:placeholder:text-[#71717A] dark:focus:border-[#0A84FF]"
+              className="w-64 rounded-full border border-black/[0.08] bg-white py-2 pr-8 pl-9.5 text-[13.5px] text-[#1D1D1F] placeholder:text-[#AEAEB2] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#1E1E22] dark:text-[#F4F4F5] dark:placeholder:text-[#71717A] dark:focus:border-[#0A84FF]"
             />
             <ClearInputButton visible={Boolean(query)} onClick={() => setQuery('')} />
           </div>
           <button
             type="button"
             onClick={() => setOnlyStarred((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium transition ${
               onlyStarred
                 ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/40'
                 : 'bg-white text-[#6E6E73] ring-1 ring-black/[0.08] hover:text-[#1D1D1F] dark:bg-[#1E1E22] dark:text-[#A1A1AA] dark:ring-white/[0.12] dark:hover:text-[#F4F4F5]'
             }`}
           >
-            <Star className={`h-3.5 w-3.5 ${onlyStarred ? 'fill-amber-500 text-amber-500' : ''}`} />
+            <Star className={`h-4 w-4 ${onlyStarred ? 'fill-amber-500 text-amber-500' : ''}`} />
             <span>{t('history.starred')}</span>
           </button>
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {(
           [
             { key: 'all', label: t('history.filter.all') },
@@ -180,7 +180,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
             key={key}
             type="button"
             onClick={() => setTypeFilter(key)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[12px] font-medium transition ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
               typeFilter === key
                 ? 'bg-[#1D1D1F] text-white dark:bg-[#F4F4F5] dark:text-[#111113]'
                 : 'bg-white text-[#6E6E73] ring-1 ring-black/[0.07] hover:text-[#1D1D1F] dark:bg-[#1E1E22] dark:text-[#A1A1AA] dark:ring-white/[0.1] dark:hover:text-[#F4F4F5]'
@@ -188,7 +188,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
           >
             <span>{label}</span>
             <span
-              className={`text-[11px] ${
+              className={`text-[12px] ${
                 typeFilter === key
                   ? 'text-white/70 dark:text-[#111113]/65'
                   : 'text-[#71717A] dark:text-[#A1A1AA]'
@@ -201,25 +201,25 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
       </div>
 
       {timelineGroups.length === 0 ? (
-        <div className="apple-card rounded-2xl p-10 text-center text-[13.5px] text-[#86868B] dark:text-[#A1A1AA]">
+        <div className="apple-card rounded-2xl p-12 text-center text-[14.5px] text-[#86868B] dark:text-[#A1A1AA]">
           {t('history.empty')}
         </div>
       ) : (
         <div className="space-y-5">
           {timelineGroups.map((group) => (
-            <section key={group.dayKey} className="space-y-2.5">
+            <section key={group.dayKey} className="space-y-3">
               <div className="flex items-center gap-2 px-1">
-                <Clock className="h-3.5 w-3.5 text-[#71717A] dark:text-[#A1A1AA]" />
-                <span className="text-[12px] font-semibold text-[#52525B] dark:text-[#D4D4D8]">
+                <Clock className="h-4 w-4 text-[#71717A] dark:text-[#A1A1AA]" />
+                <span className="text-[13.5px] font-semibold text-[#52525B] dark:text-[#D4D4D8]">
                   {group.label}
                 </span>
-                <span className="text-[11px] text-[#71717A] dark:text-[#A1A1AA]">
+                <span className="text-[12px] text-[#71717A] dark:text-[#A1A1AA]">
                   ({group.items.length})
                 </span>
                 <div className="h-px flex-1 bg-black/[0.055] dark:bg-white/[0.08]" />
               </div>
 
-              <div className="relative space-y-3 border-l border-black/[0.07] pl-4 dark:border-white/[0.1]">
+              <div className="relative space-y-3.5 border-l border-black/[0.07] pl-4 dark:border-white/[0.1]">
                 {group.items.map((rec) => {
                   const recType: PopoverMode = rec.recordType || 'polish';
                   const typeMeta = RECORD_TYPE_META[recType];
@@ -231,31 +231,31 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                     <div
                       key={rec.id}
                       data-testid="history-record-card"
-                      className="apple-card relative rounded-2xl bg-white p-4 dark:bg-[#1A1A1E]"
+                      className="apple-card relative rounded-2xl bg-white p-5 dark:bg-[#1A1A1E]"
                     >
-                      <span className="absolute top-5 -left-[21px] h-2 w-2 rounded-full bg-[#18181B]/30 ring-4 ring-[#FAF9F7] dark:bg-[#A1A1AA]/55 dark:ring-[#121215]" />
+                      <span className="absolute top-6 -left-[21px] h-2 w-2 rounded-full bg-[#18181B]/30 ring-4 ring-[#FAF9F7] dark:bg-[#A1A1AA]/55 dark:ring-[#121215]" />
 
-                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                      <div className="mb-3 flex items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${typeMeta.badgeClass}`}
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-medium ${typeMeta.badgeClass}`}
                           >
-                            <TypeIcon className="h-3 w-3" />
+                            <TypeIcon className="h-3.5 w-3.5" />
                             <span>{t(typeMeta.labelKey)}</span>
                           </span>
                           {(recType === 'polish' || recType === 'reply') && toneMeta && (
-                            <span className="rounded-full bg-black/[0.045] px-2 py-0.5 text-[11px] text-[#52525B] dark:bg-white/[0.08] dark:text-[#D4D4D8]">
+                            <span className="rounded-full bg-black/[0.045] px-2.5 py-0.5 text-[12px] text-[#52525B] dark:bg-white/[0.08] dark:text-[#D4D4D8]">
                               {toneMeta.label}
                             </span>
                           )}
-                          <span className="rounded-full bg-black/[0.04] px-2.5 py-0.5 text-[11px] text-[#6E6E73] dark:bg-white/[0.06] dark:text-[#A1A1AA]">
+                          <span className="rounded-full bg-black/[0.04] px-2.5 py-0.5 text-[12px] text-[#6E6E73] dark:bg-white/[0.06] dark:text-[#A1A1AA]">
                             {rec.sourceApp}
                           </span>
                           {recType === 'polish' &&
                             rec.issueTags.map((tag) => (
                               <span
                                 key={tag}
-                                className="rounded-md bg-[#F5F5F7] px-2 py-0.5 text-[11px] text-[#6E6E73] dark:bg-white/[0.06] dark:text-[#A1A1AA]"
+                                className="rounded-md bg-[#F5F5F7] px-2.5 py-0.5 text-[12px] text-[#6E6E73] dark:bg-white/[0.06] dark:text-[#A1A1AA]"
                               >
                                 {getIssueTagLabel(locale, tag)}
                               </span>
@@ -263,7 +263,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                         </div>
 
                         <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[11px] text-[#AEAEB2] dark:text-[#71717A]">
+                          <span className="font-mono text-[12px] text-[#AEAEB2] dark:text-[#71717A]">
                             {formatTimeHm(rec.createdAt)}
                           </span>
                           <button
@@ -273,7 +273,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                             title={t('history.starTitle')}
                           >
                             <Star
-                              className={`h-3.5 w-3.5 ${
+                              className={`h-4 w-4 ${
                                 rec.isStarred ? 'fill-amber-400 text-amber-500' : ''
                               }`}
                             />
@@ -284,7 +284,7 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                             className="rounded-lg p-1.5 text-[#86868B] transition hover:bg-rose-50 hover:text-rose-600 dark:text-[#A1A1AA] dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                             title={t('history.deleteTitle')}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
                       </div>
@@ -292,8 +292,8 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                       {recType === 'polish' ? (
                         <>
                           <DiffView original={rec.originalText} revised={rec.adoptedText} />
-                          <div className="mt-2.5 flex items-center justify-between gap-2">
-                            <p className="flex items-center gap-2 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]">
+                          <div className="mt-3 flex items-center justify-between gap-2">
+                            <p className="flex items-center gap-2 text-[13.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3] dark:bg-[#0A84FF]" />
                               <span>{rec.oneLineTip}</span>
                             </p>
@@ -301,9 +301,9 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                               <button
                                 type="button"
                                 onClick={() => setExpandedId(isOpen ? null : rec.id)}
-                                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/[0.045] px-2.5 py-1 text-[11.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.08] dark:bg-white/[0.08] dark:text-[#F4F4F5] dark:hover:bg-white/[0.14]"
+                                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-black/[0.045] px-3 py-1.5 text-[12.5px] font-medium text-[#1D1D1F] transition hover:bg-black/[0.08] dark:bg-white/[0.08] dark:text-[#F4F4F5] dark:hover:bg-white/[0.14]"
                               >
-                                <BookOpen className="h-3 w-3 text-[#0071E3] dark:text-[#0A84FF]" />
+                                <BookOpen className="h-3.5 w-3.5 text-[#0071E3] dark:text-[#0A84FF]" />
                                 <span>
                                   {isOpen ? t('history.collapseExplain') : t('history.expandExplain')}
                                 </span>
@@ -315,18 +315,18 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                           )}
                         </>
                       ) : (
-                        <div className="space-y-2.5">
-                          <div className="rounded-xl bg-[#F5F5F7]/75 px-3 py-2 text-[12.5px] leading-[1.6] text-[#6E6E73] dark:bg-white/[0.05] dark:text-[#A1A1AA]">
-                            <div className="mb-0.5 text-[10.5px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
+                        <div className="space-y-3">
+                          <div className="rounded-xl bg-[#F5F5F7]/75 px-3.5 py-2.5 text-[13.5px] leading-[1.6] text-[#6E6E73] dark:bg-white/[0.05] dark:text-[#A1A1AA]">
+                            <div className="mb-0.5 text-[11.5px] font-medium text-[#71717A] dark:text-[#A1A1AA]">
                               {t('history.originalLabel')}
                             </div>
                             <p className="line-clamp-3 whitespace-pre-wrap">{rec.originalText}</p>
                           </div>
-                          <div className="whitespace-pre-wrap text-[13.5px] leading-[1.68] text-[#1D1D1F] dark:text-[#F4F4F5]">
+                          <div className="whitespace-pre-wrap text-[15px] leading-[1.7] text-[#1D1D1F] dark:text-[#F4F4F5]">
                             {rec.adoptedText}
                           </div>
                           {rec.oneLineTip && (recType === 'translate' || recType === 'reply') && (
-                            <div className="text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
+                            <div className="text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
                               {rec.oneLineTip}
                             </div>
                           )}

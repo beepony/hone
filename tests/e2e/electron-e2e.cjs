@@ -788,6 +788,89 @@ async function runWidescreenLayoutChecks(baseUrl, width = 1600, height = 900) {
   }
 }
 
+async function runMacBookProScalingChecks(baseUrl, width = 1512, height = 982) {
+  const win = await createControlledWindow(baseUrl, width, height);
+  try {
+    await waitForSelector(win, '[data-testid="polish-result-stage"]');
+
+    const metrics = await win.webContents.executeJavaScript(`(() => {
+      const header = document.querySelector('header');
+      const headerChildren = Array.from(header.firstElementChild.children).map((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right };
+      });
+      const logoSvg = document.querySelector('[data-testid="brand-lockup"] svg');
+      const brandTitle = document.querySelector('[data-testid="brand-title"]');
+      const navBtns = Array.from(document.querySelectorAll('header nav button'));
+      const modeBtns = Array.from(document.querySelectorAll('[data-testid="mode-segmented-control"] button'));
+      const settingsBtn = document.querySelector('header button[aria-label="偏好与模型设置"]');
+      const draftTextarea = document.querySelector('textarea');
+
+      const logoRect = logoSvg.getBoundingClientRect();
+      const settingsRect = settingsBtn.getBoundingClientRect();
+      const navFontSizes = navBtns.map((b) => parseFloat(getComputedStyle(b).fontSize));
+      const navHeights = navBtns.map((b) => Math.round(b.getBoundingClientRect().height));
+      const modeFontSizes = modeBtns.map((b) => parseFloat(getComputedStyle(b).fontSize));
+      const modeHeights = modeBtns.map((b) => Math.round(b.getBoundingClientRect().height));
+
+      return {
+        headerHeight: Math.round(header.getBoundingClientRect().height),
+        headerNoOverlap:
+          headerChildren.length === 3 &&
+          headerChildren[0].right <= headerChildren[1].left + 1 &&
+          headerChildren[1].right <= headerChildren[2].left + 1,
+        logoWidth: Math.round(logoRect.width),
+        logoHeight: Math.round(logoRect.height),
+        brandTitleFontSize: parseFloat(getComputedStyle(brandTitle).fontSize),
+        minNavFontSize: Math.min(...navFontSizes),
+        minNavHeight: Math.min(...navHeights),
+        minModeFontSize: Math.min(...modeFontSizes),
+        minModeHeight: Math.min(...modeHeights),
+        settingsBtnHeight: Math.round(settingsRect.height),
+        draftFontSize: parseFloat(getComputedStyle(draftTextarea).fontSize),
+        horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+      };
+    })()`);
+
+    assert.equal(metrics.horizontalOverflow, false, `[${width}x${height}] Unexpected horizontal overflow`);
+    assert.equal(metrics.headerNoOverlap, true, `[${width}x${height}] Header columns overlapped`);
+    assert.ok(
+      metrics.headerHeight >= 70,
+      `[${width}x${height}] Expected header height >= 70px, got ${metrics.headerHeight}px`
+    );
+    assert.ok(
+      metrics.logoWidth >= 36 && metrics.logoHeight >= 36,
+      `[${width}x${height}] Expected logo >= 36px, got ${metrics.logoWidth}x${metrics.logoHeight}`
+    );
+    assert.ok(
+      metrics.brandTitleFontSize >= 17.5,
+      `[${width}x${height}] Expected brand title >= 17.5px, got ${metrics.brandTitleFontSize}px`
+    );
+    assert.ok(
+      metrics.minNavFontSize >= 14.5 && metrics.minNavHeight >= 34,
+      `[${width}x${height}] Expected top nav >= 14.5px / 34px tall, got ${metrics.minNavFontSize}px / ${metrics.minNavHeight}px`
+    );
+    assert.ok(
+      metrics.minModeFontSize >= 14 && metrics.minModeHeight >= 34,
+      `[${width}x${height}] Expected mode tabs >= 14px / 34px tall, got ${metrics.minModeFontSize}px / ${metrics.minModeHeight}px`
+    );
+    assert.ok(
+      metrics.settingsBtnHeight >= 38,
+      `[${width}x${height}] Expected header settings button >= 38px at ${width}px wide, got ${metrics.settingsBtnHeight}px`
+    );
+    assert.ok(
+      metrics.draftFontSize >= 15.5,
+      `[${width}x${height}] Expected draft textarea >= 15.5px, got ${metrics.draftFontSize}px`
+    );
+
+    console.log(
+      `[PASS] MacBook Pro HIG ${width}x${height}: header=${metrics.headerHeight}px, logo=${metrics.logoWidth}px, title=${metrics.brandTitleFontSize}px, nav=${metrics.minNavFontSize}px/${metrics.minNavHeight}px, mode=${metrics.minModeFontSize}px/${metrics.minModeHeight}px, settings=${metrics.settingsBtnHeight}px`
+    );
+  } finally {
+    win.destroy();
+  }
+}
+
 async function main() {
   assert.ok(fs.existsSync(path.join(DIST_DIR, 'index.html')), 'dist/index.html missing; run npm run build first');
   const { server, port } = await startStaticServer();
@@ -796,6 +879,7 @@ async function main() {
     await runDashboardLayoutAndFeatureChecks(baseUrl, 1020, 740);
     await runDashboardLayoutAndFeatureChecks(baseUrl, 820, 600);
     await runWidescreenLayoutChecks(baseUrl, 1600, 900);
+    await runMacBookProScalingChecks(baseUrl, 1512, 982);
     await runSettingsProvidersLayoutChecks(baseUrl, 1020, 740);
     await runSettingsProvidersLayoutChecks(baseUrl, 820, 600);
     await runPopoverCapsuleChecks(baseUrl);

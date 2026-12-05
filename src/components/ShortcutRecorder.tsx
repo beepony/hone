@@ -79,7 +79,7 @@ export function ShortcutRecorder({ value, defaultValue, onChange }: ShortcutReco
       <button
         type="button"
         onClick={() => setRecording((r) => !r)}
-        className={`inline-flex min-w-[138px] items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-[12px] transition-all ${
+        className={`inline-flex min-w-[148px] items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[13px] transition-all ${
           recording
             ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] ring-2 ring-[#0071E3]/35 dark:bg-[#0A84FF]/20 dark:text-[#60A5FA] dark:ring-[#0A84FF]/45'
             : 'bg-[#F5F5F7] text-[#1D1D1F] ring-1 ring-black/[0.08] hover:bg-black/[0.06] dark:bg-white/[0.06] dark:text-[#F4F4F5] dark:ring-white/[0.12] dark:hover:bg-white/[0.1]'

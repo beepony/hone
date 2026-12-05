@@ -57,7 +57,7 @@ export function computeTextDiff(original: string, revised: string): DiffPart[] {
 export function DiffView({ original, revised, className = '' }: DiffViewProps) {
   if (!revised.trim()) {
     return (
-      <p className={`text-[15px] leading-[1.7] text-[#18181B] dark:text-[#F4F4F5] ${className}`}>
+      <p className={`text-[16px] leading-[1.72] text-[#18181B] dark:text-[#F4F4F5] ${className}`}>
         {original}
       </p>
     );
@@ -65,7 +65,7 @@ export function DiffView({ original, revised, className = '' }: DiffViewProps) {
   const parts = computeTextDiff(original, revised);
 
   return (
-    <p className={`text-[15px] leading-[1.7] text-[#18181B] dark:text-[#F4F4F5] ${className}`}>
+    <p className={`text-[16px] leading-[1.72] text-[#18181B] dark:text-[#F4F4F5] ${className}`}>
       {parts.map((part, idx) => {
         if (part.removed) {
           return (

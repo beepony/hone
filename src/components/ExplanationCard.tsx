@@ -16,8 +16,8 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
 
   if (loading) {
     return (
-      <div className="mt-3 flex items-center gap-2 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/70 px-3.5 py-3 text-[13px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-[#A1A1AA]">
-        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0071E3] dark:text-[#0A84FF]" />
+      <div className="mt-3 flex items-center gap-2 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/70 px-4 py-3.5 text-[14px] text-[#6E6E73] dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-[#A1A1AA]">
+        <Loader2 className="h-4 w-4 animate-spin text-[#0071E3] dark:text-[#0A84FF]" />
         <span>{t('expCard.loading')}</span>
       </div>
     );
@@ -32,13 +32,13 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
   };
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/75 p-3.5 dark:border-white/[0.08] dark:bg-white/[0.04]">
+    <div className="mt-3.5 space-y-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/75 p-4 dark:border-white/[0.08] dark:bg-white/[0.04]">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#1D1D1F] dark:text-[#F4F4F5]">
-          <BookOpen className="h-3.5 w-3.5 text-[#0071E3] dark:text-[#0A84FF]" />
+        <div className="flex items-center gap-2 text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F4F4F5]">
+          <BookOpen className="h-4 w-4 text-[#0071E3] dark:text-[#0A84FF]" />
           <span>{t('expCard.title')}</span>
         </div>
-        <span className="text-[11px] text-[#86868B] dark:text-[#A1A1AA]">{explanation.modelUsed}</span>
+        <span className="text-[12px] text-[#86868B] dark:text-[#A1A1AA]">{explanation.modelUsed}</span>
       </div>
 
       <div className="space-y-2.5">
@@ -47,29 +47,29 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
           return (
             <div
               key={idx}
-              className="rounded-lg border border-black/[0.05] bg-white/95 px-3 py-2.5 dark:border-white/[0.08] dark:bg-[#1E1E22]"
+              className="rounded-xl border border-black/[0.05] bg-white/95 px-3.5 py-3 dark:border-white/[0.08] dark:bg-[#1E1E22]"
             >
               <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                 <span
-                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${badge.color}`}
+                  className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[12px] font-medium ${badge.color}`}
                 >
                   {badge.label}
                 </span>
                 {item.originalSpan && (
-                  <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[12px] text-rose-600 line-through dark:bg-rose-500/20 dark:text-rose-300">
+                  <span className="rounded bg-rose-50 px-2 py-0.5 text-[13px] text-rose-600 line-through dark:bg-rose-500/20 dark:text-rose-300">
                     {item.originalSpan}
                   </span>
                 )}
                 {item.originalSpan && item.revisedSpan && (
-                  <span className="text-[11px] text-[#86868B] dark:text-[#A1A1AA]">→</span>
+                  <span className="text-[12px] text-[#86868B] dark:text-[#A1A1AA]">→</span>
                 )}
                 {item.revisedSpan && (
-                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[12px] font-medium text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                  <span className="rounded bg-emerald-50 px-2 py-0.5 text-[13px] font-medium text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                     {item.revisedSpan}
                   </span>
                 )}
               </div>
-              <p className="text-[12.5px] leading-[1.6] text-[#424245] dark:text-[#D4D4D8]">
+              <p className="text-[13.5px] leading-[1.65] text-[#424245] dark:text-[#D4D4D8]">
                 {item.whyZh}
               </p>
             </div>
@@ -78,29 +78,29 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
       </div>
 
       {explanation.reusablePatterns.length > 0 && (
-        <div className="space-y-1.5 pt-1">
-          <div className="text-[11.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+        <div className="space-y-2 pt-1">
+          <div className="text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('expCard.patternsTitle')}
           </div>
           {explanation.reusablePatterns.map((p, idx) => (
             <div
               key={idx}
-              className="flex items-start justify-between gap-2 rounded-lg border border-black/[0.05] bg-white/90 px-3 py-2 dark:border-white/[0.08] dark:bg-[#1E1E22]"
+              className="flex items-start justify-between gap-2 rounded-xl border border-black/[0.05] bg-white/90 px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-[#1E1E22]"
             >
               <div className="min-w-0">
-                <p className="font-mono text-[12px] text-[#1D1D1F] dark:text-[#F4F4F5]">{p.pattern}</p>
-                <p className="mt-0.5 text-[11.5px] text-[#6E6E73] dark:text-[#A1A1AA]">{p.usageZh}</p>
+                <p className="font-mono text-[13px] text-[#1D1D1F] dark:text-[#F4F4F5]">{p.pattern}</p>
+                <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">{p.usageZh}</p>
               </div>
               <button
                 type="button"
                 onClick={() => void handleCopyPattern(p.pattern)}
-                className="shrink-0 rounded-md p-1 text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F4F4F5]"
+                className="shrink-0 rounded-md p-1.5 text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F4F4F5]"
                 title={t('expCard.copyPatternTitle')}
               >
                 {copiedPattern === p.pattern ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="h-4 w-4" />
                 )}
               </button>
             </div>

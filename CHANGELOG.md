@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4.4 (2026-12-05)
+
+**English**
+- **Improved**: Re-proportioned Hone's macOS Retina UI hierarchy and default window geometry (`1160×780`, `72px` header with vertically centered traffic lights at `y: 30`) so brand lockup (`38px` logo, `18px` title), top navigation pill (`Playground` / `Library` / `Review`), right controls (`Settings`, language, theme, shortcut badge), mode tabs (`Polish` / `Translate` / `Quick Reply` / `Summarize`), tone selector, result cards, Library, Review, and Settings sheet feel crisp and balanced on M1 MacBook Pro displays while preserving compact popover density.
+- **Testing**: Added `tests/features/macos-hig-scaling.test.tsx` and expanded `tests/e2e/electron-e2e.cjs` with `1512×982` M1 MacBook Pro computed typography, control-size, and header non-overlap verification.
+
+**中文**
+- **优化**：针对 M1 MacBook Pro 等 macOS Retina 屏幕全面重新调整了界面比例与默认窗口尺寸（默认 `1160×780`，顶栏高度 `72px`，交通灯垂直居中于 `y: 30`），放大并统一了品牌区（`38px` 啄木鸟 Logo 与 `18px` Hone 名称）、顶部导航胶囊（工作台 / 语料库 / 复盘）、右侧控件（快捷键提示、语言、主题、设置）、模式切换栏（润色 / 翻译 / 快回 / 总结）、语气选择器、结果与解析卡片、语料库、复盘及设置弹窗的字号与控件高度，更符合 Apple macOS HIG 排布规范，同时保持划词浮窗的紧凑度。
+- **测试**：新增 `tests/features/macos-hig-scaling.test.tsx` 功能测试，并在 `tests/e2e/electron-e2e.cjs` 中补充 `1512×982` M1 MacBook Pro 视口下的实际字号、控件尺寸与顶栏零重叠端到端校验。
+
 ## v0.4.3 (2026-12-03)
 
 **English**

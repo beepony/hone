@@ -151,8 +151,8 @@ function updateMacApplicationMenu(locale?: AppLocale): void {
 function createDashboardWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin';
   const win = new BrowserWindow({
-    width: 1020,
-    height: 740,
+    width: 1160,
+    height: 780,
     minWidth: 820,
     minHeight: 600,
     show: false,
@@ -161,7 +161,7 @@ function createDashboardWindow(): BrowserWindow {
     backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
     autoHideMenuBar: !isMac,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
-    ...(isMac ? { trafficLightPosition: { x: 20, y: 24 } } : {}),
+    ...(isMac ? { trafficLightPosition: { x: 20, y: 30 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,

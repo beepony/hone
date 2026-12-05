@@ -325,7 +325,7 @@ export function App() {
         <div className="apple-canvas relative flex h-screen w-screen flex-col overflow-hidden">
       {/* 2026 Liquid Glass Floating Top Bar — No Sidebar, Pure Canvas */}
       <header
-        className={`${isMac ? 'app-drag ' : ''}relative z-20 flex h-16 shrink-0 items-center`}
+        className={`${isMac ? 'app-drag ' : ''}relative z-20 flex h-[72px] shrink-0 items-center`}
         style={{
           paddingLeft: isMac
             ? `max(92px, calc(50% - ${DASHBOARD_CONTENT_HALF_WIDTH}px))`
@@ -333,33 +333,39 @@ export function App() {
           paddingRight: `max(24px, calc(50% - ${DASHBOARD_CONTENT_HALF_WIDTH}px))`,
         }}
       >
-        <div className="grid w-full grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3">
+        <div className="grid w-full grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3.5">
           {/* Brand Lockup — woodpecker logo anchored left of Hone wordmark, aligned with workspace */}
-          <div className="flex shrink-0 items-center gap-2 justify-self-start">
-            <WoodpeckerLogo size={30} className="shrink-0" />
+          <div
+            data-testid="brand-lockup"
+            className="flex shrink-0 items-center gap-2.5 justify-self-start"
+          >
+            <WoodpeckerLogo size={38} className="shrink-0" />
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-1.5">
-                <span className="text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-[#18181B] dark:text-[#F5F5F7]">
+              <div className="flex items-center gap-2">
+                <span
+                  data-testid="brand-title"
+                  className="text-[18px] font-semibold leading-none tracking-[-0.025em] text-[#18181B] dark:text-[#F5F5F7]"
+                >
                   Hone
                 </span>
                 {state?.settings.demoMode && (
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(true)}
-                    className="app-no-drag whitespace-nowrap rounded-full bg-black/[0.045] px-2 py-0.5 text-[10.5px] font-medium leading-none text-[#71717A] transition hover:bg-black/[0.08] hover:text-[#18181B] dark:bg-white/[0.09] dark:text-[#A1A1AA] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
+                    className="app-no-drag whitespace-nowrap rounded-full bg-black/[0.05] px-2.5 py-1 text-[11.5px] font-medium leading-none text-[#6E6E73] transition hover:bg-black/[0.09] hover:text-[#18181B] dark:bg-white/[0.1] dark:text-[#A1A1AA] dark:hover:bg-white/[0.16] dark:hover:text-[#F5F5F7]"
                   >
                     {t('header.demoMode')}
                   </button>
                 )}
               </div>
-              <span className="text-[10.5px] font-normal leading-none tracking-[0.01em] text-[#A1A1AA] dark:text-[#71717A]">
+              <span className="text-[12px] font-normal leading-none tracking-[0.005em] text-[#71717A] dark:text-[#8E8E93]">
                 Words shape worlds
               </span>
             </div>
           </div>
 
           {/* Centered Liquid Glass Floating Pill Navigation */}
-          <nav className="app-no-drag liquid-pill flex shrink-0 items-center gap-0.5 justify-self-center rounded-full p-1">
+          <nav className="app-no-drag liquid-pill flex shrink-0 items-center gap-1 justify-self-center rounded-full p-1.5">
             {(
               [
                 { key: 'playground', label: t('header.nav.playground') },
@@ -373,7 +379,7 @@ export function App() {
                   key={key}
                   type="button"
                   onClick={() => setActiveTab(key)}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-[14.5px] font-medium transition-all min-[1120px]:px-5 min-[1120px]:text-[15px] ${
                     active
                       ? 'bg-[#18181B] text-white shadow-sm dark:bg-[#F5F5F7] dark:text-[#111113]'
                       : 'text-[#52525B] hover:bg-black/[0.045] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]'
@@ -386,7 +392,7 @@ export function App() {
           </nav>
 
           {/* Right Quiet Controls: Update + Shortcut Pill + Language + Theme + Settings */}
-          <div className="app-no-drag flex shrink-0 items-center gap-1.5 justify-self-end">
+          <div className="app-no-drag flex shrink-0 items-center gap-2 justify-self-end">
             {updateInfo?.hasUpdate && (
               <button
                 type="button"
@@ -402,14 +408,14 @@ export function App() {
                     ? t('header.updateDownloadTitle', { version: updateInfo.latestVersion })
                     : t('header.updatePageTitle', { version: updateInfo.latestVersion })
                 }
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0071E3] px-3 text-[12px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#0071E3] px-3.5 text-[13px] font-medium text-white shadow-sm transition hover:bg-[#0077ED] disabled:opacity-75 min-[1120px]:h-10"
               >
                 {updateProgress?.stage === 'downloading' ||
                 updateProgress?.stage === 'installing' ||
                 updateProgress?.stage === 'restarting' ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <ArrowDownToLine className="h-3 w-3" />
+                  <ArrowDownToLine className="h-3.5 w-3.5" />
                 )}
                 <span>
                   {updateProgress?.stage === 'downloading'
@@ -426,16 +432,16 @@ export function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               title={t('header.shortcutTitle')}
-              className="hidden h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-black/[0.11] bg-white/95 pl-2.5 pr-2 text-[12px] font-medium text-[#3F3F46] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:border-black/[0.2] hover:bg-white hover:text-[#18181B] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] dark:border-white/[0.12] dark:bg-[#1C1C1E]/95 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7] min-[960px]:inline-flex"
+              className="hidden h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-black/[0.11] bg-white/95 pl-3 pr-2.5 text-[13px] font-medium text-[#3F3F46] shadow-[0_1px_2px_rgba(0,0,0,0.05)] transition hover:border-black/[0.2] hover:bg-white hover:text-[#18181B] hover:shadow-[0_2px_6px_rgba(0,0,0,0.07)] dark:border-white/[0.12] dark:bg-[#1C1C1E]/95 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7] min-[1080px]:inline-flex min-[1120px]:h-10"
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#0071E3] shadow-[0_0_0_2px_rgba(0,113,227,0.16)]" />
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#0071E3] shadow-[0_0_0_2px_rgba(0,113,227,0.16)]" />
                 <span className="hidden lg:inline">
                   {t('header.shortcutShort')}
                   <span className="hidden xl:inline">{t('header.shortcutLong')}</span>
                 </span>
               </span>
-              <ShortcutKeycaps keys={polishKeys} size="sm" variant="pill" />
+              <ShortcutKeycaps keys={polishKeys} size="md" variant="pill" />
             </button>
 
             {/* Language Switcher */}
@@ -451,9 +457,9 @@ export function App() {
                 aria-label={t('header.languageAria')}
                 aria-haspopup="menu"
                 aria-expanded={languageMenuOpen}
-                className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-black/[0.1] bg-white/90 px-2.5 text-[11.5px] font-medium text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7]"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-black/[0.1] bg-white/90 px-3 text-[13px] font-medium text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7] min-[1120px]:h-10 min-[1120px]:px-3.5"
               >
-                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <Globe className="h-4 w-4 shrink-0" />
                 <span>{currentLocaleOption.shortLabel}</span>
               </button>
 
@@ -462,7 +468,7 @@ export function App() {
                   role="menu"
                   data-testid="language-menu"
                   aria-label={t('header.languageAria')}
-                  className="apple-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[148px] rounded-2xl p-1.5"
+                  className="apple-popover absolute right-0 top-[calc(100%+8px)] z-40 w-[164px] rounded-2xl p-1.5"
                 >
                   {LOCALE_OPTIONS.map((opt) => {
                     const active = opt.value === locale;
@@ -474,14 +480,14 @@ export function App() {
                         aria-checked={active}
                         data-testid={`language-option-${opt.value}`}
                         onClick={() => void handleSelectLanguage(opt.value)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13.5px] transition ${
                           active
                             ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]'
                             : 'text-[#1D1D1F] hover:bg-black/[0.045] dark:text-[#E5E5EA] dark:hover:bg-white/[0.08]'
                         }`}
                       >
                         <span>{opt.nativeLabel}</span>
-                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                        {active && <Check className="h-4 w-4 shrink-0" />}
                       </button>
                     );
                   })}
@@ -502,9 +508,9 @@ export function App() {
                 aria-label={t('header.themeAria')}
                 aria-haspopup="menu"
                 aria-expanded={themeMenuOpen}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7] min-[1120px]:h-10 min-[1120px]:w-10"
               >
-                <ActiveThemeIcon className="h-3.5 w-3.5" />
+                <ActiveThemeIcon className="h-[17px] w-[17px]" />
               </button>
 
               {themeMenuOpen && (
@@ -512,7 +518,7 @@ export function App() {
                   role="menu"
                   data-testid="theme-menu"
                   aria-label={t('header.themeAria')}
-                  className="apple-popover absolute right-0 top-[calc(100%+6px)] z-40 w-[144px] rounded-2xl p-1.5"
+                  className="apple-popover absolute right-0 top-[calc(100%+8px)] z-40 w-[158px] rounded-2xl p-1.5"
                 >
                   {(
                     [
@@ -530,17 +536,17 @@ export function App() {
                         aria-checked={active}
                         data-testid={`theme-option-${value}`}
                         onClick={() => void handleSelectTheme(value)}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-1.5 text-left text-[12.5px] transition ${
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13.5px] transition ${
                           active
                             ? 'bg-[#0071E3]/10 font-medium text-[#0071E3] dark:bg-[#0A84FF]/20 dark:text-[#3898FF]'
                             : 'text-[#1D1D1F] hover:bg-black/[0.045] dark:text-[#E5E5EA] dark:hover:bg-white/[0.08]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-2">
-                          <Icon className="h-3.5 w-3.5 shrink-0" />
+                          <Icon className="h-4 w-4 shrink-0" />
                           <span>{label}</span>
                         </span>
-                        {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                        {active && <Check className="h-4 w-4 shrink-0" />}
                       </button>
                     );
                   })}
@@ -554,16 +560,16 @@ export function App() {
               onClick={() => setSettingsOpen(true)}
               title={t('header.settingsTitle', { shortcut: settingsShortcutLabel })}
               aria-label={t('header.settingsAria')}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7] min-[1120px]:h-10 min-[1120px]:w-10"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-[17px] w-[17px]" />
             </button>
           </div>
         </div>
       </header>
 
       {/* Spacious Single-Canvas Content */}
-      <main className="flex-1 overflow-y-auto px-6 pt-3 pb-8">
+      <main className="flex-1 overflow-y-auto px-6 pt-3.5 pb-8">
         <div
           data-testid="dashboard-playground-container"
           className={
@@ -582,7 +588,7 @@ export function App() {
           </div>
 
           {/* Whisper-Quiet Growth Pulse */}
-          <div className="mt-3 flex items-center justify-between px-1 text-[11.5px] text-[#71717A] dark:text-[#8E8E93]">
+          <div className="mt-3.5 flex items-center justify-between px-1 text-[13px] text-[#71717A] dark:text-[#8E8E93]">
             <button
               type="button"
               onClick={() => setActiveTab('history')}
@@ -637,10 +643,10 @@ export function App() {
             className="flex max-h-[86vh] w-full max-w-[880px] flex-col overflow-hidden rounded-[22px] border border-black/[0.08] bg-[#FAF9F7]/96 shadow-[0_32px_80px_rgba(0,0,0,0.22)] backdrop-blur-2xl dark:border-white/[0.12] dark:bg-[#141416]/96 dark:shadow-[0_32px_80px_rgba(0,0,0,0.65)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-black/[0.06] px-6 py-4 dark:border-white/[0.08]">
+            <div className="flex items-center justify-between border-b border-black/[0.06] px-7 py-4 dark:border-white/[0.08]">
               <span
                 id="settings-dialog-title"
-                className="text-[14px] font-semibold tracking-[-0.015em] text-[#18181B] dark:text-[#F5F5F7]"
+                className="text-[16.5px] font-semibold tracking-[-0.015em] text-[#18181B] dark:text-[#F5F5F7]"
               >
                 {t('header.settingsDialogTitle')}
               </span>
@@ -649,12 +655,12 @@ export function App() {
                 onClick={() => setSettingsOpen(false)}
                 aria-label={t('header.closeSettingsAria')}
                 title={t('header.closeSettingsTitle')}
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.05] text-[#52525B] transition hover:bg-black/[0.1] hover:text-[#18181B] dark:bg-white/[0.08] dark:text-[#A1A1AA] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.05] text-[#52525B] transition hover:bg-black/[0.1] hover:text-[#18181B] dark:bg-white/[0.08] dark:text-[#A1A1AA] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
               >
-                <X className="h-3.5 w-3.5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-6 py-5">
+            <div className="flex-1 overflow-y-auto px-7 py-5">
               <SettingsView
                 state={state}
                 onChangeState={handleSaveState}
