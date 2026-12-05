@@ -232,6 +232,8 @@ export const zhCNMessages = {
 
   // SettingsView
   'settings.privacyNote': 'API Key 仅保存在本机受限目录（仅当前用户可读），所有语料仅保存在本机',
+  'settings.apiKeyPrivacyNote': 'API Key 仅保存在本机受限目录（仅当前用户可读）',
+  'settings.corpusPrivacyNote': '个人语境与所有润色语料仅保存在本机',
   'settings.generalHeader': '全局快捷键与常规偏好',
   'settings.languageLabel': '界面与 AI 辅助语言',
   'settings.languageDesc': '切换后同步更新主界面、浮窗、系统菜单及 AI 批注/解析/总结/翻译目标语',
@@ -291,8 +293,8 @@ export const zhCNMessages = {
   'settings.task.weekly_review.desc': '可选强推理模型（如 Claude Opus / DeepSeek Reasoner）',
   'settings.providerSelectAria': '{task}提供商',
   'settings.modelSelectAria': '{task}模型',
-  'settings.profileGlossaryTitle': '职业语境与 IT/运维术语保护表',
-  'settings.profileGlossaryDesc': '润色、总结与翻译时将自动结合你的工作背景并保护以下专业术语不被误译',
+  'settings.profileGlossaryTitle': '职业语境',
+  'settings.profileGlossaryDesc': '润色、总结与翻译时将自动结合你的工作背景，让表达更贴合日常沟通场景',
   'settings.roleProfileLabel': '个人工作背景',
   'settings.newTermPlaceholder': '新增术语（如 K8s / ServiceNow）',
   'settings.newTermNotePlaceholder': '备注（可选）',
@@ -642,6 +644,9 @@ export const enMessages: Record<MessageKey, string> = {
 
   'settings.privacyNote':
     'API keys are stored locally in a user-only directory. All writing history stays on your device.',
+  'settings.apiKeyPrivacyNote': 'API keys are stored locally in a user-only directory.',
+  'settings.corpusPrivacyNote':
+    'Your work context and all writing history stay locally on this device.',
   'settings.generalHeader': 'Shortcuts & General Preferences',
   'settings.languageLabel': 'Language (UI & AI Output)',
   'settings.languageDesc':
@@ -705,9 +710,9 @@ export const enMessages: Record<MessageKey, string> = {
     'Strong reasoning models (e.g. Claude Opus / DeepSeek Reasoner)',
   'settings.providerSelectAria': '{task} provider',
   'settings.modelSelectAria': '{task} model',
-  'settings.profileGlossaryTitle': 'Role Profile & Protected Glossary',
+  'settings.profileGlossaryTitle': 'Work Context',
   'settings.profileGlossaryDesc':
-    'Guides context-aware writing while keeping domain terms verbatim during polishing, summaries, and translation',
+    'Guides tone and phrasing during polishing, summaries, and translation based on your daily work context',
   'settings.roleProfileLabel': 'Your Work Context',
   'settings.newTermPlaceholder': 'Add term (e.g. K8s / ServiceNow)',
   'settings.newTermNotePlaceholder': 'Note (optional)',
@@ -1045,6 +1050,9 @@ export const jaMessages: Record<MessageKey, string> = {
 
   'settings.privacyNote':
     'API キーはこの端末の限定ディレクトリのみに保存され、すべての履歴はローカルに保管されます。',
+  'settings.apiKeyPrivacyNote':
+    'API キーは本機の制限ディレクトリ（現在のユーザーのみ読取可）にのみ保存されます。',
+  'settings.corpusPrivacyNote': '業務コンテキストとすべての履歴データは本機のみに保存されます。',
   'settings.generalHeader': 'ショートカットと一般設定',
   'settings.languageLabel': '表示言語と AI 出力言語',
   'settings.languageDesc':
@@ -1108,9 +1116,9 @@ export const jaMessages: Record<MessageKey, string> = {
     '推論力の高いモデル推奨（Claude Opus / DeepSeek Reasoner 等）',
   'settings.providerSelectAria': '{task}プロバイダー',
   'settings.modelSelectAria': '{task}モデル',
-  'settings.profileGlossaryTitle': '業務コンテキストと保護用語集',
+  'settings.profileGlossaryTitle': '業務コンテキスト',
   'settings.profileGlossaryDesc':
-    '業務背景に合わせて表現を最適化しつつ、専門用語をそのまま保護します',
+    '推敲・要約・翻訳の際、あなたの業務背景に合わせて自然な表現へと最適化します',
   'settings.roleProfileLabel': '業務プロフィール',
   'settings.newTermPlaceholder': '用語を追加（例：K8s / ServiceNow）',
   'settings.newTermNotePlaceholder': 'メモ（任意）',
@@ -1448,6 +1456,9 @@ export const koMessages: Record<MessageKey, string> = {
 
   'settings.privacyNote':
     'API 키는 현재 사용자만 접근 가능한 로컬 폴더에 저장되며, 모든 기록은 이 기기에만 보관됩니다.',
+  'settings.apiKeyPrivacyNote':
+    'API 키는 현재 사용자만 읽을 수 있는 로컬 제한 디렉터리에만 저장됩니다.',
+  'settings.corpusPrivacyNote': '업무 맥락과 모든 다듬기 기록은 이 기기의 로컬에만 저장됩니다.',
   'settings.generalHeader': '전역 단축키 및 일반 설정',
   'settings.languageLabel': '인터페이스 및 AI 출력 언어',
   'settings.languageDesc': 'UI, 팝오버, 시스템 메뉴와 AI 해설·요약·번역 대상 언어를 함께 전환합니다',
@@ -1509,9 +1520,9 @@ export const koMessages: Record<MessageKey, string> = {
     '추론 성능이 뛰어난 모델 권장 (Claude Opus / DeepSeek Reasoner 등)',
   'settings.providerSelectAria': '{task} 공급자',
   'settings.modelSelectAria': '{task} 모델',
-  'settings.profileGlossaryTitle': '업무 맥락 및 전문 용어 보호표',
+  'settings.profileGlossaryTitle': '업무 맥락',
   'settings.profileGlossaryDesc':
-    '업무 배경을 반영해 자연스럽게 다듬고, 아래 전문 용어는 원문 그대로 유지합니다',
+    '다듬기·요약·번역 시 업무 배경을 반영해 일상 커뮤니케이션에 맞는 자연스러운 표현을 제안합니다',
   'settings.roleProfileLabel': '업무 배경',
   'settings.newTermPlaceholder': '용어 추가 (예: K8s / ServiceNow)',
   'settings.newTermNotePlaceholder': '메모 (선택)',

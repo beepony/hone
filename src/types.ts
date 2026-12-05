@@ -183,6 +183,7 @@ export interface AppSettings {
   summarizeShortcut: string;
   enablePrivacyMasking: boolean;
   privacyMaskingDefaultMigrated?: boolean;
+  legacyDefaultGlossaryCleaned?: boolean;
   demoMode: boolean;
   proxyUrl: string;
   language: AppLocale;

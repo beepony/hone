@@ -8,6 +8,7 @@ import {
   DEFAULT_SETTINGS,
   SEED_RECORDS,
   mergeBuiltInProviders,
+  stripLegacyDefaultGlossary,
 } from '../src/constants/presets';
 import type { PersistedState } from '../src/types';
 
@@ -225,22 +226,27 @@ export function loadState(): PersistedState {
       };
     });
     const needsPrivacyDefaultMigration = !parsed.settings?.privacyMaskingDefaultMigrated;
+    const needsLegacyGlossaryCleanup = !parsed.settings?.legacyDefaultGlossaryCleaned;
     const mergedSettings = {
       ...DEFAULT_SETTINGS,
       ...(parsed.settings || {}),
       ...(needsPrivacyDefaultMigration
         ? { enablePrivacyMasking: false, privacyMaskingDefaultMigrated: true }
         : {}),
+      ...(needsLegacyGlossaryCleanup ? { legacyDefaultGlossaryCleaned: true } : {}),
     };
+    const migratedGlossary = needsLegacyGlossaryCleanup
+      ? stripLegacyDefaultGlossary(parsed.glossary)
+      : parsed.glossary || DEFAULT_GLOSSARY;
     const loadedState: PersistedState = {
       providers: mergedProviders,
       routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
-      glossary: parsed.glossary || DEFAULT_GLOSSARY,
+      glossary: migratedGlossary,
       records: parsed.records || SEED_RECORDS,
       reports: parsed.reports || [],
       settings: mergedSettings,
     };
-    if (needsPrivacyDefaultMigration || addedBuiltInProviders) {
+    if (needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || addedBuiltInProviders) {
       saveState(loadedState);
     }
     return loadedState;

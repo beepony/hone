@@ -266,16 +266,23 @@ export const DEFAULT_ROUTES: Record<TaskType, ModelRoute> = {
   },
 };
 
-export const DEFAULT_GLOSSARY: GlossaryTerm[] = [
-  { id: 'g1', term: 'P1 Incident', note: '保留英文原词', enabled: true },
-  { id: 'g2', term: 'Change Window', note: '变更窗口，保持英文', enabled: true },
-  { id: 'g3', term: 'Rollback', note: '回滚操作，保持英文', enabled: true },
-  { id: 'g4', term: 'SLA', note: '服务等级协议', enabled: true },
-  { id: 'g5', term: 'RCA', note: '根因分析', enabled: true },
-  { id: 'g6', term: 'POS', note: '门店收银系统', enabled: true },
-  { id: 'g7', term: 'Store Ops', note: '门店运营团队', enabled: true },
-  { id: 'g8', term: 'ERP', note: '核心业务系统', enabled: true },
-];
+export const DEFAULT_GLOSSARY: GlossaryTerm[] = [];
+
+const LEGACY_DEFAULT_GLOSSARY_ENTRIES: Record<string, string> = {
+  g1: 'P1 Incident',
+  g2: 'Change Window',
+  g3: 'Rollback',
+  g4: 'SLA',
+  g5: 'RCA',
+  g6: 'POS',
+  g7: 'Store Ops',
+  g8: 'ERP',
+};
+
+export function stripLegacyDefaultGlossary(glossary?: GlossaryTerm[]): GlossaryTerm[] {
+  if (!glossary || glossary.length === 0) return [];
+  return glossary.filter((item) => LEGACY_DEFAULT_GLOSSARY_ENTRIES[item.id] !== item.term);
+}
 
 export const DEFAULT_SETTINGS: AppSettings = {
   roleProfile:
@@ -284,6 +291,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   summarizeShortcut: 'CommandOrControl+Shift+T',
   enablePrivacyMasking: false,
   privacyMaskingDefaultMigrated: true,
+  legacyDefaultGlossaryCleaned: true,
   demoMode: true,
   proxyUrl: '',
   language: 'zh-CN',

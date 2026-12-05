@@ -21,7 +21,6 @@ import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, DOMESTIC_PROVIDER_IDS, isMacPlatform } from '../constants/presets';
 import {
   LOCALE_OPTIONS,
-  getLocalizedGlossaryNote,
   getLocalizedProviderName,
   getLocalizedProviderNote,
   getThemeLabel,
@@ -100,8 +99,6 @@ export function SettingsView({
   const savedNoticeTimerRef = useRef<number | null>(null);
   const justSavedTimerRef = useRef<number | null>(null);
 
-  const [newTerm, setNewTerm] = useState('');
-  const [newTermNote, setNewTermNote] = useState('');
   const [clearedRoleProfile, setClearedRoleProfile] = useState<string | null>(null);
   const roleUndoTimerRef = useRef<number | null>(null);
 
@@ -394,29 +391,6 @@ export function SettingsView({
     flashSaved(t('settings.toast.routeUpdated'));
   };
 
-  const handleAddGlossary = async () => {
-    if (!newTerm.trim()) return;
-    const next = [
-      ...state.glossary,
-      {
-        id: `g-${Date.now()}`,
-        term: newTerm.trim(),
-        note: newTermNote.trim() || t('settings.defaultTermNote'),
-        enabled: true,
-      },
-    ];
-    await onChangeState({ ...state, glossary: next });
-    setNewTerm('');
-    setNewTermNote('');
-  };
-
-  const handleDeleteGlossary = async (id: string) => {
-    await onChangeState({
-      ...state,
-      glossary: state.glossary.filter((g) => g.id !== id),
-    });
-  };
-
   const activeSwitchClass = isMacPlatform() ? 'bg-[#34C759]' : 'bg-[#0071E3]';
   const currentLanguage = normalizeLocale(state.settings.language);
   const currentTheme = normalizeThemeMode(state.settings.theme);
@@ -440,6 +414,13 @@ export function SettingsView({
     flashSaved(t('settings.toast.themeUpdated', { label: getThemeLabel(locale, nextTheme) }));
   };
 
+  const protocolLabels: Record<ProtocolType, string> = {
+    openai_compatible: t('settings.protocol.openai'),
+    anthropic: t('settings.protocol.anthropic'),
+    gemini: t('settings.protocol.gemini'),
+    github_copilot: t('settings.protocol.copilot'),
+  };
+
   const taskLabels: Record<TaskType, { title: string; desc: string }> = {
     polish_fast: {
       title: t('settings.task.polish_fast.title'),
@@ -461,28 +442,30 @@ export function SettingsView({
 
   return (
     <div className="space-y-5 pb-8">
-      <p className="text-[13px] text-[#6E6E73] dark:text-[#A1A1AA]">
-        {t('settings.privacyNote')}
-      </p>
-
       {/* Demo Mode & Privacy Toggles */}
       {/* macOS System Settings Style: Shortcuts & General */}
-      <div className="apple-card overflow-hidden rounded-2xl bg-white dark:bg-[#1C1C1E]">
-        <div className="border-b border-black/[0.055] px-5 py-3 dark:border-white/[0.08]">
-          <div className="flex items-center gap-1.5 text-[12.5px] font-semibold tracking-wide text-[#86868B] uppercase dark:text-[#A1A1AA]">
-            <Keyboard className="h-3.5 w-3.5" />
-            <span>{t('settings.generalHeader')}</span>
-          </div>
+      <div
+        data-testid="settings-general-card"
+        className="apple-card overflow-hidden rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]"
+      >
+        <div className="mb-1 flex items-center gap-2">
+          <Keyboard className="h-4 w-4 text-[#6E6E73] dark:text-[#A1A1AA]" />
+          <h3
+            data-testid="settings-section-heading"
+            className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+          >
+            {t('settings.generalHeader')}
+          </h3>
         </div>
 
-        <div className="divide-y divide-black/[0.055] px-5 dark:divide-white/[0.08]">
+        <div className="divide-y divide-black/[0.055] dark:divide-white/[0.08]">
           <div className="flex flex-wrap items-center justify-between gap-4 py-3.5">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                <Globe className="h-3.5 w-3.5 text-[#86868B] dark:text-[#A1A1AA]" />
+                <Globe className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#A1A1AA]" />
                 <span>{t('settings.languageLabel')}</span>
               </div>
-              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                 {t('settings.languageDesc')}
               </div>
             </div>
@@ -517,7 +500,7 @@ export function SettingsView({
               <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.themeLabel')}
               </div>
-              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                 {t('settings.themeDesc')}
               </div>
             </div>
@@ -554,12 +537,12 @@ export function SettingsView({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 py-3.5">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-4 py-3.5">
+            <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.polishShortcutLabel')}
               </div>
-              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                 {t('settings.polishShortcutDesc')}
               </div>
             </div>
@@ -576,12 +559,12 @@ export function SettingsView({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 py-3.5">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-4 py-3.5">
+            <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.summarizeShortcutLabel')}
               </div>
-              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                 {t('settings.summarizeShortcutDesc')}
               </div>
             </div>
@@ -599,11 +582,11 @@ export function SettingsView({
           </div>
 
           <div className="flex items-center justify-between gap-4 py-3.5">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                 {t('settings.demoModeLabel')}
               </div>
-              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                 {t('settings.demoModeDesc')}
               </div>
             </div>
@@ -632,13 +615,13 @@ export function SettingsView({
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-4 py-3.5">
-            <div>
+          <div className="flex items-center justify-between gap-4 pt-3.5">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#86868B] dark:text-[#A1A1AA]" />
+                <ShieldCheck className="h-3.5 w-3.5 text-[#6E6E73] dark:text-[#A1A1AA]" />
                 <span>{t('settings.privacyMaskLabel')}</span>
               </div>
-              <div className="mt-0.5 text-[12.5px] text-[#86868B] dark:text-[#A1A1AA]">
+              <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                 {t('settings.privacyMaskDesc')}
               </div>
             </div>
@@ -675,7 +658,10 @@ export function SettingsView({
       {/* Multi-Provider Config */}
       <div className="apple-card rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]">
         <div className="mb-3">
-          <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <h3
+            data-testid="settings-section-heading"
+            className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+          >
             {t('settings.providersTitle')}
           </h3>
           <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
@@ -753,7 +739,7 @@ export function SettingsView({
           {/* Provider List — Fixed-height scrollable master column matched to editor card */}
           <div
             data-testid="provider-list-column"
-            className="flex flex-col rounded-xl border border-black/[0.06] bg-[#FAFAFC] p-2 dark:border-white/[0.08] dark:bg-[#161618] md:h-[404px]"
+            className="flex flex-col rounded-xl border border-black/[0.06] bg-[#FAFAFC] p-2 dark:border-white/[0.08] dark:bg-[#161618] md:h-[424px]"
           >
             <div
               data-testid="provider-region-filter"
@@ -772,7 +758,7 @@ export function SettingsView({
                     key={tab.key}
                     type="button"
                     onClick={() => setProviderRegionFilter(tab.key)}
-                    className={`rounded-md px-1.5 py-1 text-[11.5px] font-medium whitespace-nowrap transition ${
+                    className={`rounded-md px-1.5 py-1 text-[12px] font-medium whitespace-nowrap transition ${
                       isSelected
                         ? 'bg-white text-[#1D1D1F] shadow-sm dark:bg-[#2C2C30] dark:text-[#F5F5F7]'
                         : 'text-[#6E6E73] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F7]'
@@ -849,7 +835,7 @@ export function SettingsView({
           {activeProvider && (
             <div
               data-testid="provider-editor-card"
-              className="flex flex-col justify-between gap-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/65 p-4 dark:border-white/[0.08] dark:bg-[#161618] md:col-span-2 md:min-h-[404px]"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-black/[0.06] bg-[#F5F5F7]/65 p-4 dark:border-white/[0.08] dark:bg-[#161618] md:col-span-2 md:min-h-[424px]"
             >
               <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
@@ -861,18 +847,25 @@ export function SettingsView({
                     {getLocalizedProviderNote(locale, activeProvider.id, activeProvider.note)}
                   </div>
                 </div>
-                <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA]">
-                  {activeProvider.protocol}
+                <span
+                  data-testid="provider-protocol-badge"
+                  className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-[12px] font-medium text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA]"
+                >
+                  {protocolLabels[activeProvider.protocol] || activeProvider.protocol}
                 </span>
               </div>
 
               <div className="space-y-2.5">
                 <div>
-                  <label className="mb-1 block text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+                  <label
+                    htmlFor="settings-provider-base-url"
+                    className="mb-1 block text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]"
+                  >
                     Base URL
                   </label>
                   <div className="relative">
                     <input
+                      id="settings-provider-base-url"
                       value={activeProvider.baseUrl}
                       onChange={(e) => {
                         const next = state.providers.map((p) =>
@@ -895,8 +888,11 @@ export function SettingsView({
                 </div>
 
                 <div>
-                  <label className="mb-1 flex items-center gap-1.5 text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
-                    <KeyRound className="h-3 w-3" />
+                  <label
+                    htmlFor="settings-provider-api-key"
+                    className="mb-1 flex items-center gap-1.5 text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]"
+                  >
+                    <KeyRound className="h-3.5 w-3.5" />
                     <span>
                       API Key / Token {activeProvider.hasApiKey ? t('settings.apiKeySavedHint') : ''}
                     </span>
@@ -912,7 +908,7 @@ export function SettingsView({
                           setIsEditingKey(true);
                           setApiKeyDraft('');
                         }}
-                        className="shrink-0 rounded-md px-2 py-0.5 text-[11.5px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.07] dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/15"
+                        className="shrink-0 rounded-md px-2 py-0.5 text-[12px] font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.07] dark:text-[#3898FF] dark:hover:bg-[#0A84FF]/15"
                       >
                         {t('settings.changeKey')}
                       </button>
@@ -921,6 +917,7 @@ export function SettingsView({
                     <div className="flex items-center gap-1.5">
                       <div className="relative flex-1">
                         <input
+                          id="settings-provider-api-key"
                           type="password"
                           value={apiKeyDraft}
                           onChange={(e) => setApiKeyDraft(e.target.value)}
@@ -952,18 +949,28 @@ export function SettingsView({
                       )}
                     </div>
                   )}
+                  <p
+                    data-testid="settings-apikey-privacy-note"
+                    className="mt-1.5 flex items-center gap-1.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t('settings.apiKeyPrivacyNote')}</span>
+                  </p>
                 </div>
 
                 <div>
                   <div className="mb-1 flex items-center justify-between">
-                    <label className="text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+                    <label
+                      htmlFor="settings-provider-models"
+                      className="text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]"
+                    >
                       {t('settings.modelsLabel')}
                     </label>
                     <button
                       type="button"
                       disabled={fetchingModels}
                       onClick={() => void handleFetchModels()}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11.5px] font-medium text-[#0071E3] ring-1 ring-black/[0.08] transition hover:bg-[#0071E3]/[0.06] disabled:opacity-50 dark:bg-[#26262B] dark:text-[#3898FF] dark:ring-white/[0.12] dark:hover:bg-[#0A84FF]/15"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[12px] font-medium text-[#0071E3] ring-1 ring-black/[0.08] transition hover:bg-[#0071E3]/[0.06] disabled:opacity-50 dark:bg-[#26262B] dark:text-[#3898FF] dark:ring-white/[0.12] dark:hover:bg-[#0A84FF]/15"
                     >
                       <RefreshCw className={`h-3 w-3 ${fetchingModels ? 'animate-spin' : ''}`} />
                       <span>
@@ -973,6 +980,7 @@ export function SettingsView({
                   </div>
                   <div className="relative">
                     <input
+                      id="settings-provider-models"
                       value={modelsDraft}
                       onChange={(e) => setModelsDraft(e.target.value)}
                       placeholder={t('settings.modelsPlaceholder')}
@@ -1049,7 +1057,10 @@ export function SettingsView({
       {/* Task-based Model Routing */}
       <div className="apple-card space-y-3 rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]">
         <div>
-          <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <h3
+            data-testid="settings-section-heading"
+            className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+          >
             {t('settings.routingTitle')}
           </h3>
           <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
@@ -1071,18 +1082,18 @@ export function SettingsView({
                   <div className="text-[13.5px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
                     {taskLabels[taskType].title}
                   </div>
-                  <div className="mt-0.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]">
+                  <div className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
                     {taskLabels[taskType].desc}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                   <select
                     aria-label={t('settings.providerSelectAria', {
                       task: taskLabels[taskType].title,
                     })}
                     value={route.providerId}
                     onChange={(e) => void handleUpdateRoute(taskType, e.target.value)}
-                    className="w-[164px] truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
+                    className="min-w-0 flex-1 truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] sm:w-[164px] sm:flex-none"
                   >
                     {state.providers.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -1098,7 +1109,7 @@ export function SettingsView({
                     onChange={(e) =>
                       void handleUpdateRoute(taskType, route.providerId, e.target.value)
                     }
-                    className="w-[212px] truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 font-mono text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7]"
+                    className="min-w-0 flex-1 truncate rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 font-mono text-[12.5px] text-[#1D1D1F] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] sm:w-[212px] sm:flex-none"
                   >
                     {provider.models.map((m) => (
                       <option key={m} value={m}>
@@ -1113,10 +1124,16 @@ export function SettingsView({
         </div>
       </div>
 
-      {/* Role Profile & Glossary */}
-      <div className="apple-card space-y-4 rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]">
+      {/* Work Context (Role Profile) */}
+      <div
+        data-testid="settings-work-context-card"
+        className="apple-card space-y-3.5 rounded-2xl bg-white p-5 dark:bg-[#1C1C1E]"
+      >
         <div>
-          <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+          <h3
+            data-testid="settings-section-heading"
+            className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+          >
             {t('settings.profileGlossaryTitle')}
           </h3>
           <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
@@ -1125,11 +1142,15 @@ export function SettingsView({
         </div>
 
         <div>
-          <label className="mb-1 block text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
+          <label
+            htmlFor="settings-role-profile"
+            className="mb-1 block text-[12.5px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]"
+          >
             {t('settings.roleProfileLabel')}
           </label>
           <div className="rounded-xl border border-black/[0.09] bg-[#F5F5F7]/50 px-3 py-2 transition focus-within:border-[#0071E3] focus-within:bg-white dark:border-white/[0.12] dark:bg-white/[0.05] dark:focus-within:border-[#0A84FF] dark:focus-within:bg-[#26262B]">
             <textarea
+              id="settings-role-profile"
               rows={2}
               value={state.settings.roleProfile}
               onChange={(e) => {
@@ -1161,14 +1182,14 @@ export function SettingsView({
                         roleUndoTimerRef.current = null;
                       }, 4500);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-[#71717A] transition hover:bg-black/[0.05] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
+                    className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F5F5F7]"
                   >
                     <Trash2 className="h-3 w-3" />
                     <span>{t('panel.clear')}</span>
                   </button>
                 ) : (
                   clearedRoleProfile && (
-                    <div className="inline-flex items-center gap-2 text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
+                    <div className="inline-flex items-center gap-2 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]">
                       <span>{t('panel.cleared')}</span>
                       <button
                         type="button"
@@ -1197,58 +1218,13 @@ export function SettingsView({
           </div>
         </div>
 
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2">
-            {state.glossary.map((g) => (
-              <span
-                key={g.id}
-                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.07] bg-[#F5F5F7] px-3 py-1 text-[12.5px] text-[#1D1D1F] dark:border-white/[0.1] dark:bg-white/[0.08] dark:text-[#F5F5F7]"
-              >
-                <span className="font-medium">{g.term}</span>
-                {g.note && (
-                  <span className="text-[11.5px] text-[#86868B] dark:text-[#A1A1AA]">
-                    · {getLocalizedGlossaryNote(locale, g.id, g.note)}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void handleDeleteGlossary(g.id)}
-                  className="text-[#86868B] hover:text-rose-600 dark:text-[#A1A1AA] dark:hover:text-rose-400"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            <div className="relative">
-              <input
-                value={newTerm}
-                onChange={(e) => setNewTerm(e.target.value)}
-                placeholder={t('settings.newTermPlaceholder')}
-                className="rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
-              />
-              <ClearInputButton visible={Boolean(newTerm)} onClick={() => setNewTerm('')} />
-            </div>
-            <div className="relative">
-              <input
-                value={newTermNote}
-                onChange={(e) => setNewTermNote(e.target.value)}
-                placeholder={t('settings.newTermNotePlaceholder')}
-                className="rounded-lg border border-black/[0.09] bg-white py-1.5 pr-7 pl-3 text-[12.5px] text-[#1D1D1F] placeholder:text-[#A1A1AA] focus:border-[#0071E3] focus:outline-none dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:placeholder:text-[#71717A]"
-              />
-              <ClearInputButton visible={Boolean(newTermNote)} onClick={() => setNewTermNote('')} />
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleAddGlossary()}
-              className="rounded-full bg-[#1D1D1F] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-black dark:bg-[#F5F5F7] dark:text-[#111113] dark:hover:bg-white"
-            >
-              {t('settings.addTerm')}
-            </button>
-          </div>
-        </div>
+        <p
+          data-testid="settings-corpus-privacy-note"
+          className="flex items-center gap-1.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+          <span>{t('settings.corpusPrivacyNote')}</span>
+        </p>
       </div>
 
       {/* Version & Auto-Update */}
@@ -1260,7 +1236,10 @@ export function SettingsView({
           <div>
             <div className="flex items-center gap-2">
               <Info className="h-4 w-4 text-[#6E6E73] dark:text-[#A1A1AA]" />
-              <h3 className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+              <h3
+                data-testid="settings-section-heading"
+                className="text-[15px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]"
+              >
                 {t('settings.versionTitle')}
               </h3>
               <span className="rounded-full bg-black/[0.05] px-2.5 py-0.5 font-mono text-[12px] font-medium text-[#52525B] dark:bg-white/[0.1] dark:text-[#D4D4D8]">
@@ -1388,7 +1367,7 @@ export function SettingsView({
             className={`settings-toast-in inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-xl ${
               savedNotice.tone === 'warning'
                 ? 'bg-amber-600/95 text-white ring-1 ring-amber-400/40'
-                : 'bg-[#18181B]/92 text-white ring-1 ring-white/15'
+                : 'bg-[#18181B]/92 text-white ring-1 ring-white/15 dark:bg-[#2C2C32]/95 dark:ring-white/20'
             }`}
           >
             {savedNotice.tone === 'warning' ? (

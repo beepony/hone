@@ -356,6 +356,23 @@ async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
         });
       });
 
+      const sectionHeadings = Array.from(
+        document.querySelectorAll('[data-testid="settings-section-heading"]')
+      ).map((el) => ({
+        text: el.textContent.trim(),
+        fontSize: parseFloat(getComputedStyle(el).fontSize),
+        fontWeight: parseInt(getComputedStyle(el).fontWeight, 10),
+      }));
+      const apiKeyPrivacyInEditor = Boolean(
+        editorCard.querySelector('[data-testid="settings-apikey-privacy-note"]')
+      );
+      const workContextCard = document.querySelector('[data-testid="settings-work-context-card"]');
+      const corpusPrivacyInWorkContext = Boolean(
+        workContextCard && workContextCard.querySelector('[data-testid="settings-corpus-privacy-note"]')
+      );
+      const settingsDialogText =
+        document.querySelector('[data-testid="settings-dialog"]')?.textContent || '';
+
       return {
         providerCount: providerNames.length,
         hasSiliconFlow: providerNames.some((n) => n.includes('硅基流动')),
@@ -368,6 +385,14 @@ async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
         editorHeight: Math.round(editorRect.height),
         horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
         selectRects,
+        sectionHeadings,
+        apiKeyPrivacyInEditor,
+        corpusPrivacyInWorkContext,
+        hasLegacyGlossaryText:
+          settingsDialogText.includes('IT/运维术语保护表') ||
+          settingsDialogText.includes('P1 Incident') ||
+          settingsDialogText.includes('Rollback') ||
+          settingsDialogText.includes('Store Ops'),
       };
     })()`);
 
@@ -399,8 +424,32 @@ async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
       );
     }
 
+    // Verify unified 15px/600 typography across all 5 Settings section headings
+    assert.equal(
+      metrics.sectionHeadings.length,
+      5,
+      `Expected 5 settings section headings, got ${metrics.sectionHeadings.length}`
+    );
+    for (const heading of metrics.sectionHeadings) {
+      assert.ok(
+        Math.abs(heading.fontSize - 15) <= 0.5 && heading.fontWeight >= 600,
+        `Settings section heading "${heading.text}" typography mismatch: ${heading.fontSize}px / ${heading.fontWeight}`
+      );
+    }
+    assert.equal(metrics.apiKeyPrivacyInEditor, true, 'API key privacy note missing from provider editor');
+    assert.equal(
+      metrics.corpusPrivacyInWorkContext,
+      true,
+      'Corpus privacy note missing from work context card'
+    );
+    assert.equal(
+      metrics.hasLegacyGlossaryText,
+      false,
+      'Legacy IT/Ops glossary text should not appear in Settings'
+    );
+
     console.log(
-      `[PASS] Settings ${width}x${height}: providers=${metrics.providerCount}, list/editor=${metrics.listHeight}px/${metrics.editorHeight}px, routeDropdownsAligned=true`
+      `[PASS] Settings ${width}x${height}: providers=${metrics.providerCount}, list/editor=${metrics.listHeight}px/${metrics.editorHeight}px, routeDropdownsAligned=true, headingsUnified=true`
     );
   } finally {
     win.destroy();

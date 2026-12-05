@@ -6,6 +6,7 @@ import {
   DEFAULT_SETTINGS,
   SEED_RECORDS,
   mergeBuiltInProviders,
+  stripLegacyDefaultGlossary,
 } from '../constants/presets';
 import { translate } from '../i18n';
 import { upsertCorpusRecord } from '../utils/records';
@@ -71,24 +72,29 @@ function loadWebState(): PersistedState {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       const needsPrivacyDefaultMigration = !parsed.settings?.privacyMaskingDefaultMigrated;
+      const needsLegacyGlossaryCleanup = !parsed.settings?.legacyDefaultGlossaryCleaned;
       const mergedSettings = {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings || {}),
         ...(needsPrivacyDefaultMigration
           ? { enablePrivacyMasking: false, privacyMaskingDefaultMigrated: true }
           : {}),
+        ...(needsLegacyGlossaryCleanup ? { legacyDefaultGlossaryCleaned: true } : {}),
       };
       const { providers: mergedProviders, added: addedBuiltInProviders } =
         mergeBuiltInProviders(parsed.providers);
+      const migratedGlossary = needsLegacyGlossaryCleanup
+        ? stripLegacyDefaultGlossary(parsed.glossary)
+        : parsed.glossary || DEFAULT_GLOSSARY;
       const loaded: PersistedState = {
         providers: mergedProviders,
         routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
-        glossary: parsed.glossary || DEFAULT_GLOSSARY,
+        glossary: migratedGlossary,
         records: parsed.records || SEED_RECORDS,
         reports: parsed.reports || [],
         settings: mergedSettings,
       };
-      if (needsPrivacyDefaultMigration || addedBuiltInProviders) {
+      if (needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || addedBuiltInProviders) {
         saveWebState(loaded);
       }
       return loaded;

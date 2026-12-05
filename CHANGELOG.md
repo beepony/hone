@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4.6 (2026-12-05)
+
+**English**
+- **Improved**: Unified typography and contrast across all five Settings sections so **Shortcuts & General Preferences** matches **Model Providers**, **Task Model Routing**, **Work Context**, and **Version & Updates** (`15px` semibold headings, `13.5px` row titles, `12.5px` WCAG AA `#6E6E73` descriptions, `12.5px` form labels, human-readable localized protocol badges, accessible `label`/`input` bindings, and improved dark-mode toast contrast).
+- **Improved**: Replaced the standalone top privacy banner in Settings with contextual inline privacy notes—API key local-directory storage right beneath the API Key input in **Model Providers**, and local history/context storage inside **Work Context**.
+- **Changed**: Simplified the **Work Context** card by removing the default **IT/Ops Protected Glossary** section and built-in IT/retail-ops sample terms (`P1 Incident`, `Change Window`, `Rollback`, `SLA`, `RCA`, `POS`, `Store Ops`, `ERP`), with a non-destructive one-time migration that cleans legacy default glossary entries without touching saved providers, API keys, or writing history.
+- **Testing**: Added `tests/features/settings-redesign.test.tsx`, updated `tests/features/i18n-and-theme.test.tsx`, and expanded `tests/e2e/electron-e2e.cjs` to verify unified Settings heading typography, contextual privacy note placement, and clean Work Context layout across Light and Dark themes.
+
+**中文**
+- **优化**：统一设置页五个模块的排版层级与对比度，使 **全局快捷键与常规偏好** 与 **模型提供商管理**、**分场景模型路由**、**职业语境**、**版本与更新** 保持完全一致（`15px` 半粗体模块标题、`13.5px` 行标题、`12.5px` 高对比度 `#6E6E73` 说明文案、`12.5px` 表单标签、可读的本地化协议徽标、可访问性 `label`/`input` 关联，以及深色模式 Toast 对比度增强）。
+- **优化**：移除设置页顶部独立的“保存在本机受限目录”提示行，将其拆分并前置到对应语境中：API Key 本地受限目录说明直接展示在 **模型提供商管理** 的 API Key 输入框下方，个人语境与语料本地保存说明展示在底部的 **职业语境** 卡片内。
+- **变更**：精简 **职业语境** 卡片，移除默认版本中的 **IT/运维术语保护表** 及内置默认示例术语（`P1 Incident`、`Change Window`、`Rollback`、`SLA`、`RCA`、`POS`、`Store Ops`、`ERP`），并通过无损一次性迁移清理历史默认术语，完整保留用户已保存的模型配置、API Key 与语料记录。
+- **测试**：新增 `tests/features/settings-redesign.test.tsx`，更新 `tests/features/i18n-and-theme.test.tsx`，并在 `tests/e2e/electron-e2e.cjs` 中补充设置页标题字号一致性、隐私说明归位及浅色/深色主题零溢出端到端校验。
+
 ## v0.4.5 (2026-12-05)
 
 **English**

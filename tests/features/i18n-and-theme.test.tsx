@@ -464,8 +464,14 @@ describe('Feature: Multilingual UI (zh-CN / en / ja / ko) & Dark Mode', () => {
     expect(within(providerList).getByText('SiliconFlow')).toBeInTheDocument();
     expect(within(providerList).getByText('Ollama (Local)')).toBeInTheDocument();
     expect(providerList.textContent || '').not.toMatch(/[\u4E00-\u9FFF]/);
-    expect(screen.getByText(/Keep original English term/)).toBeInTheDocument();
-    expect(screen.getByText(/Service Level Agreement/)).toBeInTheDocument();
+    const apiKeyPrivacyNote = screen.getByTestId('settings-apikey-privacy-note');
+    const corpusPrivacyNote = screen.getByTestId('settings-corpus-privacy-note');
+    expect(apiKeyPrivacyNote).toHaveTextContent(/user-only directory/i);
+    expect(corpusPrivacyNote).toHaveTextContent(/locally on this device/i);
+    expect(screen.getByTestId('provider-editor-card').textContent || '').not.toMatch(/[\u4E00-\u9FFF]/);
+    expect(screen.getByTestId('settings-work-context-card').textContent || '').not.toMatch(
+      /[\u4E00-\u9FFF]/
+    );
   });
 
   it('uses language-neutral prompt JSON keys and localizes updater/provider diagnostics', async () => {
