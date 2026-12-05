@@ -241,6 +241,9 @@ export function loadState(): PersistedState {
     const loadedState: PersistedState = {
       providers: mergedProviders,
       routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
+      providerPriority: Array.isArray(parsed.providerPriority)
+        ? parsed.providerPriority.filter((id): id is string => typeof id === 'string')
+        : undefined,
       glossary: migratedGlossary,
       records: parsed.records || SEED_RECORDS,
       reports: parsed.reports || [],

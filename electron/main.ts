@@ -16,6 +16,10 @@ import {
 import path from 'node:path';
 import { getLocalizedProviderName, normalizeLocale, translate } from '../src/i18n';
 import { normalizeThemeMode } from '../src/theme/ThemeProvider';
+import {
+  buildOrderedFallbackCandidates,
+  type FallbackCandidate,
+} from '../src/utils/providerPriority';
 import { upsertCorpusRecord } from '../src/utils/records';
 import type {
   AppLocale,
@@ -556,63 +560,15 @@ function resolveRoute(state: PersistedState, task: TaskType) {
   return { route, provider, apiKey };
 }
 
-interface ProviderCandidate {
-  provider: ProviderConfig;
-  apiKey: string;
-  model: string;
-  temperature: number;
-}
+type ProviderCandidate = FallbackCandidate;
 
 function buildProviderCandidates(state: PersistedState, task: TaskType): ProviderCandidate[] {
-  const route = state.routes[task];
-  const primaryId = route.providerId;
-
-  const runnable: Array<{ candidate: ProviderCandidate; tier: number }> = [];
-
-  for (const provider of state.providers) {
-    if (provider.enabled === false) continue;
-    const apiKey = getProviderApiKey(provider.id);
-    const isKeylessLocal =
-      provider.id === 'ollama' || provider.protocol === 'github_copilot';
-    const isPrimary = provider.id === primaryId;
-
-    const canRun =
-      Boolean(apiKey) ||
-      (isKeylessLocal && (isPrimary || provider.connectionStatus === 'ok'));
-    if (!canRun) continue;
-
-    const model =
-      isPrimary && route.modelId
-        ? route.modelId
-        : provider.models[0] || route.modelId;
-    if (!model) continue;
-
-    let tier: number;
-    if (isPrimary && provider.connectionStatus !== 'error') {
-      tier = 0;
-    } else if (provider.connectionStatus === 'ok') {
-      tier = 1;
-    } else if (provider.connectionStatus !== 'error') {
-      tier = 2;
-    } else if (isPrimary) {
-      tier = 3;
-    } else {
-      tier = 4;
-    }
-
-    runnable.push({
-      candidate: {
-        provider,
-        apiKey,
-        model,
-        temperature: route.temperature,
-      },
-      tier,
-    });
-  }
-
-  runnable.sort((a, b) => a.tier - b.tier);
-  return runnable.map((item) => item.candidate);
+  return buildOrderedFallbackCandidates({
+    providers: state.providers,
+    route: state.routes[task],
+    providerPriority: state.providerPriority,
+    getApiKey: getProviderApiKey,
+  });
 }
 
 function notifyStateChanged() {

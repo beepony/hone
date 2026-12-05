@@ -1,8 +1,11 @@
 import {
   ArrowDownToLine,
   Check,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   Globe,
+  GripVertical,
   Info,
   KeyRound,
   Keyboard,
@@ -29,6 +32,11 @@ import {
 import { useI18n } from '../i18n/I18nProvider';
 import { normalizeThemeMode } from '../theme/ThemeProvider';
 import { honeBridge } from '../services/bridge';
+import {
+  getOrderedActiveProviders,
+  moveProviderPriority,
+  reorderProviderPriority,
+} from '../utils/providerPriority';
 import type {
   AppLocale,
   PersistedState,
@@ -107,9 +115,14 @@ export function SettingsView({
   const [customProtocol, setCustomProtocol] = useState<ProtocolType>('openai_compatible');
   const [customBaseUrl, setCustomBaseUrl] = useState('');
   const [customModels, setCustomModels] = useState('');
+  const [draggingPriorityId, setDraggingPriorityId] = useState<string | null>(null);
 
   const activeProvider =
     state.providers.find((p) => p.id === selectedProviderId) || state.providers[0];
+  const orderedActiveProviders = getOrderedActiveProviders(
+    state.providers,
+    state.providerPriority
+  );
 
   const filteredProviders = state.providers.filter((p) => {
     if (providerRegionFilter === 'domestic') return DOMESTIC_PROVIDER_IDS.has(p.id);
@@ -259,19 +272,36 @@ export function SettingsView({
     setTestStatus(null);
     const res = await honeBridge.fetchModels(activeProvider, apiKeyDraft);
     if (res.ok && res.models.length > 0) {
-      setModelsDraft(res.models.join(', '));
+      const fetchedModels = res.models;
+      setModelsDraft(fetchedModels.join(', '));
+      const nextProviders = state.providers.map((p) =>
+        p.id === activeProvider.id
+          ? {
+              ...p,
+              models: fetchedModels,
+              connectionStatus: 'ok' as const,
+              lastTestError: undefined,
+            }
+          : p
+      );
+      const nextRoutes = { ...state.routes };
+      (Object.keys(nextRoutes) as TaskType[]).forEach((taskType) => {
+        const route = nextRoutes[taskType];
+        if (route.providerId === activeProvider.id && !fetchedModels.includes(route.modelId)) {
+          nextRoutes[taskType] = { ...route, modelId: fetchedModels[0] };
+        }
+      });
+      const syncedMessage = t('settings.toast.fetchModelsDone', { message: res.message });
       setTestStatus({
         ok: true,
-        message: t('settings.toast.fetchModelsDone', { message: res.message }),
+        message: syncedMessage,
       });
       await onChangeState({
         ...state,
-        providers: state.providers.map((p) =>
-          p.id === activeProvider.id
-            ? { ...p, connectionStatus: 'ok', lastTestError: undefined }
-            : p
-        ),
+        providers: nextProviders,
+        routes: nextRoutes,
       });
+      flashSaved(syncedMessage);
     } else {
       setTestStatus({ ok: false, message: res.message });
       await onChangeState({
@@ -389,6 +419,54 @@ export function SettingsView({
       },
     });
     flashSaved(t('settings.toast.routeUpdated'));
+  };
+
+  const handleMovePriority = async (providerId: string, direction: 'up' | 'down') => {
+    const currentIds = orderedActiveProviders.map((p) => p.id);
+    const nextPriority = moveProviderPriority(currentIds, providerId, direction);
+    if (nextPriority.every((id, index) => id === currentIds[index])) return;
+    await onChangeState({
+      ...state,
+      providerPriority: nextPriority,
+    });
+    flashSaved(t('settings.toast.priorityUpdated'));
+  };
+
+  const handleReorderPriority = async (sourceId: string, targetId: string) => {
+    const currentIds = orderedActiveProviders.map((p) => p.id);
+    const nextPriority = reorderProviderPriority(currentIds, sourceId, targetId);
+    if (nextPriority.every((id, index) => id === currentIds[index])) return;
+    await onChangeState({
+      ...state,
+      providerPriority: nextPriority,
+    });
+    flashSaved(t('settings.toast.priorityUpdated'));
+  };
+
+  const handleApplyTopPriorityToAllTasks = async () => {
+    const topProvider = orderedActiveProviders[0];
+    if (!topProvider) return;
+    const nextRoutes = { ...state.routes };
+    TASK_ORDER.forEach((taskType) => {
+      const route = nextRoutes[taskType];
+      const keepModel =
+        route.providerId === topProvider.id && topProvider.models.includes(route.modelId);
+      nextRoutes[taskType] = {
+        ...route,
+        providerId: topProvider.id,
+        modelId: keepModel ? route.modelId : topProvider.models[0] || '',
+      };
+    });
+    await onChangeState({
+      ...state,
+      routes: nextRoutes,
+      providerPriority: orderedActiveProviders.map((p) => p.id),
+    });
+    flashSaved(
+      t('settings.toast.priorityAppliedAll', {
+        name: getLocalizedProviderName(locale, topProvider.id, topProvider.name),
+      })
+    );
   };
 
   const activeSwitchClass = isMacPlatform() ? 'bg-[#34C759]' : 'bg-[#0071E3]';
@@ -1121,6 +1199,144 @@ export function SettingsView({
               </div>
             );
           })}
+        </div>
+
+        <div
+          data-testid="provider-priority-section"
+          className="border-t border-black/[0.06] pt-3.5 dark:border-white/[0.08]"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h4 className="text-[13.5px] font-semibold text-[#1D1D1F] dark:text-[#F5F5F7]">
+                {t('settings.priorityTitle')}
+              </h4>
+              <p className="mt-0.5 text-[12.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
+                {t('settings.priorityDesc')}
+              </p>
+            </div>
+            {orderedActiveProviders.length > 0 && (
+              <button
+                type="button"
+                data-testid="apply-top-priority-btn"
+                onClick={() => void handleApplyTopPriorityToAllTasks()}
+                className="shrink-0 rounded-lg border border-black/[0.09] bg-white px-2.5 py-1.5 text-[12px] font-medium text-[#1D1D1F] transition hover:bg-[#F5F5F7] dark:border-white/[0.12] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:hover:bg-white/[0.08]"
+              >
+                {t('settings.priorityApplyTop')}
+              </button>
+            )}
+          </div>
+
+          {orderedActiveProviders.length === 0 ? (
+            <div
+              data-testid="provider-priority-empty"
+              className="mt-2.5 rounded-xl bg-[#F5F5F7]/70 px-3.5 py-2.5 text-[12.5px] text-[#6E6E73] dark:bg-white/[0.05] dark:text-[#A1A1AA]"
+            >
+              {t('settings.priorityEmpty')}
+            </div>
+          ) : (
+            <div className="mt-2.5 space-y-2">
+              <div data-testid="provider-priority-list" className="space-y-1.5">
+                {orderedActiveProviders.map((provider, index) => {
+                  const providerLabel = getLocalizedProviderName(
+                    locale,
+                    provider.id,
+                    provider.name
+                  );
+                  const isFirst = index === 0;
+                  const isLast = index === orderedActiveProviders.length - 1;
+                  const statusLabel =
+                    provider.connectionStatus === 'ok'
+                      ? t('settings.priorityStatusOk')
+                      : provider.connectionStatus === 'error'
+                        ? t('settings.priorityStatusError')
+                        : t('settings.priorityStatusConfigured');
+                  const dotClass =
+                    provider.connectionStatus === 'ok'
+                      ? 'bg-[#10B981]'
+                      : provider.connectionStatus === 'error'
+                        ? 'bg-[#EF4444]'
+                        : 'bg-[#0071E3]';
+                  return (
+                    <div
+                      key={provider.id}
+                      data-testid={`provider-priority-item-${provider.id}`}
+                      draggable={orderedActiveProviders.length > 1}
+                      onDragStart={() => setDraggingPriorityId(provider.id)}
+                      onDragOver={(e) => {
+                        if (draggingPriorityId && draggingPriorityId !== provider.id) {
+                          e.preventDefault();
+                        }
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggingPriorityId && draggingPriorityId !== provider.id) {
+                          void handleReorderPriority(draggingPriorityId, provider.id);
+                        }
+                        setDraggingPriorityId(null);
+                      }}
+                      onDragEnd={() => setDraggingPriorityId(null)}
+                      className={`flex items-center justify-between gap-2.5 rounded-xl bg-[#F5F5F7]/70 px-3 py-2 transition dark:bg-white/[0.05] ${
+                        draggingPriorityId === provider.id
+                          ? 'opacity-60 ring-1 ring-[#0071E3]'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        {orderedActiveProviders.length > 1 && (
+                          <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-[#8E8E93]" />
+                        )}
+                        <span className="inline-flex h-5 min-w-[26px] shrink-0 items-center justify-center rounded-md bg-black/[0.06] px-1.5 font-mono text-[11px] font-semibold text-[#1D1D1F] dark:bg-white/[0.1] dark:text-[#F5F5F7]">
+                          #{index + 1}
+                        </span>
+                        <span
+                          className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`}
+                          title={statusLabel}
+                        />
+                        <span className="truncate text-[13px] font-medium text-[#1D1D1F] dark:text-[#F5F5F7]">
+                          {providerLabel}
+                        </span>
+                        {provider.models[0] && (
+                          <span className="hidden truncate rounded-md bg-white/80 px-1.5 py-0.5 font-mono text-[11px] text-[#6E6E73] dark:bg-white/[0.08] dark:text-[#A1A1AA] sm:inline-block">
+                            {provider.models[0]}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span className="mr-1 text-[11.5px] text-[#6E6E73] dark:text-[#A1A1AA]">
+                          {statusLabel}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid={`priority-up-${provider.id}`}
+                          aria-label={t('settings.priorityMoveUpAria', { name: providerLabel })}
+                          disabled={isFirst}
+                          onClick={() => void handleMovePriority(provider.id, 'up')}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-black/[0.08] bg-white text-[#1D1D1F] transition hover:bg-[#F5F5F7] disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/[0.1] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:hover:bg-white/[0.08]"
+                        >
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          data-testid={`priority-down-${provider.id}`}
+                          aria-label={t('settings.priorityMoveDownAria', { name: providerLabel })}
+                          disabled={isLast}
+                          onClick={() => void handleMovePriority(provider.id, 'down')}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-black/[0.08] bg-white text-[#1D1D1F] transition hover:bg-[#F5F5F7] disabled:cursor-not-allowed disabled:opacity-35 dark:border-white/[0.1] dark:bg-[#26262B] dark:text-[#F5F5F7] dark:hover:bg-white/[0.08]"
+                        >
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {orderedActiveProviders.length === 1 && (
+                <p className="text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]">
+                  {t('settings.prioritySingleHint')}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

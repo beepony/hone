@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.9 (2026-12-06)
+
+**English**
+- **Fixed**: Clicking **Fetch Latest Models** now immediately saves and syncs all fetched models to **Task Model Routing** dropdowns without requiring an extra **Save Config** click, while preserving valid existing route selections and updating stale route models to the first available fetched model.
+- **Added**: Configurable **Fallback Priority Order** under **Task Model Routing** for configured & active providers—reorder providers via up/down controls or drag-and-drop, optionally apply `#1` as the primary provider for all tasks in one click, and automatically fall back strictly in your configured order when the primary provider fails or is blocked.
+- **Testing**: Added `tests/features/model-fetch-and-priority.test.tsx` and expanded `tests/e2e/electron-e2e.cjs` to verify immediate fetched-model routing sync, fallback priority UI ordering, and candidate fallback resolution.
+
+**中文**
+- **修复**：点击「拉取最新模型」成功后，拉取到的全部模型会立即自动保存并同步到下方「分场景模型路由」下拉框，无需再手动补点「保存配置」；同时保留当前仍然有效的路由模型，若原模型不在新列表中则自动切换为首个可用模型。
+- **新增**：在「分场景模型路由」下方新增 **降级优先级顺序** 配置，仅展示已配置且生效的服务商，支持上下移动或拖拽排序，并支持一键「将 #1 设为全部场景首选」；当首选模型失败或被拦截时，将严格按照自定义优先级依次降级切换。
+- **测试**：新增 `tests/features/model-fetch-and-priority.test.tsx` 并更新 `tests/e2e/electron-e2e.cjs`，覆盖模型拉取即时同步路由、降级优先级排序交互以及底层候选降级顺序校验。
+
 ## v0.4.8 (2026-12-05)
 
 **English**

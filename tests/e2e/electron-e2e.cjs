@@ -370,6 +370,9 @@ async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
       const corpusPrivacyInWorkContext = Boolean(
         workContextCard && workContextCard.querySelector('[data-testid="settings-corpus-privacy-note"]')
       );
+      const hasPrioritySection = Boolean(
+        document.querySelector('[data-testid="provider-priority-section"]')
+      );
       const settingsDialogText =
         document.querySelector('[data-testid="settings-dialog"]')?.textContent || '';
 
@@ -388,6 +391,7 @@ async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
         sectionHeadings,
         apiKeyPrivacyInEditor,
         corpusPrivacyInWorkContext,
+        hasPrioritySection,
         hasLegacyGlossaryText:
           settingsDialogText.includes('IT/运维术语保护表') ||
           settingsDialogText.includes('P1 Incident') ||
@@ -441,6 +445,11 @@ async function runSettingsProvidersLayoutChecks(baseUrl, width, height) {
       metrics.corpusPrivacyInWorkContext,
       true,
       'Corpus privacy note missing from work context card'
+    );
+    assert.equal(
+      metrics.hasPrioritySection,
+      true,
+      'Provider fallback priority section missing from Task Model Routing card'
     );
     assert.equal(
       metrics.hasLegacyGlossaryText,

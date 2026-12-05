@@ -193,6 +193,7 @@ export interface AppSettings {
 export interface PersistedState {
   providers: ProviderConfig[];
   routes: Record<TaskType, ModelRoute>;
+  providerPriority?: string[];
   glossary: GlossaryTerm[];
   records: PolishRecord[];
   reports: ReviewReport[];
