@@ -4,6 +4,7 @@ import type {
   PolishRecord,
   PolishResult,
   ReviewReport,
+  ReviewScope,
   ThemeMode,
   ToneKey,
   TranslationDirection,
@@ -601,9 +602,28 @@ export function localizeRecordForDisplay(record: PolishRecord, locale: AppLocale
 export function formatReviewPeriodLabel(
   locale: AppLocale,
   sampledCount: number,
-  totalCount: number
+  totalCount: number,
+  scope: ReviewScope = 'all'
 ): string {
   const normalized = normalizeLocale(locale);
+  if (scope === 'recent_7d') {
+    if (normalized === 'en') return `Last 7 days (${sampledCount} entries)`;
+    if (normalized === 'ja') return `直近 7 日間（${sampledCount} 件）`;
+    if (normalized === 'ko') return `최근 7일 (${sampledCount}건)`;
+    return `近 7 天复盘（${sampledCount} 条语料）`;
+  }
+  if (scope === 'recent_30d') {
+    if (normalized === 'en') return `Last 30 days (${sampledCount} entries)`;
+    if (normalized === 'ja') return `直近 30 日間（${sampledCount} 件）`;
+    if (normalized === 'ko') return `최근 30일 (${sampledCount}건)`;
+    return `近 30 天复盘（${sampledCount} 条语料）`;
+  }
+  if (scope === 'since_last') {
+    if (normalized === 'en') return `Since last review (${sampledCount} entries)`;
+    if (normalized === 'ja') return `前回以降（${sampledCount} 件）`;
+    if (normalized === 'ko') return `이전 회고 이후 (${sampledCount}건)`;
+    return `自上次复盘以来（${sampledCount} 条语料）`;
+  }
   if (normalized === 'en') {
     return totalCount > sampledCount
       ? `Last ${sampledCount} entries (of ${totalCount})`
@@ -630,13 +650,15 @@ export function buildLocalizedDemoReviewReport(params: {
   sampledRecords: number;
   id?: string;
   createdAt?: string;
+  scope?: ReviewScope;
 }): ReviewReport {
   const locale = normalizeLocale(params.locale);
   const demoModel = translate(locale, 'demo.modelUsed');
   const periodLabel = formatReviewPeriodLabel(
     locale,
     params.sampledRecords,
-    params.totalRecords
+    params.totalRecords,
+    params.scope || 'all'
   );
   const firstCount = Math.max(2, Math.ceil(params.totalRecords * 0.5));
   const secondCount = Math.max(1, Math.floor(params.totalRecords * 0.3));
@@ -851,6 +873,7 @@ export function buildLocalizedDemoReviewReport(params: {
     modelUsed: demoModel,
     locale,
     isDemo: true,
+    scope: params.scope || 'all',
     ...demoContent[locale],
   };
 }

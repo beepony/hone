@@ -16,6 +16,7 @@ import type {
   ProviderConfig,
   QuickReplyResult,
   ReviewReport,
+  ReviewScope,
   SummarizeResult,
   ToneKey,
   TranslateResult,
@@ -1625,14 +1626,21 @@ export async function runWeeklyReview(params: {
   enableMasking?: boolean;
   demoMode: boolean;
   locale?: AppLocale;
+  scope?: ReviewScope;
 }): Promise<ReviewReport> {
   const locale = normalizeLocale(params.locale);
+  const scope: ReviewScope = params.scope || 'all';
   const polishOnlyRecords = params.records.filter(
     (r) => !r.recordType || r.recordType === 'polish'
   );
   const sampledRecords = polishOnlyRecords.slice(0, 60);
   const now = new Date();
-  const periodLabel = formatReviewPeriodLabel(locale, sampledRecords.length, polishOnlyRecords.length);
+  const periodLabel = formatReviewPeriodLabel(
+    locale,
+    sampledRecords.length,
+    polishOnlyRecords.length,
+    scope
+  );
 
   if (params.demoMode || (!params.apiKey && params.provider.id !== 'ollama' && params.provider.protocol !== 'github_copilot')) {
     await new Promise((r) => setTimeout(r, 500));
@@ -1641,6 +1649,7 @@ export async function runWeeklyReview(params: {
       totalRecords: polishOnlyRecords.length || params.records.length,
       sampledRecords: sampledRecords.length,
       createdAt: now.toISOString(),
+      scope,
     });
   }
 
@@ -1692,6 +1701,7 @@ export async function runWeeklyReview(params: {
     modelUsed: `${providerDisplayName} · ${params.model} · ${formatLatencySuffix(Math.max(1, Date.now() - startedAt), undefined, locale)}`,
     locale,
     isDemo: false,
+    scope,
     topIssues: (raw.topIssues || []).map((issue) => ({
       count: issue.count,
       title: masker.restore(issue.title),

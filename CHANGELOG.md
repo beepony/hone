@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.12 (2026-12-06)
+
+**English**
+- **Added**: Upgraded the Review module with **Historical Report Snapshots** and **Review Scope** selection (`All Entries`, `Last 7 Days`, `Last 30 Days`, `Since Last Review`)—switch freely across past reports or delete individual snapshots without losing earlier insights.
+- **Added**: Introduced the persistent **Personal Expression Bank** (`Review → Expression Bank`) that automatically distills and deduplicates idiomatic phrases, vocabulary, and reusable sentence patterns across review reports (tracking recurrence counts while preserving mastery progress), plus one-click **Save to Bank** from polish analysis cards, manual entry, search, and mastery status filters (`New`, `Practicing`, `Mastered`).
+- **Testing**: Added `tests/features/review-history-and-expression-bank.test.tsx`, updated `tests/regression/dashboard-navigation.test.tsx`, and expanded `tests/e2e/electron-e2e.cjs` to verify multi-snapshot switching, Expression Bank auto-accumulation, mastery filtering, and zero-overflow layout across resolutions.
+
+**中文**
+- **新增**：复盘模块升级支持 **历史期数切换** 与 **复盘范围选择**（`全部语料` / `近 7 天` / `近 30 天` / `自上次复盘以来`），可随时翻阅不同时期的复盘快照并按需删除单期报告。
+- **新增**：推出持久化的 **长期表达库**（`复盘 → 长期表达库`），每次生成复盘报告会自动跨期沉淀并去重地道表达、核心词汇与句式模板（累计复现次数并保留掌握状态）；同时支持在润色解析卡片中一键「收入表达库」、手动记录、关键词搜索以及按掌握进度（`待学习` / `练习中` / `已掌握`）与类型筛选。
+- **测试**：新增 `tests/features/review-history-and-expression-bank.test.tsx`，更新 `tests/regression/dashboard-navigation.test.tsx`，并在 `tests/e2e/electron-e2e.cjs` 中补充多期快照切换、表达库自动沉淀、掌握状态筛选与零溢出实机端到端验证。
+
 ## v0.4.11 (2026-12-06)
 
 **English**

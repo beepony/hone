@@ -621,6 +621,89 @@ async function runI18nAndThemeChecks(baseUrl, width, height) {
     assert.equal(reviewI18nCheck.koHasScenario, true, `[${width}x${height}] Review Korean phrasebook scenario missing`);
     assert.equal(reviewI18nCheck.koHasHanzi, false, `[${width}x${height}] Review Korean view contains stray Chinese`);
 
+    // Verify multi-snapshot review history switching & Persistent Expression Bank interactions
+    const reviewBankCheck = await win.webContents.executeJavaScript(`(async () => {
+      const flush = () => new Promise((r) => requestAnimationFrame(() => r()));
+      const navBtns = Array.from(document.querySelectorAll('header nav button'));
+      const reviewBtn = navBtns.find((b) => b.textContent.trim() === '复盘');
+      if (!reviewBtn) throw new Error('Review nav button not found');
+      reviewBtn.click();
+      await new Promise((r) => setTimeout(r, 60));
+      await flush();
+
+      // Generate a second report snapshot so history strip shows >= 2 snapshots
+      const genBtn = Array.from(document.querySelectorAll('main button')).find((b) =>
+        b.textContent.includes('一键生成复盘报告')
+      );
+      if (!genBtn) throw new Error('Generate Review button not found');
+      genBtn.click();
+      const started = Date.now();
+      while (Date.now() - started < 3500) {
+        if (document.querySelectorAll('[data-testid="report-history-item"]').length >= 2) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      await flush();
+
+      const snapshotItems = Array.from(document.querySelectorAll('[data-testid="report-history-item"]'));
+      const snapshotCount = snapshotItems.length;
+      if (snapshotItems[1]) {
+        snapshotItems[1].click();
+        await flush();
+      }
+      const secondSelected = snapshotItems[1]?.getAttribute('aria-pressed') === 'true';
+
+      // Switch to Expression Bank sub-tab
+      document.querySelector('[data-testid="review-tab-bank"]').click();
+      await new Promise((r) => setTimeout(r, 50));
+      await flush();
+
+      const cardsBefore = document.querySelectorAll('[data-testid="expression-bank-card"]').length;
+      const firstMasterBtn = document.querySelector('[data-testid="expression-bank-card"] [data-testid="expr-status-mastered"]');
+      if (firstMasterBtn) {
+        firstMasterBtn.click();
+        await new Promise((r) => setTimeout(r, 50));
+        await flush();
+      }
+
+      document.querySelector('[data-testid="bank-filter-status-mastered"]').click();
+      await flush();
+      const masteredCards = document.querySelectorAll('[data-testid="expression-bank-card"]').length;
+      const horizontalOverflow = document.documentElement.scrollWidth > window.innerWidth + 2;
+
+      // Return to Playground for subsequent theme checks
+      const studioBtn = Array.from(document.querySelectorAll('header nav button')).find(
+        (b) => b.textContent.trim() === '工作台'
+      );
+      if (studioBtn) studioBtn.click();
+      await new Promise((r) => setTimeout(r, 40));
+      await flush();
+
+      return { snapshotCount, secondSelected, cardsBefore, masteredCards, horizontalOverflow };
+    })()`);
+    assert.ok(
+      reviewBankCheck.snapshotCount >= 2,
+      `[${width}x${height}] Expected >= 2 review report snapshots, got ${reviewBankCheck.snapshotCount}`
+    );
+    assert.equal(
+      reviewBankCheck.secondSelected,
+      true,
+      `[${width}x${height}] Clicking older snapshot did not activate it`
+    );
+    assert.ok(
+      reviewBankCheck.cardsBefore >= 3,
+      `[${width}x${height}] Expected >= 3 auto-accumulated expressions in bank, got ${reviewBankCheck.cardsBefore}`
+    );
+    assert.equal(
+      reviewBankCheck.masteredCards,
+      1,
+      `[${width}x${height}] Expected 1 mastered expression after marking mastered, got ${reviewBankCheck.masteredCards}`
+    );
+    assert.equal(
+      reviewBankCheck.horizontalOverflow,
+      false,
+      `[${width}x${height}] Expression Bank caused horizontal overflow`
+    );
+
     // Verify Dark Mode and Light Mode computed styles
     const themeCheck = await win.webContents.executeJavaScript(`(async () => {
       const flush = () => new Promise((r) => requestAnimationFrame(() => r()));

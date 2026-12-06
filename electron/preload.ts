@@ -8,6 +8,7 @@ import type {
   ProviderConfig,
   QuickReplyResult,
   ReviewReport,
+  ReviewScope,
   StreamChunkEvent,
   SummarizeResult,
   ToneKey,
@@ -28,7 +29,7 @@ export interface HoneDesktopApi {
   explain: (payload: { originalText: string; adoptedText: string; adoptedTone: ToneKey }) => Promise<ExplanationResult>;
   summarize: (payload: { text: string; requestId?: string }) => Promise<SummarizeResult>;
   translate: (payload: { text: string; requestId?: string }) => Promise<TranslateResult>;
-  generateReview: () => Promise<ReviewReport>;
+  generateReview: (options?: { scope?: ReviewScope }) => Promise<ReviewReport>;
   saveRecord: (record: PolishRecord) => Promise<PersistedState>;
   replaceText: (text: string) => Promise<{ replaced: boolean; fallbackCopied: boolean }>;
   copyText: (text: string) => Promise<{ ok: boolean }>;
@@ -63,7 +64,7 @@ const api: HoneDesktopApi = {
   explain: (payload) => ipcRenderer.invoke('hone:explain', payload),
   summarize: (payload) => ipcRenderer.invoke('hone:summarize', payload),
   translate: (payload) => ipcRenderer.invoke('hone:translate', payload),
-  generateReview: () => ipcRenderer.invoke('hone:generate-review'),
+  generateReview: (options) => ipcRenderer.invoke('hone:generate-review', options),
   saveRecord: (record) => ipcRenderer.invoke('hone:save-record', record),
   replaceText: (text) => ipcRenderer.invoke('hone:replace-text', text),
   copyText: (text) => ipcRenderer.invoke('hone:copy-text', text),

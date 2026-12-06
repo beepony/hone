@@ -163,6 +163,7 @@ export interface ReviewReport {
   modelUsed: string;
   locale?: AppLocale;
   isDemo?: boolean;
+  scope?: ReviewScope;
   topIssues: Array<{
     title: string;
     count: number;
@@ -175,6 +176,29 @@ export interface ReviewReport {
     tipZh: string;
   }>;
   nextFocus: string[];
+}
+
+export type ReviewScope = 'all' | 'recent_7d' | 'recent_30d' | 'since_last';
+
+export type ExpressionStatus = 'new' | 'practicing' | 'mastered';
+
+export type ExpressionCategory = 'phrase' | 'pattern' | 'vocabulary';
+
+export type ExpressionSourceType = 'review' | 'explanation' | 'manual';
+
+export interface SavedExpression {
+  id: string;
+  expression: string;
+  scenario: string;
+  tip: string;
+  category: ExpressionCategory;
+  status: ExpressionStatus;
+  sourceType: ExpressionSourceType;
+  sourceReportId?: string;
+  sourceRecordId?: string;
+  seenCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AppSettings {
@@ -197,6 +221,7 @@ export interface PersistedState {
   glossary: GlossaryTerm[];
   records: PolishRecord[];
   reports: ReviewReport[];
+  expressions?: SavedExpression[];
   settings: AppSettings;
 }
 

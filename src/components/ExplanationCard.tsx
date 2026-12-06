@@ -1,17 +1,26 @@
-import { BookOpen, Copy, Check, Loader2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, BookOpen, Check, Copy, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { getExplanationCategoryMeta } from '../i18n';
 import { useI18n } from '../i18n/I18nProvider';
+import { normalizeExpressionKey } from '../utils/expressionBank';
 import type { ExplanationResult } from '../types';
 import { honeBridge } from '../services/bridge';
 
 interface ExplanationCardProps {
   explanation?: ExplanationResult;
   loading?: boolean;
+  savedExpressionKeys?: Set<string>;
+  onSaveExpression?: (item: { expression: string; tip: string }) => void;
 }
 
-export function ExplanationCard({ explanation, loading }: ExplanationCardProps) {
+export function ExplanationCard({
+  explanation,
+  loading,
+  savedExpressionKeys,
+  onSaveExpression,
+}: ExplanationCardProps) {
   const [copiedPattern, setCopiedPattern] = useState<string | null>(null);
+  const [justSavedKeys, setJustSavedKeys] = useState<Set<string>>(new Set());
   const { locale, t } = useI18n();
 
   if (loading) {
@@ -29,6 +38,17 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
     await honeBridge.copyText(pattern);
     setCopiedPattern(pattern);
     setTimeout(() => setCopiedPattern(null), 1600);
+  };
+
+  const handleSavePattern = (pattern: string, usageZh: string) => {
+    if (!onSaveExpression) return;
+    const key = normalizeExpressionKey(pattern);
+    onSaveExpression({ expression: pattern, tip: usageZh });
+    setJustSavedKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
   };
 
   return (
@@ -82,29 +102,60 @@ export function ExplanationCard({ explanation, loading }: ExplanationCardProps) 
           <div className="text-[12px] font-medium text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('expCard.patternsTitle')}
           </div>
-          {explanation.reusablePatterns.map((p, idx) => (
-            <div
-              key={idx}
-              className="flex items-start justify-between gap-2 rounded-lg border border-black/[0.05] bg-white/90 px-3 py-2 dark:border-white/[0.08] dark:bg-[#1E1E22]"
-            >
-              <div className="min-w-0">
-                <p className="font-mono text-[12.5px] text-[#1D1D1F] dark:text-[#F4F4F5]">{p.pattern}</p>
-                <p className="mt-0.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]">{p.usageZh}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void handleCopyPattern(p.pattern)}
-                className="shrink-0 rounded-md p-1 text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F4F4F5]"
-                title={t('expCard.copyPatternTitle')}
+          {explanation.reusablePatterns.map((p, idx) => {
+            const patternKey = normalizeExpressionKey(p.pattern);
+            const isSaved =
+              Boolean(savedExpressionKeys?.has(patternKey)) || justSavedKeys.has(patternKey);
+            return (
+              <div
+                key={idx}
+                className="flex items-start justify-between gap-2 rounded-lg border border-black/[0.05] bg-white/90 px-3 py-2 dark:border-white/[0.08] dark:bg-[#1E1E22]"
               >
-                {copiedPattern === p.pattern ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5" />
-                )}
-              </button>
-            </div>
-          ))}
+                <div className="min-w-0">
+                  <p className="font-mono text-[12.5px] text-[#1D1D1F] dark:text-[#F4F4F5]">
+                    {p.pattern}
+                  </p>
+                  <p className="mt-0.5 text-[12px] text-[#6E6E73] dark:text-[#A1A1AA]">{p.usageZh}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {onSaveExpression && (
+                    <button
+                      type="button"
+                      data-testid="save-pattern-to-bank-btn"
+                      onClick={() => handleSavePattern(p.pattern, p.usageZh)}
+                      className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium transition ${
+                        isSaved
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+                          : 'text-[#6E6E73] hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F4F4F5]'
+                      }`}
+                      title={isSaved ? t('expCard.savedPattern') : t('expCard.savePattern')}
+                    >
+                      {isSaved ? (
+                        <BookmarkCheck className="h-3.5 w-3.5" />
+                      ) : (
+                        <Bookmark className="h-3.5 w-3.5" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {isSaved ? t('expCard.savedPattern') : t('expCard.savePattern')}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyPattern(p.pattern)}
+                    className="shrink-0 rounded-md p-1 text-[#6E6E73] transition hover:bg-black/[0.05] hover:text-[#1D1D1F] dark:text-[#A1A1AA] dark:hover:bg-white/[0.08] dark:hover:text-[#F4F4F5]"
+                    title={t('expCard.copyPatternTitle')}
+                  >
+                    {copiedPattern === p.pattern ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

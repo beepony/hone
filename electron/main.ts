@@ -26,12 +26,17 @@ import {
   MIN_DASHBOARD_WIDTH,
 } from '../src/utils/windowLayout';
 import { upsertCorpusRecord } from '../src/utils/records';
+import {
+  filterRecordsByReviewScope,
+  mergeExpressionsFromReport,
+} from '../src/utils/expressionBank';
 import type {
   AppLocale,
   PersistedState,
   PolishRecord,
   PopoverMode,
   ProviderConfig,
+  ReviewScope,
   TaskType,
   ThemeMode,
   ToneKey,
@@ -876,11 +881,13 @@ function registerIpc() {
     }
   );
 
-  handleTrustedIpc('hone:generate-review', async () => {
+  handleTrustedIpc('hone:generate-review', async (_e, options?: { scope?: ReviewScope }) => {
     const state = loadState();
+    const scope: ReviewScope = options?.scope || 'all';
+    const scopedRecords = filterRecordsByReviewScope(state.records, scope, state.reports);
     const report = await executeWithProviderFallback(state, 'weekly_review', (candidate) =>
       runWeeklyReview({
-        records: state.records,
+        records: scopedRecords,
         provider: candidate.provider,
         apiKey: candidate.apiKey,
         model: candidate.model,
@@ -889,14 +896,23 @@ function registerIpc() {
         enableMasking: state.settings.enablePrivacyMasking,
         demoMode: state.settings.demoMode,
         locale: state.settings.language,
+        scope,
       })
     );
     const latestState = loadState();
+    const { expressions: mergedExpressions } = mergeExpressionsFromReport(
+      latestState.expressions || [],
+      report
+    );
     const nextState: PersistedState = {
       ...latestState,
       reports: [report, ...latestState.reports],
+      expressions: mergedExpressions,
     };
     saveState(nextState);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('hone:records-updated');
+    }
     return report;
   });
 

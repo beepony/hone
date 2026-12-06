@@ -59,6 +59,8 @@ interface HonePanelProps {
   initialMode?: PopoverMode;
   onRecordSaved?: () => void;
   onOpenSettings?: () => void;
+  savedExpressionKeys?: Set<string>;
+  onSaveExpression?: (item: { expression: string; tip: string; scenario?: string }) => void;
 }
 
 interface SavedRecordMeta {
@@ -76,6 +78,8 @@ export function HonePanel({
   initialMode = 'polish',
   onRecordSaved,
   onOpenSettings,
+  savedExpressionKeys,
+  onSaveExpression,
 }: HonePanelProps) {
   const { locale, t } = useI18n();
   const [mode, setMode] = useState<PopoverMode>(initialMode);
@@ -1602,6 +1606,16 @@ export function HonePanel({
                         <ExplanationCard
                           explanation={explanationMap[selectedVariant.tone]}
                           loading={explainLoading}
+                          savedExpressionKeys={savedExpressionKeys}
+                          onSaveExpression={
+                            onSaveExpression
+                              ? (item) =>
+                                  onSaveExpression({
+                                    ...item,
+                                    scenario: sourceApp,
+                                  })
+                              : undefined
+                          }
                         />
                       )}
                     </div>

@@ -17,6 +17,13 @@ interface HistoryViewProps {
   records: PolishRecord[];
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
+  savedExpressionKeys?: Set<string>;
+  onSaveExpression?: (item: {
+    expression: string;
+    tip: string;
+    scenario?: string;
+    sourceRecordId?: string;
+  }) => void;
 }
 
 type TypeFilter = 'all' | PopoverMode;
@@ -71,7 +78,13 @@ function formatTimeHm(isoDate: string): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProps) {
+export function HistoryView({
+  records,
+  onToggleStar,
+  onDelete,
+  savedExpressionKeys,
+  onSaveExpression,
+}: HistoryViewProps) {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [onlyStarred, setOnlyStarred] = useState(false);
@@ -311,7 +324,20 @@ export function HistoryView({ records, onToggleStar, onDelete }: HistoryViewProp
                             )}
                           </div>
                           {isOpen && rec.explanation && (
-                            <ExplanationCard explanation={rec.explanation} />
+                            <ExplanationCard
+                              explanation={rec.explanation}
+                              savedExpressionKeys={savedExpressionKeys}
+                              onSaveExpression={
+                                onSaveExpression
+                                  ? (item) =>
+                                      onSaveExpression({
+                                        ...item,
+                                        scenario: rec.sourceApp,
+                                        sourceRecordId: rec.id,
+                                      })
+                                  : undefined
+                              }
+                            />
                           )}
                         </>
                       ) : (

@@ -10,6 +10,10 @@ import {
 } from '../constants/presets';
 import { translate } from '../i18n';
 import { upsertCorpusRecord } from '../utils/records';
+import {
+  filterRecordsByReviewScope,
+  mergeExpressionsFromReport,
+} from '../utils/expressionBank';
 import type {
   CapturePayload,
   ExplanationResult,
@@ -19,6 +23,7 @@ import type {
   ProviderConfig,
   QuickReplyResult,
   ReviewReport,
+  ReviewScope,
   StreamChunkEvent,
   SummarizeResult,
   ToneKey,
@@ -95,6 +100,7 @@ function loadWebState(): PersistedState {
         glossary: migratedGlossary,
         records: parsed.records || SEED_RECORDS,
         reports: parsed.reports || [],
+        expressions: Array.isArray(parsed.expressions) ? parsed.expressions : [],
         settings: mergedSettings,
       };
       if (needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || addedBuiltInProviders) {
@@ -111,6 +117,7 @@ function loadWebState(): PersistedState {
     glossary: DEFAULT_GLOSSARY,
     records: SEED_RECORDS,
     reports: [],
+    expressions: [],
     settings: DEFAULT_SETTINGS,
   };
 }
@@ -259,11 +266,13 @@ const webFallbackApi: HoneDesktopApi = {
     }
     return res;
   },
-  async generateReview() {
+  async generateReview(options?: { scope?: ReviewScope }) {
     const state = loadWebState();
     const { runWeeklyReview } = await import('../../electron/llm');
+    const scope: ReviewScope = options?.scope || 'all';
+    const scopedRecords = filterRecordsByReviewScope(state.records, scope, state.reports);
     const report = await runWeeklyReview({
-      records: state.records,
+      records: scopedRecords,
       provider: state.providers[0],
       apiKey: '',
       model: 'demo',
@@ -271,9 +280,12 @@ const webFallbackApi: HoneDesktopApi = {
       roleProfile: state.settings.roleProfile,
       demoMode: true,
       locale: state.settings.language,
+      scope,
     });
     state.reports = [report, ...state.reports];
+    state.expressions = mergeExpressionsFromReport(state.expressions || [], report).expressions;
     saveWebState(state);
+    emitWebRecordsUpdated();
     return report;
   },
   async saveRecord(record: PolishRecord) {

@@ -9,7 +9,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HistoryView } from './components/HistoryView';
 import { HonePanel } from './components/HonePanel';
 import { ReviewView } from './components/ReviewView';
@@ -33,8 +33,16 @@ import {
 import { I18nProvider } from './i18n/I18nProvider';
 import { ThemeProvider, normalizeThemeMode } from './theme/ThemeProvider';
 import { honeBridge } from './services/bridge';
+import {
+  mergeExpressionsFromReport,
+  normalizeExpressionKey,
+  updateSavedExpressionStatus,
+  upsertSavedExpression,
+  type UpsertExpressionInput,
+} from './utils/expressionBank';
 import type {
   AppLocale,
+  ExpressionStatus,
   PersistedState,
   ReviewReport,
   ThemeMode,
@@ -78,6 +86,13 @@ export function App() {
   const locale = normalizeLocale(state?.settings.language);
   const themeMode = normalizeThemeMode(state?.settings.theme);
   const currentLocaleOption = getLocaleOption(locale);
+  const savedExpressionKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const item of state?.expressions || []) {
+      keys.add(normalizeExpressionKey(item.expression));
+    }
+    return keys;
+  }, [state?.expressions]);
   const t = useCallback(
     (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params),
     [locale]
@@ -257,11 +272,31 @@ export function App() {
   }, [languageMenuOpen, themeMenuOpen]);
 
   if (view === 'popover') {
+    const handlePopoverSaveExpression = async (item: {
+      expression: string;
+      tip: string;
+      scenario?: string;
+    }) => {
+      const latest = await honeBridge.getState();
+      const { expressions } = upsertSavedExpression(latest.expressions || [], {
+        expression: item.expression,
+        tip: item.tip,
+        scenario: item.scenario,
+        sourceType: 'explanation',
+      });
+      const saved = await honeBridge.saveState({ ...latest, expressions });
+      setState(saved);
+    };
     return (
       <ThemeProvider theme={themeMode}>
         <I18nProvider locale={locale}>
           <div className="h-screen w-screen bg-transparent p-2.5">
-            <HonePanel variant="popover" onRecordSaved={() => void refreshState()} />
+            <HonePanel
+              variant="popover"
+              onRecordSaved={() => void refreshState()}
+              savedExpressionKeys={savedExpressionKeys}
+              onSaveExpression={(item) => void handlePopoverSaveExpression(item)}
+            />
           </div>
         </I18nProvider>
       </ThemeProvider>
@@ -308,8 +343,51 @@ export function App() {
   };
 
   const handleReportGenerated = (report: ReviewReport) => {
+    setState((prev) => {
+      if (!prev) return prev;
+      if (prev.reports.some((r) => r.id === report.id)) {
+        return prev;
+      }
+      const { expressions } = mergeExpressionsFromReport(prev.expressions || [], report);
+      return {
+        ...prev,
+        reports: [report, ...prev.reports],
+        expressions,
+      };
+    });
+  };
+
+  const handleDeleteReport = async (reportId: string) => {
     if (!state) return;
-    setState({ ...state, reports: [report, ...state.reports] });
+    await handleSaveState({
+      ...state,
+      reports: state.reports.filter((r) => r.id !== reportId),
+    });
+  };
+
+  const handleSaveExpression = async (input: UpsertExpressionInput) => {
+    if (!state) return;
+    const { expressions } = upsertSavedExpression(state.expressions || [], input);
+    await handleSaveState({
+      ...state,
+      expressions,
+    });
+  };
+
+  const handleUpdateExpressionStatus = async (id: string, status: ExpressionStatus) => {
+    if (!state) return;
+    await handleSaveState({
+      ...state,
+      expressions: updateSavedExpressionStatus(state.expressions || [], id, status),
+    });
+  };
+
+  const handleDeleteExpression = async (id: string) => {
+    if (!state) return;
+    await handleSaveState({
+      ...state,
+      expressions: (state.expressions || []).filter((item) => item.id !== id),
+    });
   };
 
   const polishKeys = formatShortcutKeys(
@@ -584,6 +662,15 @@ export function App() {
               isActive={activeTab === 'playground' && !settingsOpen}
               onRecordSaved={() => void refreshState()}
               onOpenSettings={() => setSettingsOpen(true)}
+              savedExpressionKeys={savedExpressionKeys}
+              onSaveExpression={(item) =>
+                void handleSaveExpression({
+                  expression: item.expression,
+                  tip: item.tip,
+                  scenario: item.scenario,
+                  sourceType: 'explanation',
+                })
+              }
             />
           </div>
 
@@ -609,6 +696,16 @@ export function App() {
               records={state.records}
               onToggleStar={(id) => void handleToggleStar(id)}
               onDelete={(id) => void handleDeleteRecord(id)}
+              savedExpressionKeys={savedExpressionKeys}
+              onSaveExpression={(item) =>
+                void handleSaveExpression({
+                  expression: item.expression,
+                  tip: item.tip,
+                  scenario: item.scenario,
+                  sourceRecordId: item.sourceRecordId,
+                  sourceType: 'explanation',
+                })
+              }
             />
           </div>
         )}
@@ -621,7 +718,14 @@ export function App() {
             <ReviewView
               records={state.records}
               reports={state.reports}
+              expressions={state.expressions || []}
               onReportGenerated={handleReportGenerated}
+              onDeleteReport={(id) => void handleDeleteReport(id)}
+              onSaveExpression={(input) => void handleSaveExpression(input)}
+              onUpdateExpressionStatus={(id, status) =>
+                void handleUpdateExpressionStatus(id, status)
+              }
+              onDeleteExpression={(id) => void handleDeleteExpression(id)}
             />
           </div>
         )}

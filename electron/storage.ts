@@ -195,6 +195,7 @@ export function loadState(): PersistedState {
     glossary: DEFAULT_GLOSSARY,
     records: SEED_RECORDS,
     reports: [],
+    expressions: [],
     settings: DEFAULT_SETTINGS,
   };
 
@@ -247,6 +248,7 @@ export function loadState(): PersistedState {
       glossary: migratedGlossary,
       records: parsed.records || SEED_RECORDS,
       reports: parsed.reports || [],
+      expressions: Array.isArray(parsed.expressions) ? parsed.expressions : [],
       settings: mergedSettings,
     };
     if (needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || addedBuiltInProviders) {

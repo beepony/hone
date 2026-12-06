@@ -29,6 +29,13 @@ describe('Regression: Dashboard navigation, History, Review, and Settings modal'
     // Switch to 复盘 (Review)
     await user.click(screen.getByRole('button', { name: '复盘' }));
     expect(await screen.findByText('英文表达复盘与成长洞察')).toBeInTheDocument();
+    expect(screen.getByTestId('review-tab-reports')).toBeInTheDocument();
+    expect(screen.getByTestId('review-tab-bank')).toBeInTheDocument();
+
+    // Switch to 长期表达库 sub-tab and back
+    await user.click(screen.getByTestId('review-tab-bank'));
+    expect(await screen.findByTestId('expression-bank-panel')).toBeInTheDocument();
+    await user.click(screen.getByTestId('review-tab-reports'));
 
     // Open Settings modal via button
     await user.click(screen.getByRole('button', { name: '偏好与模型设置' }));
