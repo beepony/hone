@@ -1079,6 +1079,31 @@ async function runAdaptiveRatioWindowChecks(baseUrl, width, height) {
       `Portrait settings dialog (${settingsOverflow.dialogWidth}px) exceeds viewport (${settingsOverflow.viewportWidth}px)`
     );
 
+    // Close Settings and verify Cloud Sync modal opens with zero horizontal overflow in portrait mode
+    await win.webContents.executeJavaScript(`(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    })()`);
+    await win.webContents.executeJavaScript(`(() => {
+      document.querySelector('[data-testid="cloud-sync-trigger"]').click();
+    })()`);
+    await waitForSelector(win, '[data-testid="cloud-sync-dialog"]');
+
+    const cloudOverflow = await win.webContents.executeJavaScript(`(() => {
+      const dialog = document.querySelector('[data-testid="cloud-sync-dialog"]');
+      const rect = dialog.getBoundingClientRect();
+      return {
+        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+        dialogWidth: Math.round(rect.width),
+        viewportWidth: window.innerWidth,
+      };
+    })()`);
+
+    assert.ok(!cloudOverflow.docOverflow, `Portrait ${width}x${height} Cloud Sync dialog has overflow`);
+    assert.ok(
+      cloudOverflow.dialogWidth <= cloudOverflow.viewportWidth,
+      `Portrait Cloud Sync dialog (${cloudOverflow.dialogWidth}px) exceeds viewport (${cloudOverflow.viewportWidth}px)`
+    );
+
     console.log(
       `[PASS] Adaptive Ratio ${width}x${height} (ratio=${ratio.toFixed(4)}): header=${dashboardMetrics.headerHeight}px, settingsDialog=${settingsOverflow.dialogWidth}px, overflow=false`
     );

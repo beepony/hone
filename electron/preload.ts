@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   CapturePayload,
+  CloudAuthActionResult,
+  CloudSyncRunResult,
+  CloudSyncStatus,
   ExplanationResult,
   PersistedState,
   PolishRecord,
@@ -42,11 +45,22 @@ export interface HoneDesktopApi {
   checkForUpdates: () => Promise<UpdateCheckResult>;
   installUpdate: (payload: { downloadUrl: string; assetName: string }) => Promise<{ ok: boolean; message: string }>;
   openExternal: (url: string) => Promise<void>;
+  cloudGetStatus: () => Promise<CloudSyncStatus>;
+  cloudConfigure: (payload: { projectUrl: string; anonKey?: string; autoSync?: boolean }) => Promise<CloudAuthActionResult>;
+  cloudTestConnection: (payload?: { projectUrl?: string; anonKey?: string }) => Promise<{ ok: boolean; message: string; schemaReady?: boolean }>;
+  cloudSignUp: (payload: { email: string; password: string }) => Promise<CloudAuthActionResult>;
+  cloudSignIn: (payload: { email: string; password: string }) => Promise<CloudAuthActionResult>;
+  cloudSendOtp: (payload: { email: string }) => Promise<CloudAuthActionResult>;
+  cloudVerifyOtp: (payload: { email: string; token: string }) => Promise<CloudAuthActionResult>;
+  cloudSignOut: () => Promise<CloudAuthActionResult>;
+  cloudSetAutoSync: (enabled: boolean) => Promise<CloudSyncStatus>;
+  cloudSyncNow: () => Promise<CloudSyncRunResult>;
   onCapturedText: (cb: (payload: CapturePayload) => void) => () => void;
   onNavigateTab: (cb: (tab: string) => void) => () => void;
   onUpdateProgress: (cb: (progress: UpdateProgress) => void) => () => void;
   onRecordsUpdated: (cb: () => void) => () => void;
   onStreamChunk: (cb: (chunk: StreamChunkEvent) => void) => () => void;
+  onCloudStatus: (cb: (status: CloudSyncStatus) => void) => () => void;
 }
 
 const api: HoneDesktopApi = {
@@ -78,6 +92,16 @@ const api: HoneDesktopApi = {
   checkForUpdates: () => ipcRenderer.invoke('hone:check-updates'),
   installUpdate: (payload) => ipcRenderer.invoke('hone:install-update', payload),
   openExternal: (url) => ipcRenderer.invoke('hone:open-external', url),
+  cloudGetStatus: () => ipcRenderer.invoke('hone:cloud-status'),
+  cloudConfigure: (payload) => ipcRenderer.invoke('hone:cloud-configure', payload),
+  cloudTestConnection: (payload) => ipcRenderer.invoke('hone:cloud-test', payload),
+  cloudSignUp: (payload) => ipcRenderer.invoke('hone:cloud-signup', payload),
+  cloudSignIn: (payload) => ipcRenderer.invoke('hone:cloud-signin', payload),
+  cloudSendOtp: (payload) => ipcRenderer.invoke('hone:cloud-send-otp', payload),
+  cloudVerifyOtp: (payload) => ipcRenderer.invoke('hone:cloud-verify-otp', payload),
+  cloudSignOut: () => ipcRenderer.invoke('hone:cloud-signout'),
+  cloudSetAutoSync: (enabled) => ipcRenderer.invoke('hone:cloud-set-autosync', enabled),
+  cloudSyncNow: () => ipcRenderer.invoke('hone:cloud-sync-now'),
   onCapturedText: (cb) => {
     const handler = (_event: Electron.IpcRendererEvent, payload: CapturePayload) => cb(payload);
     ipcRenderer.on('hone:captured', handler);
@@ -102,6 +126,11 @@ const api: HoneDesktopApi = {
     const handler = (_event: Electron.IpcRendererEvent, chunk: StreamChunkEvent) => cb(chunk);
     ipcRenderer.on('hone:stream-chunk', handler);
     return () => ipcRenderer.removeListener('hone:stream-chunk', handler);
+  },
+  onCloudStatus: (cb) => {
+    const handler = (_event: Electron.IpcRendererEvent, status: CloudSyncStatus) => cb(status);
+    ipcRenderer.on('hone:cloud-status', handler);
+    return () => ipcRenderer.removeListener('hone:cloud-status', handler);
   },
 };
 

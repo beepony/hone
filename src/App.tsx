@@ -1,15 +1,18 @@
 import {
   ArrowDownToLine,
   Check,
+  Cloud,
   Globe,
   Loader2,
   Monitor,
   Moon,
+  RefreshCw,
   SlidersHorizontal,
   Sun,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CloudSyncDialog } from './components/CloudSyncDialog';
 import { HistoryView } from './components/HistoryView';
 import { HonePanel } from './components/HonePanel';
 import { ReviewView } from './components/ReviewView';
@@ -33,6 +36,7 @@ import {
 import { I18nProvider } from './i18n/I18nProvider';
 import { ThemeProvider, normalizeThemeMode } from './theme/ThemeProvider';
 import { honeBridge } from './services/bridge';
+import { isSyncableRecord, normalizeTombstones } from './utils/cloudSync';
 import {
   mergeExpressionsFromReport,
   normalizeExpressionKey,
@@ -42,6 +46,7 @@ import {
 } from './utils/expressionBank';
 import type {
   AppLocale,
+  CloudSyncStatus,
   ExpressionStatus,
   PersistedState,
   ReviewReport,
@@ -68,6 +73,16 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>('playground');
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState<CloudSyncStatus>({
+    configured: false,
+    projectUrl: '',
+    hasAnonKey: false,
+    autoSync: true,
+    signedIn: false,
+    user: null,
+    state: 'idle',
+  });
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [state, setState] = useState<PersistedState | null>(null);
@@ -158,6 +173,7 @@ export function App() {
   useEffect(() => {
     if (view !== 'dashboard') return;
     void honeBridge.getAppVersion().then((v) => setAppVersion(v));
+    void honeBridge.cloudGetStatus().then((status) => setCloudStatus(status));
     const updateTimer = window.setTimeout(() => {
       void handleCheckUpdates();
     }, 2500);
@@ -167,10 +183,14 @@ export function App() {
     const unsubProgress = honeBridge.onUpdateProgress((progress) => {
       setUpdateProgress(progress);
     });
+    const unsubCloud = honeBridge.onCloudStatus((status) => {
+      setCloudStatus(status);
+    });
     return () => {
       window.clearTimeout(updateTimer);
       window.clearInterval(periodicUpdateTimer);
       unsubProgress();
+      unsubCloud();
     };
   }, [view, handleCheckUpdates]);
 
@@ -240,12 +260,16 @@ export function App() {
         e.preventDefault();
         setLanguageMenuOpen(false);
         setThemeMenuOpen(false);
+        setCloudSyncOpen(false);
         setSettingsOpen((open) => !open);
       } else if (e.key === 'Escape') {
         if (languageMenuOpen || themeMenuOpen) {
           e.preventDefault();
           setLanguageMenuOpen(false);
           setThemeMenuOpen(false);
+        } else if (cloudSyncOpen) {
+          e.preventDefault();
+          setCloudSyncOpen(false);
         } else if (settingsOpen) {
           e.preventDefault();
           setSettingsOpen(false);
@@ -254,7 +278,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [view, settingsOpen, languageMenuOpen, themeMenuOpen]);
+  }, [view, settingsOpen, cloudSyncOpen, languageMenuOpen, themeMenuOpen]);
 
   useEffect(() => {
     if (!languageMenuOpen && !themeMenuOpen) return;
@@ -328,17 +352,26 @@ export function App() {
 
   const handleToggleStar = async (id: string) => {
     if (!state) return;
+    const nowIso = new Date().toISOString();
     await handleSaveState({
       ...state,
-      records: state.records.map((r) => (r.id === id ? { ...r, isStarred: !r.isStarred } : r)),
+      records: state.records.map((r) =>
+        r.id === id ? { ...r, isStarred: !r.isStarred, updatedAt: nowIso } : r
+      ),
     });
   };
 
   const handleDeleteRecord = async (id: string) => {
     if (!state) return;
+    const target = state.records.find((r) => r.id === id);
+    const tombstones = normalizeTombstones(state.syncTombstones);
+    if (target && isSyncableRecord(target)) {
+      tombstones.records[id] = new Date().toISOString();
+    }
     await handleSaveState({
       ...state,
       records: state.records.filter((r) => r.id !== id),
+      syncTombstones: tombstones,
     });
   };
 
@@ -359,18 +392,24 @@ export function App() {
 
   const handleDeleteReport = async (reportId: string) => {
     if (!state) return;
+    const tombstones = normalizeTombstones(state.syncTombstones);
+    tombstones.reports[reportId] = new Date().toISOString();
     await handleSaveState({
       ...state,
       reports: state.reports.filter((r) => r.id !== reportId),
+      syncTombstones: tombstones,
     });
   };
 
   const handleSaveExpression = async (input: UpsertExpressionInput) => {
     if (!state) return;
-    const { expressions } = upsertSavedExpression(state.expressions || [], input);
+    const { expressions, saved } = upsertSavedExpression(state.expressions || [], input);
+    const tombstones = normalizeTombstones(state.syncTombstones);
+    delete tombstones.expressions[saved.id];
     await handleSaveState({
       ...state,
       expressions,
+      syncTombstones: tombstones,
     });
   };
 
@@ -384,9 +423,12 @@ export function App() {
 
   const handleDeleteExpression = async (id: string) => {
     if (!state) return;
+    const tombstones = normalizeTombstones(state.syncTombstones);
+    tombstones.expressions[id] = new Date().toISOString();
     await handleSaveState({
       ...state,
       expressions: (state.expressions || []).filter((item) => item.id !== id),
+      syncTombstones: tombstones,
     });
   };
 
@@ -632,6 +674,49 @@ export function App() {
               )}
             </div>
 
+            {/* Cloud Account & Sync Trigger */}
+            <button
+              type="button"
+              data-testid="cloud-sync-trigger"
+              onClick={() => {
+                setLanguageMenuOpen(false);
+                setThemeMenuOpen(false);
+                setSettingsOpen(false);
+                setCloudSyncOpen(true);
+              }}
+              title={
+                cloudStatus.state === 'syncing'
+                  ? t('header.cloudTitleSyncing')
+                  : cloudStatus.state === 'error'
+                  ? t('header.cloudTitleError')
+                  : cloudStatus.signedIn && cloudStatus.user
+                  ? t('header.cloudTitleSignedIn', { email: cloudStatus.user.email })
+                  : t('header.cloudTitleSignedOut')
+              }
+              aria-label={t('header.cloudAria')}
+              className="relative flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-black/[0.1] bg-white/90 text-[#52525B] shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition hover:border-black/[0.18] hover:bg-white hover:text-[#18181B] dark:border-white/[0.12] dark:bg-[#1C1C1E]/90 dark:text-[#D4D4D8] dark:hover:border-white/[0.22] dark:hover:bg-[#26262B] dark:hover:text-[#F5F5F7]"
+            >
+              {cloudStatus.state === 'syncing' ? (
+                <RefreshCw className="h-[15px] w-[15px] animate-spin text-[#0071E3] dark:text-[#0A84FF]" />
+              ) : (
+                <Cloud
+                  className={`h-[15px] w-[15px] ${
+                    cloudStatus.signedIn ? 'text-[#0071E3] dark:text-[#0A84FF]' : ''
+                  }`}
+                />
+              )}
+              {cloudStatus.signedIn && (
+                <span
+                  data-testid="cloud-status-dot"
+                  className={`absolute right-1.5 bottom-1.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-[#1C1C1E] ${
+                    cloudStatus.state === 'error'
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                  }`}
+                />
+              )}
+            </button>
+
             <button
               ref={settingsTriggerRef}
               type="button"
@@ -778,6 +863,17 @@ export function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {state && (
+        <CloudSyncDialog
+          open={cloudSyncOpen}
+          status={cloudStatus}
+          state={state}
+          onClose={() => setCloudSyncOpen(false)}
+          onStatusUpdated={setCloudStatus}
+          onSynced={refreshState}
+        />
       )}
         </div>
       </I18nProvider>

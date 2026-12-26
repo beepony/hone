@@ -51,5 +51,17 @@ describe('Regression: Dashboard navigation, History, Review, and Settings modal'
     // Open via Ctrl+, / Cmd+,
     fireEvent.keyDown(window, { key: ',', metaKey: true });
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+    // Close Settings and open Cloud Sync modal from top header
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await user.click(screen.getByTestId('cloud-sync-trigger'));
+    expect(await screen.findByTestId('cloud-sync-dialog')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByTestId('cloud-sync-dialog')).not.toBeInTheDocument();
+    });
   });
 });

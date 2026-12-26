@@ -10,7 +10,9 @@ import {
   mergeBuiltInProviders,
   stripLegacyDefaultGlossary,
 } from '../src/constants/presets';
+import { createEmptyTombstones, normalizeTombstones } from '../src/utils/cloudSync';
 import type { PersistedState } from '../src/types';
+import type { StoredCloudSyncData } from './supabaseSync';
 
 interface StoredSecretEntry {
   encrypted: boolean;
@@ -34,6 +36,7 @@ function formatApiKeyHint(key: string): string | undefined {
 
 const STATE_FILE = 'hone-state.json';
 const SECRETS_FILE = 'hone-secrets.json';
+const CLOUD_AUTH_FILE = 'hone-auth.json';
 const LEGACY_STATE_FILE = 'retouch-state.json';
 const LEGACY_SECRETS_FILE = 'retouch-secrets.json';
 const LEGACY_USER_DATA_DIRS = ['Retouch', 'retouch-your-sentence'];
@@ -120,6 +123,44 @@ function getSecretsPath(): string {
   return path.join(app.getPath('userData'), SECRETS_FILE);
 }
 
+function getCloudAuthPath(): string {
+  migrateLegacyData();
+  return path.join(app.getPath('userData'), CLOUD_AUTH_FILE);
+}
+
+export function readCloudAuthStore(): StoredCloudSyncData {
+  const file = getCloudAuthPath();
+  if (!fs.existsSync(file)) {
+    return {
+      config: { projectUrl: '', anonKey: '', autoSync: true },
+      session: null,
+    };
+  }
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<StoredCloudSyncData>;
+    return {
+      config: {
+        projectUrl: parsed.config?.projectUrl || '',
+        anonKey: parsed.config?.anonKey || '',
+        autoSync: typeof parsed.config?.autoSync === 'boolean' ? parsed.config.autoSync : true,
+      },
+      session: parsed.session || null,
+      lastSyncedAt: parsed.lastSyncedAt,
+      lastError: parsed.lastError,
+      lastSummary: parsed.lastSummary,
+    };
+  } catch {
+    return {
+      config: { projectUrl: '', anonKey: '', autoSync: true },
+      session: null,
+    };
+  }
+}
+
+export function writeCloudAuthStore(data: StoredCloudSyncData): void {
+  writeJsonAtomic(getCloudAuthPath(), data);
+}
+
 function readSecrets(): StoredSecrets {
   const file = getSecretsPath();
   if (!fs.existsSync(file)) return {};
@@ -196,6 +237,7 @@ export function loadState(): PersistedState {
     records: SEED_RECORDS,
     reports: [],
     expressions: [],
+    syncTombstones: createEmptyTombstones(),
     settings: DEFAULT_SETTINGS,
   };
 
@@ -249,6 +291,7 @@ export function loadState(): PersistedState {
       records: parsed.records || SEED_RECORDS,
       reports: parsed.reports || [],
       expressions: Array.isArray(parsed.expressions) ? parsed.expressions : [],
+      syncTombstones: normalizeTombstones(parsed.syncTombstones),
       settings: mergedSettings,
     };
     if (needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || addedBuiltInProviders) {

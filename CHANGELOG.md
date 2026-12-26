@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4.13 (2026-12-06)
+
+**English**
+- **Added**: Integrated **Supabase Auth & Offline-First Cloud Sync** (`Header → Cloud` icon)—supports Email + Password Sign Up / Sign In, passwordless Email Verification Code (OTP), automatic session token refresh, debounced background auto-sync, and manual **Sync Now** across multiple devices.
+- **Added**: Shipped a ready-to-run Postgres + Row Level Security schema (`supabase/schema.sql`) with one-click **Copy SQL Schema** and **Test Connection** inside the Cloud Sync modal, synchronizing corpus records, historical review snapshots, and the Personal Expression Bank via Last-Write-Wins + deletion tombstones while preserving local explanations and mastery counts.
+- **Security**: Enforced strict local-only isolation for LLM provider API keys (never uploaded to Supabase), stored auth sessions exclusively in a restricted `0o600` main-process file (`hone-auth.json`), and rejected `service_role` / secret Supabase keys on configuration.
+- **Testing**: Added `tests/features/supabase-cloud-sync.test.tsx`, updated `tests/regression/dashboard-navigation.test.tsx`, and expanded `tests/e2e/electron-e2e.cjs` to verify header geometry and portrait Cloud Sync dialog layout with zero overflow.
+
+**中文**
+- **新增**：正式接入 **Supabase 账号注册登录与离线优先双向云同步**（顶栏右侧云同步入口），支持邮箱密码注册/登录、免密邮箱验证码（OTP）登录、登录态自动刷新、改动防抖后台自动同步以及手动「立即同步」。
+- **新增**：提供开箱即用的 Postgres 建表与行级权限隔离脚本（`supabase/schema.sql`），弹窗内支持一键「复制建表 SQL」与「测试连接」，实现语料库、历史复盘快照与长期表达库的跨端双向同步（基于更新时间冲突合并与删除墓碑传播，智能保留解析内容与复现次数）。
+- **安全**：严格坚守模型 API Key 仅存本机受限目录、永不上传云端的安全边界；登录会话凭证仅由主进程隔离保存于 `0o600` 权限文件（`hone-auth.json`），并在配置层直接拦截 `service_role` / `sb_secret_` 高危密钥。
+- **测试**：新增 `tests/features/supabase-cloud-sync.test.tsx`，更新 `tests/regression/dashboard-navigation.test.tsx`，并在 `tests/e2e/electron-e2e.cjs` 中补充窄竖屏下顶栏与云同步弹窗零溢出实机端到端校验。
+
 ## v0.4.12 (2026-12-06)
 
 **English**

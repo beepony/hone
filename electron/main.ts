@@ -61,10 +61,13 @@ import {
 import {
   getProviderApiKey,
   loadState,
+  readCloudAuthStore,
   saveState,
   setProviderApiKey,
   updateProviderConnectionStatus,
+  writeCloudAuthStore,
 } from './storage';
+import { SupabaseSyncService } from './supabaseSync';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 
 const isDev = !app.isPackaged;
@@ -593,6 +596,37 @@ function notifyStateChanged() {
   }
 }
 
+const cloudSyncService = new SupabaseSyncService({
+  store: {
+    read: readCloudAuthStore,
+    write: writeCloudAuthStore,
+  },
+  stateAdapter: {
+    loadState,
+    saveState,
+    notifyRecordsUpdated: notifyStateChanged,
+  },
+  defaultConfig: {
+    projectUrl: process.env.HONE_SUPABASE_URL || '',
+    anonKey: process.env.HONE_SUPABASE_ANON_KEY || '',
+    autoSync: true,
+  },
+  onStatusChange: (status) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('hone:cloud-status', status);
+    }
+  },
+});
+
+function hasSyncableStateChanged(prev: PersistedState, next: PersistedState): boolean {
+  return (
+    JSON.stringify(prev.records) !== JSON.stringify(next.records) ||
+    JSON.stringify(prev.reports) !== JSON.stringify(next.reports) ||
+    JSON.stringify(prev.expressions || []) !== JSON.stringify(next.expressions || []) ||
+    JSON.stringify(prev.syncTombstones || {}) !== JSON.stringify(next.syncTombstones || {})
+  );
+}
+
 async function executeWithProviderFallback<T>(
   state: PersistedState,
   task: TaskType,
@@ -643,12 +677,16 @@ function registerIpc() {
   handleTrustedIpc('hone:get-state', () => loadState());
 
   handleTrustedIpc('hone:save-state', (_e, nextState: PersistedState) => {
+    const prevState = loadState();
     saveState(nextState);
     const saved = loadState();
     applyNativeTheme(saved.settings.theme);
     updateMacApplicationMenu(saved.settings.language);
     registerShortcuts(saved);
     notifyStateChanged();
+    if (hasSyncableStateChanged(prevState, saved)) {
+      cloudSyncService.scheduleAutoSync();
+    }
     return saved;
   });
 
@@ -913,6 +951,7 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('hone:records-updated');
     }
+    cloudSyncService.scheduleAutoSync();
     return report;
   });
 
@@ -926,6 +965,7 @@ function registerIpc() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send('hone:records-updated');
     }
+    cloudSyncService.scheduleAutoSync();
     return loadState();
   });
 
@@ -1039,6 +1079,47 @@ function registerIpc() {
     }
     await shell.openExternal(parsed.href);
   });
+
+  handleTrustedIpc('hone:cloud-status', () => cloudSyncService.getStatus());
+
+  handleTrustedIpc(
+    'hone:cloud-configure',
+    (_e, payload: { projectUrl: string; anonKey?: string; autoSync?: boolean }) =>
+      cloudSyncService.configure(payload)
+  );
+
+  handleTrustedIpc(
+    'hone:cloud-test',
+    (_e, payload?: { projectUrl?: string; anonKey?: string }) =>
+      cloudSyncService.testConnection(payload)
+  );
+
+  handleTrustedIpc(
+    'hone:cloud-signup',
+    (_e, payload: { email: string; password: string }) => cloudSyncService.signUp(payload)
+  );
+
+  handleTrustedIpc(
+    'hone:cloud-signin',
+    (_e, payload: { email: string; password: string }) =>
+      cloudSyncService.signInWithPassword(payload)
+  );
+
+  handleTrustedIpc('hone:cloud-send-otp', (_e, payload: { email: string }) =>
+    cloudSyncService.sendOtp(payload)
+  );
+
+  handleTrustedIpc('hone:cloud-verify-otp', (_e, payload: { email: string; token: string }) =>
+    cloudSyncService.verifyOtp(payload)
+  );
+
+  handleTrustedIpc('hone:cloud-signout', () => cloudSyncService.signOut());
+
+  handleTrustedIpc('hone:cloud-set-autosync', (_e, enabled: boolean) =>
+    cloudSyncService.setAutoSync(Boolean(enabled))
+  );
+
+  handleTrustedIpc('hone:cloud-sync-now', () => cloudSyncService.syncNow());
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -1055,6 +1136,15 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     setLlmFetch((input, init) => net.fetch(input, init));
+    cloudSyncService.setFetch(async (input, init) => {
+      const res = await net.fetch(input, init);
+      return {
+        ok: res.ok,
+        status: res.status,
+        statusText: res.statusText,
+        text: () => res.text(),
+      };
+    });
     const initialState = loadState();
     applyNativeTheme(initialState.settings.theme);
     nativeTheme.on('updated', () => {
@@ -1090,6 +1180,12 @@ if (!gotSingleInstanceLock) {
           warmOsBridge();
         }
       }, 1500);
+
+      setTimeout(() => {
+        if (!isQuitting) {
+          cloudSyncService.scheduleAutoSync(200);
+        }
+      }, 3000);
     });
 
     app.on('activate', () => {
@@ -1101,6 +1197,7 @@ if (!gotSingleInstanceLock) {
 
 app.on('before-quit', () => {
   isQuitting = true;
+  cloudSyncService.dispose();
   disposeOsBridge();
   if (popoverWindow && !popoverWindow.isDestroyed()) {
     popoverWindow.destroy();

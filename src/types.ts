@@ -143,6 +143,7 @@ export interface TranslateResult {
 export interface PolishRecord {
   id: string;
   createdAt: string;
+  updatedAt?: string;
   sourceApp: string;
   recordType?: PopoverMode;
   originalText: string;
@@ -158,6 +159,7 @@ export interface PolishRecord {
 export interface ReviewReport {
   id: string;
   createdAt: string;
+  updatedAt?: string;
   periodLabel: string;
   recordCount: number;
   modelUsed: string;
@@ -201,6 +203,62 @@ export interface SavedExpression {
   updatedAt: string;
 }
 
+export interface SyncTombstones {
+  records: Record<string, string>;
+  reports: Record<string, string>;
+  expressions: Record<string, string>;
+}
+
+export type CloudSyncStateKind = 'idle' | 'syncing' | 'synced' | 'error';
+
+export interface CloudSyncConfig {
+  projectUrl: string;
+  anonKey: string;
+  autoSync: boolean;
+}
+
+export interface CloudSyncUser {
+  id: string;
+  email: string;
+}
+
+export interface CloudSyncSummary {
+  pulledRecords: number;
+  pushedRecords: number;
+  pulledReports: number;
+  pushedReports: number;
+  pulledExpressions: number;
+  pushedExpressions: number;
+}
+
+export interface CloudSyncStatus {
+  configured: boolean;
+  projectUrl: string;
+  hasAnonKey: boolean;
+  anonKeyHint?: string;
+  autoSync: boolean;
+  signedIn: boolean;
+  user: CloudSyncUser | null;
+  state: CloudSyncStateKind;
+  lastSyncedAt?: string;
+  lastError?: string;
+  lastSummary?: CloudSyncSummary;
+}
+
+export interface CloudAuthActionResult {
+  ok: boolean;
+  needsEmailConfirmation?: boolean;
+  message: string;
+  status: CloudSyncStatus;
+}
+
+export interface CloudSyncRunResult {
+  ok: boolean;
+  message: string;
+  status: CloudSyncStatus;
+  summary?: CloudSyncSummary;
+}
+
 export interface AppSettings {
   roleProfile: string;
   polishShortcut: string;
@@ -222,6 +280,7 @@ export interface PersistedState {
   records: PolishRecord[];
   reports: ReviewReport[];
   expressions?: SavedExpression[];
+  syncTombstones?: SyncTombstones;
   settings: AppSettings;
 }
 

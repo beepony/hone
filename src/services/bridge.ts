@@ -10,12 +10,15 @@ import {
 } from '../constants/presets';
 import { translate } from '../i18n';
 import { upsertCorpusRecord } from '../utils/records';
+import { createEmptyTombstones, normalizeTombstones } from '../utils/cloudSync';
+import { SupabaseSyncService, type StoredCloudSyncData } from '../../electron/supabaseSync';
 import {
   filterRecordsByReviewScope,
   mergeExpressionsFromReport,
 } from '../utils/expressionBank';
 import type {
   CapturePayload,
+  CloudSyncStatus,
   ExplanationResult,
   PersistedState,
   PolishRecord,
@@ -40,8 +43,10 @@ declare global {
 
 const STORAGE_KEY = 'hone_web_state_v1';
 const LEGACY_STORAGE_KEY = 'retouch_web_state_v1';
+const CLOUD_STORAGE_KEY = 'hone-cloud-sync-v1';
 const webStreamListeners = new Set<(chunk: StreamChunkEvent) => void>();
 const webRecordsListeners = new Set<() => void>();
+const webCloudStatusListeners = new Set<(status: CloudSyncStatus) => void>();
 
 function emitWebStreamChunk(chunk: StreamChunkEvent) {
   for (const listener of webStreamListeners) {
@@ -52,6 +57,46 @@ function emitWebStreamChunk(chunk: StreamChunkEvent) {
 function emitWebRecordsUpdated() {
   for (const listener of webRecordsListeners) {
     listener();
+  }
+}
+
+function emitWebCloudStatus(status: CloudSyncStatus) {
+  for (const listener of webCloudStatusListeners) {
+    listener(status);
+  }
+}
+
+function readWebCloudStore(): StoredCloudSyncData {
+  try {
+    const raw = localStorage.getItem(CLOUD_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StoredCloudSyncData>;
+      return {
+        config: {
+          projectUrl: parsed.config?.projectUrl || '',
+          anonKey: parsed.config?.anonKey || '',
+          autoSync: typeof parsed.config?.autoSync === 'boolean' ? parsed.config.autoSync : true,
+        },
+        session: parsed.session || null,
+        lastSyncedAt: parsed.lastSyncedAt,
+        lastError: parsed.lastError,
+        lastSummary: parsed.lastSummary,
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    config: { projectUrl: '', anonKey: '', autoSync: true },
+    session: null,
+  };
+}
+
+function writeWebCloudStore(data: StoredCloudSyncData) {
+  try {
+    localStorage.setItem(CLOUD_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore
   }
 }
 
@@ -101,6 +146,7 @@ function loadWebState(): PersistedState {
         records: parsed.records || SEED_RECORDS,
         reports: parsed.reports || [],
         expressions: Array.isArray(parsed.expressions) ? parsed.expressions : [],
+        syncTombstones: normalizeTombstones(parsed.syncTombstones),
         settings: mergedSettings,
       };
       if (needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || addedBuiltInProviders) {
@@ -118,6 +164,7 @@ function loadWebState(): PersistedState {
     records: SEED_RECORDS,
     reports: [],
     expressions: [],
+    syncTombstones: createEmptyTombstones(),
     settings: DEFAULT_SETTINGS,
   };
 }
@@ -126,6 +173,21 @@ function saveWebState(state: PersistedState): PersistedState {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   return state;
 }
+
+const webCloudSyncService = new SupabaseSyncService({
+  store: {
+    read: readWebCloudStore,
+    write: writeWebCloudStore,
+  },
+  stateAdapter: {
+    loadState: loadWebState,
+    saveState: (next) => {
+      saveWebState(next);
+    },
+    notifyRecordsUpdated: emitWebRecordsUpdated,
+  },
+  onStatusChange: emitWebCloudStatus,
+});
 
 const webFallbackApi: HoneDesktopApi = {
   isDesktop: false,
@@ -330,6 +392,36 @@ const webFallbackApi: HoneDesktopApi = {
   async openExternal(url: string) {
     window.open(url, '_blank', 'noopener,noreferrer');
   },
+  async cloudGetStatus() {
+    return webCloudSyncService.getStatus();
+  },
+  async cloudConfigure(payload) {
+    return webCloudSyncService.configure(payload);
+  },
+  async cloudTestConnection(payload) {
+    return webCloudSyncService.testConnection(payload);
+  },
+  async cloudSignUp(payload) {
+    return webCloudSyncService.signUp(payload);
+  },
+  async cloudSignIn(payload) {
+    return webCloudSyncService.signInWithPassword(payload);
+  },
+  async cloudSendOtp(payload) {
+    return webCloudSyncService.sendOtp(payload);
+  },
+  async cloudVerifyOtp(payload) {
+    return webCloudSyncService.verifyOtp(payload);
+  },
+  async cloudSignOut() {
+    return webCloudSyncService.signOut();
+  },
+  async cloudSetAutoSync(enabled) {
+    return webCloudSyncService.setAutoSync(enabled);
+  },
+  async cloudSyncNow() {
+    return webCloudSyncService.syncNow();
+  },
   onCapturedText(_cb: (payload: CapturePayload) => void) {
     return () => {};
   },
@@ -349,6 +441,12 @@ const webFallbackApi: HoneDesktopApi = {
     webStreamListeners.add(cb);
     return () => {
       webStreamListeners.delete(cb);
+    };
+  },
+  onCloudStatus(cb: (status: CloudSyncStatus) => void) {
+    webCloudStatusListeners.add(cb);
+    return () => {
+      webCloudStatusListeners.delete(cb);
     };
   },
 };

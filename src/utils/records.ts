@@ -25,7 +25,13 @@ export function upsertCorpusRecord(
   }
 
   if (targetIndex === -1) {
-    return [incoming, ...records];
+    return [
+      {
+        ...incoming,
+        updatedAt: incoming.updatedAt || incoming.createdAt || new Date().toISOString(),
+      },
+      ...records,
+    ];
   }
 
   const existing = records[targetIndex];
@@ -34,6 +40,7 @@ export function upsertCorpusRecord(
     ...incoming,
     id: existing.id,
     createdAt: existing.createdAt,
+    updatedAt: incoming.updatedAt || new Date().toISOString(),
     isStarred: existing.isStarred,
     explanation: incoming.explanation ?? existing.explanation,
   };
