@@ -106,7 +106,7 @@ describe('Regression: Core polish workflow', () => {
     expect(screen.queryByRole('button', { name: /对比差异/ })).not.toBeInTheDocument();
   });
 
-  it('supports clear & undo draft, copy, save to corpus, and privacy toggle', async () => {
+  it('supports clear & undo draft, copy, and save to corpus', async () => {
     const user = userEvent.setup();
     vi.spyOn(honeBridge, 'polish').mockResolvedValue(
       makePolishResult('natural', 'Clean natural sentence.')
@@ -117,12 +117,6 @@ describe('Regression: Core polish workflow', () => {
 
     render(<HonePanel variant="playground" onRecordSaved={onRecordSaved} />);
     await screen.findByTestId('polish-result-stage');
-
-    // Privacy toggle
-    const privacyBtn = screen.getByRole('button', { name: /隐私/ });
-    await user.click(privacyBtn);
-    expect(screen.getByRole('button', { name: /不记录/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /不记录/ }));
 
     // Clear & Undo
     const textarea = screen.getByPlaceholderText('输入或粘贴需要润色的原文…');

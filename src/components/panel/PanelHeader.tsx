@@ -1,4 +1,4 @@
-import { EyeOff, FileText, Languages, Reply, Settings2, Sparkles, X } from 'lucide-react';
+import { FileText, Languages, Reply, Settings2, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useCompact } from './ui';
 import type { HonePanelController } from './useHonePanel';
@@ -22,7 +22,7 @@ export function PanelHeader({
 }) {
   const { t } = useI18n();
   const compact = useCompact();
-  const { mode, skipHistory } = panel;
+  const { mode } = panel;
 
   return (
     <div
@@ -68,24 +68,6 @@ export function PanelHeader({
         >
           {panel.sourceApp}
         </span>
-        {mode === 'polish' && (
-          <button
-            type="button"
-            aria-pressed={skipHistory}
-            onClick={() => panel.setSkipHistory((value) => !value)}
-            title={t('panel.skipHistoryTitle')}
-            className={`flex items-center gap-1 whitespace-nowrap rounded-lg font-medium transition-colors ${
-              compact ? 'px-2 py-1 text-[11px]' : 'px-2 py-1 text-[12px]'
-            } ${
-              skipHistory
-                ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
-                : QUIET_BUTTON_CLASS
-            }`}
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-            <span>{skipHistory ? t('panel.skipHistoryOn') : t('panel.skipHistoryOff')}</span>
-          </button>
-        )}
         <button
           type="button"
           data-testid="panel-settings-btn"

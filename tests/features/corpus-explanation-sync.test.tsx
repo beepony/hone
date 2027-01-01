@@ -158,48 +158,4 @@ describe('Feature: Update saved corpus record with newly generated explanation',
     await user.click(expandBtns[0]);
     expect(await within(historyContainer).findByText(/在职场沟通中用 Could you share/)).toBeInTheDocument();
   });
-
-  it('also syncs newly generated explanation when user copies again after auto-saving without explanation', async () => {
-    const user = userEvent.setup();
-    vi.spyOn(honeBridge, 'polish').mockResolvedValue(MOCK_POLISH_RESULT);
-    vi.spyOn(honeBridge, 'explain').mockResolvedValue(MOCK_EXPLANATION);
-    vi.spyOn(honeBridge, 'copyText').mockResolvedValue({ ok: true });
-    const saveSpy = vi.spyOn(honeBridge, 'saveRecord');
-
-    render(
-      <I18nProvider locale="en">
-        <HonePanel variant="playground" />
-      </I18nProvider>
-    );
-    await screen.findByTestId('polish-result-stage');
-
-    const textarea = screen.getByPlaceholderText('Type or paste text to polish…');
-    const draftCard = screen.getByTestId('draft-input-card');
-    await user.clear(textarea);
-    await user.type(textarea, 'Please tell me the deployment status.');
-    await user.click(within(draftCard).getByRole('button', { name: 'Polish' }));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('polish-result-stage')).toHaveTextContent(
-        'when you have a moment?'
-      );
-    });
-
-    // Copy first -> auto-saves without explanation
-    await user.click(screen.getByRole('button', { name: 'Copy' }));
-    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
-    expect(saveSpy.mock.calls[0][0].explanation).toBeUndefined();
-    const firstId = saveSpy.mock.calls[0][0].id;
-
-    // Generate explanation -> English update button appears
-    await user.click(screen.getByRole('button', { name: 'Explain Changes' }));
-    expect(await screen.findByRole('button', { name: 'Update with Notes' })).toBeInTheDocument();
-
-    // Copy again -> reuses the same record id and attaches explanation
-    await user.click(screen.getByRole('button', { name: /^(Copied|Copy)$/ }));
-    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(2));
-    expect(saveSpy.mock.calls[1][0].id).toBe(firstId);
-    expect(saveSpy.mock.calls[1][0].explanation).toEqual(MOCK_EXPLANATION);
-    expect(screen.getByRole('button', { name: 'Saved' })).toBeInTheDocument();
-  });
 });

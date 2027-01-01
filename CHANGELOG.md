@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.5.1 (2027-01-01)
+
+**English**
+- **Changed**: Polished text is added to the corpus only when you click **Save to Library**. Copying a result, replacing the original, or pressing Enter no longer saves it.
+- **Removed**: The Privacy toggle in the panel, which only existed to turn that automatic saving off.
+- **Testing**: Added `tests/features/manual-corpus-save.test.tsx`.
+
+**中文**
+- **调整**：只有点击「加入语料库」才会保存润色结果。复制、替换原文或按回车不再自动写入语料库。
+- **移除**：面板上的「隐私」开关，它原本只用来关闭上述自动保存。
+- **测试**：新增 `tests/features/manual-corpus-save.test.tsx`。
+
 ## v0.5.0 (2027-01-01)
 
 **English**

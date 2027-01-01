@@ -61,7 +61,6 @@ export function useHonePanel({
   );
   const [sourceApp, setSourceApp] = useState<string>(initialSourceApp);
   const [showDiff, setShowDiff] = useState<boolean>(true);
-  const [skipHistory, setSkipHistory] = useState<boolean>(false);
 
   const [polishLoading, setPolishLoading] = useState(false);
   const [loadingTone, setLoadingTone] = useState<ToneKey | null>(null);
@@ -691,54 +690,6 @@ export function useHonePanel({
     }
   }, [explainOpen, explanationMap, polishedSourceText, selectedVariant]);
 
-  const persistAdoptedRecord = useCallback(async () => {
-    const originalForRecord = polishedSourceText || lastPolishedTextRef.current;
-    if (skipHistory || !selectedVariant || !polishResult || !originalForRecord) return;
-    const existingSaved = currentRecordSignature
-      ? savedRecords[currentRecordSignature]
-      : undefined;
-    const existingExplanation = explanationMap[selectedVariant.tone];
-    const isUpdatingWithExplanation = Boolean(
-      existingSaved && !existingSaved.hasExplanation && existingExplanation
-    );
-    if (existingSaved && !isUpdatingWithExplanation) return;
-    const record: PolishRecord = {
-      id: existingSaved?.id || `rec-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-      sourceApp,
-      recordType: 'polish',
-      originalText: originalForRecord,
-      adoptedText: selectedVariant.text,
-      adoptedTone: selectedVariant.tone,
-      oneLineTip: selectedVariant.tipZh,
-      explanation: existingExplanation,
-      issueTags: polishResult.issueTags,
-      modelUsed: polishResult.modelUsed,
-      isStarred: false,
-    };
-    await honeBridge.saveRecord(record);
-    if (currentRecordSignature) {
-      setSavedRecords((prev) => ({
-        ...prev,
-        [currentRecordSignature]: {
-          id: record.id,
-          hasExplanation: Boolean(record.explanation),
-        },
-      }));
-    }
-    onRecordSaved?.();
-  }, [
-    skipHistory,
-    selectedVariant,
-    polishResult,
-    currentRecordSignature,
-    savedRecords,
-    explanationMap,
-    sourceApp,
-    polishedSourceText,
-    onRecordSaved,
-  ]);
-
   const handleSaveToCorpus = useCallback(async () => {
     const trimmed = inputText.trim();
     const existingSaved = currentRecordSignature
@@ -897,7 +848,6 @@ export function useHonePanel({
 
   const handleReplace = useCallback(async () => {
     if (mode === 'polish' && selectedVariant) {
-      await persistAdoptedRecord();
       if (variant === 'popover') {
         await syncPopoverStateToMain();
         const res = await honeBridge.replaceText(selectedVariant.text);
@@ -906,7 +856,7 @@ export function useHonePanel({
         }
       } else {
         await honeBridge.copyText(selectedVariant.text);
-        showToast(t('panel.toast.copiedPolishAndSaved'));
+        showToast(t('panel.toast.copiedPolish'));
       }
     } else if (mode === 'reply' && selectedReplyVariant) {
       if (variant === 'popover') {
@@ -922,7 +872,6 @@ export function useHonePanel({
     }
   }, [
     mode,
-    persistAdoptedRecord,
     selectedReplyVariant,
     selectedVariant,
     showToast,
@@ -933,7 +882,6 @@ export function useHonePanel({
 
   const handleCopyOnly = useCallback(async () => {
     if (mode === 'polish' && selectedVariant) {
-      await persistAdoptedRecord();
       await honeBridge.copyText(selectedVariant.text);
       flashCopied('polish');
       showToast(t('panel.toast.copiedPolish'));
@@ -955,7 +903,6 @@ export function useHonePanel({
     flashCopied,
     formatSummarizeText,
     mode,
-    persistAdoptedRecord,
     selectedReplyVariant,
     selectedVariant,
     showToast,
@@ -1117,8 +1064,6 @@ export function useHonePanel({
     sourceApp,
     showDiff,
     setShowDiff,
-    skipHistory,
-    setSkipHistory,
     polishLoading,
     loadingTone,
     polishResult,
