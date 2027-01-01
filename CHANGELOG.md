@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.5.0 (2027-01-01)
+
+**English**
+- **Performance**: Rebuilt the corpus list so only entries near the viewport are mounted. Opening it, searching, starring, and saving no longer slow down as the corpus grows, and memory after heavy use is far lower. The installed app is also smaller.
+- **Changed**: State is now owned by the main process and sent to windows as small differences, so a window holding old data can no longer overwrite newer entries.
+- **Changed**: A new request cancels the one it replaces. Cancelled requests are not reported as provider errors.
+- **Fixed**: A damaged data file is backed up before it is replaced, instead of being silently overwritten.
+- **Improved**: Quieter header, corpus list, and dialogs; shorter copy in all four languages; dialogs keep keyboard focus inside and return it on close; animations respect Reduce Motion.
+- **Testing**: Added tests for storage durability, state synchronization, request cancellation, and large corpora.
+
+**中文**
+- **性能**：重写语料库列表，只渲染视口附近的条目。打开、搜索、收藏和保存不再随语料增多而变慢，长时间使用后的内存占用大幅下降，安装体积也更小。
+- **调整**：数据统一由主进程管理，窗口只接收差异，持有旧数据的窗口不会再覆盖新记录。
+- **调整**：发起新请求会取消被替换的旧请求，取消不会被记为服务商故障。
+- **修复**：数据文件损坏时先备份再重建，不再直接覆盖。
+- **优化**：顶栏、语料库和弹窗更简洁，四种语言的文案更短；弹窗内键盘焦点不外泄，关闭后回到原处；动画遵循系统「减弱动态效果」设置。
+- **测试**：新增存储可靠性、状态同步、请求取消和大语料量测试。
+
 ## v0.4.14 (2027-01-01)
 
 **English**

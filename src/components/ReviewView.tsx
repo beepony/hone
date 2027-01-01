@@ -48,7 +48,7 @@ interface ReviewViewProps {
   records: PolishRecord[];
   reports: ReviewReport[];
   expressions?: SavedExpression[];
-  onReportGenerated: (report: ReviewReport) => void;
+  onReportGenerated?: (report: ReviewReport) => void;
   onDeleteReport?: (reportId: string) => void;
   onSaveExpression?: (input: UpsertExpressionInput) => void;
   onUpdateExpressionStatus?: (id: string, status: ExpressionStatus) => void;
@@ -245,7 +245,7 @@ export function ReviewView({
       }
       setSelectedReportId(report.id);
       setSubTab('reports');
-      onReportGenerated(report);
+      onReportGenerated?.(report);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

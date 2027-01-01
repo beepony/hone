@@ -31,6 +31,14 @@ import {
   mergeExpressionsFromReport,
 } from '../src/utils/expressionBank';
 import { hasMeaningfulPopoverSnapshot } from '../src/utils/popoverSnapshot';
+import {
+  applyConfigPatch,
+  applyCorpusMutation,
+  diffState,
+  hasCorpusChange,
+  type ConfigPatch,
+  type CorpusMutation,
+} from '../src/utils/stateSync';
 import type {
   AppLocale,
   PersistedState,
@@ -39,11 +47,13 @@ import type {
   PopoverWorkspaceSnapshot,
   ProviderConfig,
   ReviewScope,
+  StreamChunkEvent,
   TaskType,
   ThemeMode,
   ToneKey,
 } from '../src/types';
 import {
+  RequestCancelledError,
   fetchProviderModels,
   runExplain,
   runPolish,
@@ -66,9 +76,9 @@ import {
   readCloudAuthStore,
   saveState,
   setProviderApiKey,
-  updateProviderConnectionStatus,
   writeCloudAuthStore,
 } from './storage';
+import type { HoneDesktopApi } from './preload';
 import { SupabaseSyncService } from './supabaseSync';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 
@@ -145,14 +155,7 @@ function updateMacApplicationMenu(locale?: AppLocale): void {
         {
           label: translate(normalized, 'menu.settings'),
           accelerator: 'CommandOrControl+,',
-          click: () => {
-            if (!mainWindow || mainWindow.isDestroyed()) {
-              mainWindow = createDashboardWindow();
-            }
-            mainWindow.show();
-            mainWindow.focus();
-            mainWindow.webContents.send('hone:navigate-tab', 'settings');
-          },
+          click: () => showDashboard('settings'),
         },
         { type: 'separator' },
         { role: 'hide' },
@@ -168,6 +171,26 @@ function updateMacApplicationMenu(locale?: AppLocale): void {
   Menu.setApplicationMenu(macMenu);
 }
 
+function sendTo(win: BrowserWindow | null, channel: string, payload: unknown): void {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+function showDashboard(tab?: string): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    mainWindow = createDashboardWindow();
+  }
+  const win = mainWindow;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  if (!tab) return;
+  if (win.webContents.isLoading()) {
+    win.webContents.once('did-finish-load', () => sendTo(win, 'hone:navigate-tab', tab));
+  } else {
+    sendTo(win, 'hone:navigate-tab', tab);
+  }
+}
+
 function createDashboardWindow(): BrowserWindow {
   const isMac = process.platform === 'darwin';
   const workArea = screen.getPrimaryDisplay()?.workAreaSize;
@@ -180,7 +203,7 @@ function createDashboardWindow(): BrowserWindow {
     center: true,
     show: false,
     title: 'Hone',
-    icon: getAppIconPath(),
+    ...(isMac ? {} : { icon: getAppIconPath() }),
     backgroundColor: nativeTheme.shouldUseDarkColors ? DARK_WINDOW_BG : LIGHT_WINDOW_BG,
     autoHideMenuBar: !isMac,
     titleBarStyle: isMac ? 'hiddenInset' : 'default',
@@ -229,7 +252,7 @@ function createPopoverWindow(): BrowserWindow {
     alwaysOnTop: true,
     skipTaskbar: true,
     hasShadow: false,
-    icon: getAppIconPath(),
+    ...(process.platform === 'darwin' ? {} : { icon: getAppIconPath() }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -426,9 +449,8 @@ async function triggerPopover(mode: PopoverMode) {
   });
 }
 
-function registerShortcuts(initialState?: PersistedState) {
+function registerShortcuts(state: PersistedState) {
   globalShortcut.unregisterAll();
-  const state = initialState ?? loadState();
   const polishKey = state.settings.polishShortcut || 'CommandOrControl+Shift+R';
   const summarizeKey = state.settings.summarizeShortcut || 'CommandOrControl+Shift+T';
 
@@ -447,12 +469,10 @@ function registerShortcuts(initialState?: PersistedState) {
   } catch {
     // Ignore if shortcut is already taken
   }
-  updateTrayMenu(state);
 }
 
-function updateTrayMenu(initialState?: PersistedState) {
+function updateTrayMenu(state: PersistedState) {
   if (!tray) return;
-  const state = initialState ?? loadState();
   const locale = normalizeLocale(state.settings.language);
   const polishKey = formatTrayShortcut(
     state.settings.polishShortcut || 'CommandOrControl+Shift+R'
@@ -472,10 +492,7 @@ function updateTrayMenu(initialState?: PersistedState) {
     { type: 'separator' },
     {
       label: translate(locale, 'menu.trayDashboard'),
-      click: () => {
-        mainWindow?.show();
-        mainWindow?.focus();
-      },
+      click: () => showDashboard(),
     },
     { type: 'separator' },
     {
@@ -525,7 +542,7 @@ function playTrayPeckAnimation(onDone?: () => void) {
   );
 }
 
-function createTray(initialState?: PersistedState) {
+function createTray(initialState: PersistedState) {
   const trayIconPath =
     process.platform === 'darwin'
       ? path.join(__dirname, '../build/trayTemplate.png')
@@ -560,13 +577,7 @@ function createTray(initialState?: PersistedState) {
   } else {
     tray.on('click', () => {
       playTrayPeckAnimation();
-      if (!mainWindow) return;
-      if (mainWindow.isVisible()) {
-        mainWindow.focus();
-      } else {
-        mainWindow.show();
-        mainWindow.focus();
-      }
+      showDashboard();
     });
   }
 }
@@ -579,9 +590,7 @@ function resolveRoute(state: PersistedState, task: TaskType) {
   return { route, provider, apiKey };
 }
 
-type ProviderCandidate = FallbackCandidate;
-
-function buildProviderCandidates(state: PersistedState, task: TaskType): ProviderCandidate[] {
+function buildProviderCandidates(state: PersistedState, task: TaskType): FallbackCandidate[] {
   return buildOrderedFallbackCandidates({
     providers: state.providers,
     route: state.routes[task],
@@ -590,13 +599,59 @@ function buildProviderCandidates(state: PersistedState, task: TaskType): Provide
   });
 }
 
-function notifyStateChanged() {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('hone:records-updated');
+/**
+ * Single entry point for state writes: persists, applies side effects only for
+ * settings that changed, and sends each window just the difference.
+ */
+function commitState(next: PersistedState, { scheduleSync = true } = {}): void {
+  const prev = loadState();
+  if (next === prev) return;
+  const saved = saveState(next);
+  const change = diffState(prev, saved);
+  if (!change) return;
+  applySettingsEffects(prev.settings, saved);
+  sendTo(mainWindow, 'hone:state-change', change);
+  const { settings, expressions } = change.patch ?? {};
+  if (settings || expressions) {
+    sendTo(popoverWindow, 'hone:state-change', {
+      patch: { ...(settings && { settings }), ...(expressions && { expressions }) },
+    });
   }
-  if (popoverWindow && !popoverWindow.isDestroyed()) {
-    popoverWindow.webContents.send('hone:records-updated');
+  if (scheduleSync && hasCorpusChange(change)) cloudSyncService.scheduleAutoSync();
+}
+
+function applySettingsEffects(prev: PersistedState['settings'], state: PersistedState): void {
+  const { settings } = state;
+  const languageChanged = prev.language !== settings.language;
+  const shortcutsChanged =
+    prev.polishShortcut !== settings.polishShortcut ||
+    prev.summarizeShortcut !== settings.summarizeShortcut;
+  if (prev.theme !== settings.theme) applyNativeTheme(settings.theme);
+  if (languageChanged) updateMacApplicationMenu(settings.language);
+  if (shortcutsChanged) registerShortcuts(state);
+  if (languageChanged || shortcutsChanged) updateTrayMenu(state);
+}
+
+function setProviderStatus(
+  providerId: string,
+  connectionStatus: 'ok' | 'error',
+  lastTestError?: string
+): void {
+  const state = loadState();
+  const current = state.providers.find((provider) => provider.id === providerId);
+  if (!current) return;
+  if (
+    current.connectionStatus === connectionStatus &&
+    current.lastTestError === lastTestError
+  ) {
+    return;
   }
+  commitState({
+    ...state,
+    providers: state.providers.map((provider) =>
+      provider === current ? { ...provider, connectionStatus, lastTestError } : provider
+    ),
+  });
 }
 
 const cloudSyncService = new SupabaseSyncService({
@@ -606,34 +661,21 @@ const cloudSyncService = new SupabaseSyncService({
   },
   stateAdapter: {
     loadState,
-    saveState,
-    notifyRecordsUpdated: notifyStateChanged,
+    saveState: (next) => commitState(next, { scheduleSync: false }),
   },
   defaultConfig: {
     projectUrl: process.env.HONE_SUPABASE_URL || '',
     anonKey: process.env.HONE_SUPABASE_ANON_KEY || '',
     autoSync: true,
   },
-  onStatusChange: (status) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('hone:cloud-status', status);
-    }
-  },
+  onStatusChange: (status) => sendTo(mainWindow, 'hone:cloud-status', status),
 });
-
-function hasSyncableStateChanged(prev: PersistedState, next: PersistedState): boolean {
-  return (
-    JSON.stringify(prev.records) !== JSON.stringify(next.records) ||
-    JSON.stringify(prev.reports) !== JSON.stringify(next.reports) ||
-    JSON.stringify(prev.expressions || []) !== JSON.stringify(next.expressions || []) ||
-    JSON.stringify(prev.syncTombstones || {}) !== JSON.stringify(next.syncTombstones || {})
-  );
-}
 
 async function executeWithProviderFallback<T>(
   state: PersistedState,
   task: TaskType,
-  runner: (candidate: ProviderCandidate) => Promise<T>
+  runner: (candidate: FallbackCandidate) => Promise<T>,
+  signal?: AbortSignal
 ): Promise<T> {
   const candidates = buildProviderCandidates(state, task);
   if (state.settings.demoMode || candidates.length === 0) {
@@ -651,12 +693,10 @@ async function executeWithProviderFallback<T>(
   for (const candidate of candidates) {
     try {
       const result = await runner(candidate);
-      if (candidate.provider.connectionStatus !== 'ok') {
-        updateProviderConnectionStatus(candidate.provider.id, 'ok');
-        notifyStateChanged();
-      }
+      setProviderStatus(candidate.provider.id, 'ok');
       return result;
     } catch (err) {
+      if (signal?.aborted) throw err;
       const message = err instanceof Error ? err.message : String(err);
       const providerName = getLocalizedProviderName(
         locale,
@@ -664,8 +704,7 @@ async function executeWithProviderFallback<T>(
         candidate.provider.name
       );
       errors.push(`${providerName}: ${message}`);
-      updateProviderConnectionStatus(candidate.provider.id, 'error', message);
-      notifyStateChanged();
+      setProviderStatus(candidate.provider.id, 'error', message);
     }
   }
 
@@ -676,21 +715,84 @@ async function executeWithProviderFallback<T>(
   );
 }
 
-function registerIpc() {
-  handleTrustedIpc('hone:get-state', () => loadState());
+type PolishPayload = Parameters<HoneDesktopApi['polish']>[0];
+type QuickReplyPayload = Parameters<HoneDesktopApi['quickReply']>[0];
+type ExplainPayload = Parameters<HoneDesktopApi['explain']>[0];
+type TextPayload = Parameters<HoneDesktopApi['translate']>[0];
 
-  handleTrustedIpc('hone:save-state', (_e, nextState: PersistedState) => {
-    const prevState = loadState();
-    saveState(nextState);
-    const saved = loadState();
-    applyNativeTheme(saved.settings.theme);
-    updateMacApplicationMenu(saved.settings.language);
-    registerShortcuts(saved);
-    notifyStateChanged();
-    if (hasSyncableStateChanged(prevState, saved)) {
-      cloudSyncService.scheduleAutoSync();
-    }
-    return saved;
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+type StreamEmitter = (chunk: DistributiveOmit<StreamChunkEvent, 'requestId'>) => void;
+
+const activeRequests = new Map<string, AbortController>();
+
+function createTaskContext(
+  { settings, glossary }: PersistedState,
+  { provider, apiKey, model, temperature }: FallbackCandidate,
+  signal?: AbortSignal
+) {
+  return {
+    provider,
+    apiKey,
+    model,
+    temperature,
+    signal,
+    glossary,
+    roleProfile: settings.roleProfile,
+    enableMasking: settings.enablePrivacyMasking,
+    demoMode: settings.demoMode,
+    locale: settings.language,
+  };
+}
+
+/** Runs one AI task with provider fallback, cancellation and optional streaming. */
+async function runTask<T>(
+  event: Electron.IpcMainInvokeEvent,
+  task: TaskType,
+  requestId: string | undefined,
+  run: (context: ReturnType<typeof createTaskContext>, emit?: StreamEmitter) => Promise<T>
+): Promise<T | null> {
+  const state = loadState();
+  const controller = new AbortController();
+  const emit: StreamEmitter | undefined = requestId
+    ? (chunk) => {
+        if (!event.sender.isDestroyed() && !controller.signal.aborted) {
+          event.sender.send('hone:stream-chunk', { requestId, ...chunk });
+        }
+      }
+    : undefined;
+  if (requestId) activeRequests.set(requestId, controller);
+  try {
+    return await executeWithProviderFallback(
+      state,
+      task,
+      (candidate) => run(createTaskContext(state, candidate, controller.signal), emit),
+      controller.signal
+    );
+  } catch (err) {
+    if (err instanceof RequestCancelledError) return null;
+    throw err;
+  } finally {
+    if (requestId) activeRequests.delete(requestId);
+  }
+}
+
+function registerIpc() {
+  handleTrustedIpc('hone:get-state', (event) => {
+    const state = loadState();
+    const isPopover = event.sender === popoverWindow?.webContents;
+    return isPopover ? { ...state, records: [], reports: [] } : state;
+  });
+
+  handleTrustedIpc('hone:update-config', (_e, patch: ConfigPatch) =>
+    commitState(applyConfigPatch(loadState(), patch))
+  );
+
+  handleTrustedIpc('hone:mutate-corpus', (_e, mutation: CorpusMutation) =>
+    commitState(applyCorpusMutation(loadState(), mutation))
+  );
+
+  handleTrustedIpc('hone:cancel-request', (_e, requestId: string) => {
+    activeRequests.get(requestId)?.abort();
   });
 
   handleTrustedIpc(
@@ -736,190 +838,64 @@ function registerIpc() {
     }
   );
 
-  handleTrustedIpc(
-    'hone:polish',
-    async (
-      event,
-      payload: {
-        text: string;
-        sourceApp: string;
-        tone?: ToneKey;
-        tweakInstruction?: string;
-        requestId?: string;
-      }
-    ) => {
-      const state = loadState();
-      const targetTone: ToneKey = payload.tone || 'natural';
-      return executeWithProviderFallback(state, 'polish_fast', (candidate) =>
-        runPolish({
-          text: payload.text,
-          sourceApp: payload.sourceApp,
-          tone: targetTone,
-          tweakInstruction: payload.tweakInstruction,
-          provider: candidate.provider,
-          apiKey: candidate.apiKey,
-          model: candidate.model,
-          temperature: candidate.temperature,
-          roleProfile: state.settings.roleProfile,
-          glossary: state.glossary,
-          enableMasking: state.settings.enablePrivacyMasking,
-          demoMode: state.settings.demoMode,
-          locale: state.settings.language,
-          onStream: payload.requestId
-            ? (text) => {
-                if (!event.sender.isDestroyed()) {
-                  event.sender.send('hone:stream-chunk', {
-                    requestId: payload.requestId,
-                    mode: 'polish',
-                    tone: targetTone,
-                    text,
-                  });
-                }
-              }
-            : undefined,
-        })
-      );
-    }
+  handleTrustedIpc('hone:polish', (event, payload: PolishPayload) => {
+    const tone: ToneKey = payload.tone || 'natural';
+    return runTask(event, 'polish_fast', payload.requestId, (context, emit) =>
+      runPolish({
+        ...context,
+        text: payload.text,
+        sourceApp: payload.sourceApp,
+        tone,
+        tweakInstruction: payload.tweakInstruction,
+        onStream: emit && ((text) => emit({ mode: 'polish', tone, text })),
+      })
+    );
+  });
+
+  handleTrustedIpc('hone:quick-reply', (event, payload: QuickReplyPayload) => {
+    const tone: ToneKey = payload.tone || 'natural';
+    return runTask(event, 'polish_fast', payload.requestId, (context, emit) =>
+      runQuickReply({
+        ...context,
+        receivedMessage: payload.receivedMessage,
+        replyIntent: payload.replyIntent,
+        sourceApp: payload.sourceApp,
+        tone,
+        tweakInstruction: payload.tweakInstruction,
+        onStream: emit && ((text) => emit({ mode: 'reply', tone, text })),
+      })
+    );
+  });
+
+  handleTrustedIpc('hone:explain', (event, payload: ExplainPayload) =>
+    runTask(event, 'polish_explain', undefined, (context) =>
+      runExplain({
+        ...context,
+        originalText: payload.originalText,
+        adoptedText: payload.adoptedText,
+        adoptedTone: payload.adoptedTone,
+      })
+    )
   );
 
-  handleTrustedIpc(
-    'hone:quick-reply',
-    async (
-      event,
-      payload: {
-        receivedMessage: string;
-        replyIntent: string;
-        sourceApp: string;
-        tone?: ToneKey;
-        tweakInstruction?: string;
-        requestId?: string;
-      }
-    ) => {
-      const state = loadState();
-      const targetTone: ToneKey = payload.tone || 'natural';
-      return executeWithProviderFallback(state, 'polish_fast', (candidate) =>
-        runQuickReply({
-          receivedMessage: payload.receivedMessage,
-          replyIntent: payload.replyIntent,
-          sourceApp: payload.sourceApp,
-          tone: targetTone,
-          tweakInstruction: payload.tweakInstruction,
-          provider: candidate.provider,
-          apiKey: candidate.apiKey,
-          model: candidate.model,
-          temperature: candidate.temperature,
-          roleProfile: state.settings.roleProfile,
-          glossary: state.glossary,
-          enableMasking: state.settings.enablePrivacyMasking,
-          demoMode: state.settings.demoMode,
-          locale: state.settings.language,
-          onStream: payload.requestId
-            ? (text) => {
-                if (!event.sender.isDestroyed()) {
-                  event.sender.send('hone:stream-chunk', {
-                    requestId: payload.requestId,
-                    mode: 'reply',
-                    tone: targetTone,
-                    text,
-                  });
-                }
-              }
-            : undefined,
-        })
-      );
-    }
+  handleTrustedIpc('hone:summarize', (event, payload: TextPayload) =>
+    runTask(event, 'summarize_translate', payload.requestId, (context, emit) =>
+      runSummarize({
+        ...context,
+        text: payload.text,
+        onStream: emit && ((partial) => emit({ mode: 'summarize', ...partial })),
+      })
+    )
   );
 
-  handleTrustedIpc(
-    'hone:explain',
-    async (
-      _e,
-      payload: { originalText: string; adoptedText: string; adoptedTone: ToneKey }
-    ) => {
-      const state = loadState();
-      return executeWithProviderFallback(state, 'polish_explain', (candidate) =>
-        runExplain({
-          originalText: payload.originalText,
-          adoptedText: payload.adoptedText,
-          adoptedTone: payload.adoptedTone,
-          provider: candidate.provider,
-          apiKey: candidate.apiKey,
-          model: candidate.model,
-          temperature: candidate.temperature,
-          roleProfile: state.settings.roleProfile,
-          enableMasking: state.settings.enablePrivacyMasking,
-          demoMode: state.settings.demoMode,
-          locale: state.settings.language,
-        })
-      );
-    }
-  );
-
-  handleTrustedIpc(
-    'hone:summarize',
-    async (event, payload: { text: string; requestId?: string }) => {
-      const state = loadState();
-      return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
-        runSummarize({
-          text: payload.text,
-          provider: candidate.provider,
-          apiKey: candidate.apiKey,
-          model: candidate.model,
-          temperature: candidate.temperature,
-          roleProfile: state.settings.roleProfile,
-          glossary: state.glossary,
-          enableMasking: state.settings.enablePrivacyMasking,
-          demoMode: state.settings.demoMode,
-          locale: state.settings.language,
-          onStream: payload.requestId
-            ? (partial) => {
-                if (!event.sender.isDestroyed()) {
-                  event.sender.send('hone:stream-chunk', {
-                    requestId: payload.requestId,
-                    mode: 'summarize',
-                    tldr: partial.tldr,
-                    keyPoints: partial.keyPoints,
-                    actionItems: partial.actionItems,
-                  });
-                }
-              }
-            : undefined,
-        })
-      );
-    }
-  );
-
-  handleTrustedIpc(
-    'hone:translate',
-    async (event, payload: { text: string; requestId?: string }) => {
-      const state = loadState();
-      return executeWithProviderFallback(state, 'summarize_translate', (candidate) =>
-        runTranslate({
-          text: payload.text,
-          provider: candidate.provider,
-          apiKey: candidate.apiKey,
-          model: candidate.model,
-          temperature: candidate.temperature,
-          roleProfile: state.settings.roleProfile,
-          glossary: state.glossary,
-          enableMasking: state.settings.enablePrivacyMasking,
-          demoMode: state.settings.demoMode,
-          locale: state.settings.language,
-          onStream: payload.requestId
-            ? (partial) => {
-                if (!event.sender.isDestroyed()) {
-                  event.sender.send('hone:stream-chunk', {
-                    requestId: payload.requestId,
-                    mode: 'translate',
-                    detectedDirection: partial.detectedDirection,
-                    translatedText: partial.translatedText,
-                  });
-                }
-              }
-            : undefined,
-        })
-      );
-    }
+  handleTrustedIpc('hone:translate', (event, payload: TextPayload) =>
+    runTask(event, 'summarize_translate', payload.requestId, (context, emit) =>
+      runTranslate({
+        ...context,
+        text: payload.text,
+        onStream: emit && ((partial) => emit({ mode: 'translate', ...partial })),
+      })
+    )
   );
 
   handleTrustedIpc('hone:generate-review', async (_e, options?: { scope?: ReviewScope }) => {
@@ -928,15 +904,8 @@ function registerIpc() {
     const scopedRecords = filterRecordsByReviewScope(state.records, scope, state.reports);
     const report = await executeWithProviderFallback(state, 'weekly_review', (candidate) =>
       runWeeklyReview({
+        ...createTaskContext(state, candidate),
         records: scopedRecords,
-        provider: candidate.provider,
-        apiKey: candidate.apiKey,
-        model: candidate.model,
-        temperature: candidate.temperature,
-        roleProfile: state.settings.roleProfile,
-        enableMasking: state.settings.enablePrivacyMasking,
-        demoMode: state.settings.demoMode,
-        locale: state.settings.language,
         scope,
       })
     );
@@ -945,31 +914,17 @@ function registerIpc() {
       latestState.expressions || [],
       report
     );
-    const nextState: PersistedState = {
+    commitState({
       ...latestState,
       reports: [report, ...latestState.reports],
       expressions: mergedExpressions,
-    };
-    saveState(nextState);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('hone:records-updated');
-    }
-    cloudSyncService.scheduleAutoSync();
+    });
     return report;
   });
 
   handleTrustedIpc('hone:save-record', (_e, record: PolishRecord) => {
     const state = loadState();
-    const nextState: PersistedState = {
-      ...state,
-      records: upsertCorpusRecord(state.records, record),
-    };
-    saveState(nextState);
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('hone:records-updated');
-    }
-    cloudSyncService.scheduleAutoSync();
-    return loadState();
+    commitState({ ...state, records: upsertCorpusRecord(state.records, record) });
   });
 
   handleTrustedIpc('hone:replace-text', async (_e, text: string) => {
@@ -1043,16 +998,7 @@ function registerIpc() {
     }
   );
 
-  handleTrustedIpc('hone:open-dashboard', (_e, tab?: string) => {
-    if (!mainWindow || mainWindow.isDestroyed()) {
-      mainWindow = createDashboardWindow();
-    }
-    mainWindow.show();
-    mainWindow.focus();
-    if (tab) {
-      mainWindow.webContents.send('hone:navigate-tab', tab);
-    }
-  });
+  handleTrustedIpc('hone:open-dashboard', (_e, tab?: string) => showDashboard(tab));
 
   handleTrustedIpc('hone:get-app-version', () => app.getVersion());
 
@@ -1067,11 +1013,7 @@ function registerIpc() {
         downloadUrl: payload.downloadUrl,
         assetName: payload.assetName,
         locale: loadState().settings.language,
-        onProgress: (progress) => {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('hone:update-progress', progress);
-          }
-        },
+        onProgress: (progress) => sendTo(mainWindow, 'hone:update-progress', progress),
         onRequestQuit: () => {
           isQuitting = true;
           app.quit();
@@ -1140,11 +1082,7 @@ if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.show();
-      mainWindow.focus();
-    }
+    showDashboard();
   });
 
   app.whenReady().then(() => {
@@ -1173,7 +1111,7 @@ if (!gotSingleInstanceLock) {
     if (process.platform === 'darwin') {
       updateMacApplicationMenu(initialState.settings.language);
     }
-    if (process.platform === 'darwin' && app.dock) {
+    if (isDev && process.platform === 'darwin' && app.dock) {
       const dockImg = nativeImage.createFromPath(getAppIconPath());
       if (!dockImg.isEmpty()) {
         app.dock.setIcon(dockImg);
@@ -1201,10 +1139,7 @@ if (!gotSingleInstanceLock) {
       }, 3000);
     });
 
-    app.on('activate', () => {
-      mainWindow?.show();
-      mainWindow?.focus();
-    });
+    app.on('activate', () => showDashboard());
   });
 }
 

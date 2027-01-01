@@ -13,14 +13,14 @@ import {
   RefreshCw,
   ShieldCheck,
   UserCheck,
-  X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { formatDateTimeLocalized } from '../i18n';
 import { useI18n } from '../i18n/I18nProvider';
 import { honeBridge } from '../services/bridge';
 import { SUPABASE_SCHEMA_SQL, isSyncableRecord } from '../utils/cloudSync';
 import type { CloudSyncStatus, PersistedState } from '../types';
+import { Modal } from './Modal';
 
 interface CloudSyncDialogProps {
   open: boolean;
@@ -42,7 +42,6 @@ export function CloudSyncDialog({
   onSynced,
 }: CloudSyncDialogProps) {
   const { locale, t } = useI18n();
-  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const [configExpanded, setConfigExpanded] = useState(!status.configured);
   const [projectUrlDraft, setProjectUrlDraft] = useState(status.projectUrl || '');
@@ -73,18 +72,6 @@ export function CloudSyncDialog({
     }
     setFeedback(null);
   }, [open, status.configured, status.projectUrl, status.user?.email]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -233,46 +220,20 @@ export function CloudSyncDialog({
     : 0;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-3 backdrop-blur-sm dark:bg-black/55 sm:p-6"
-      onClick={onClose}
+    <Modal
+      id="cloud-sync-dialog"
+      title={t('cloud.dialogTitle')}
+      icon={
+        status.signedIn ? (
+          <Cloud className="h-4 w-4 text-[#0071E3] dark:text-[#0A84FF]" />
+        ) : (
+          <CloudOff className="h-4 w-4 text-[#6E6E73] dark:text-[#A1A1AA]" />
+        )
+      }
+      closeLabel={t('cloud.closeAria')}
+      maxWidthClass="max-w-[600px]"
+      onClose={onClose}
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cloud-sync-dialog-title"
-        tabIndex={-1}
-        data-testid="cloud-sync-dialog"
-        className="flex max-h-[86vh] w-full max-w-[600px] flex-col overflow-hidden rounded-[22px] border border-black/[0.08] bg-[#FAF9F7]/96 shadow-[0_32px_80px_rgba(0,0,0,0.22)] backdrop-blur-2xl dark:border-white/[0.12] dark:bg-[#141416]/96 dark:shadow-[0_32px_80px_rgba(0,0,0,0.65)]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-black/[0.06] px-6 py-3.5 dark:border-white/[0.08]">
-          <div className="flex items-center gap-2">
-            {status.signedIn ? (
-              <Cloud className="h-4 w-4 text-[#0071E3] dark:text-[#0A84FF]" />
-            ) : (
-              <CloudOff className="h-4 w-4 text-[#6E6E73] dark:text-[#A1A1AA]" />
-            )}
-            <span
-              id="cloud-sync-dialog-title"
-              className="text-[15px] font-semibold tracking-[-0.015em] text-[#18181B] dark:text-[#F5F5F7]"
-            >
-              {t('cloud.dialogTitle')}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('cloud.closeAria')}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.05] text-[#52525B] transition hover:bg-black/[0.1] hover:text-[#18181B] dark:bg-white/[0.08] dark:text-[#A1A1AA] dark:hover:bg-white/[0.15] dark:hover:text-[#F5F5F7]"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
           <p className="text-[13px] leading-[1.6] text-[#6E6E73] dark:text-[#A1A1AA]">
             {t('cloud.subtitle')}
@@ -728,7 +689,6 @@ export function CloudSyncDialog({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

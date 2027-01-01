@@ -22,6 +22,7 @@ import type {
   TranslateResult,
   TranslationDirection,
 } from '../src/types';
+import { createLatestThrottle } from '../src/utils/latestThrottle';
 import { createPrivacyMasker, type PrivacyMasker } from './privacy';
 import {
   buildExplanationPrompts,
@@ -48,6 +49,7 @@ const DEFAULT_JSON_TIMEOUT_MS = 45_000;
 const DEFAULT_STREAM_TOTAL_TIMEOUT_MS = 120_000;
 const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 35_000;
 const DEFAULT_FETCH_MODELS_TIMEOUT_MS = 15_000;
+const STREAM_EMIT_INTERVAL_MS = 40;
 
 function maskGlossaryTerms(glossary: GlossaryTerm[], masker: PrivacyMasker): GlossaryTerm[] {
   return glossary.map((g) => ({
@@ -539,8 +541,15 @@ async function readSseStream(
   return fullText;
 }
 
+export class RequestCancelledError extends Error {
+  constructor() {
+    super('Request cancelled');
+    this.name = 'RequestCancelledError';
+  }
+}
+
 async function callProviderStream(
-  params: LlmCallParams & { onDelta: (delta: string) => void }
+  params: LlmCallParams & { signal?: AbortSignal; onText?: (accumulated: string) => void }
 ): Promise<StreamCallResult> {
   const {
     provider,
@@ -552,15 +561,19 @@ async function callProviderStream(
     maxTokens = 1600,
     timeoutMs = DEFAULT_STREAM_TOTAL_TIMEOUT_MS,
     locale = 'zh-CN',
-    onDelta,
+    signal,
+    onText,
   } = params;
   const startedAt = Date.now();
   let ttftMs = 0;
+  let accumulated = '';
+  const emitter = createLatestThrottle(STREAM_EMIT_INTERVAL_MS);
   const trackedOnDelta = (delta: string) => {
     if (!ttftMs && delta) {
       ttftMs = Math.max(1, Date.now() - startedAt);
     }
-    onDelta(delta);
+    accumulated += delta;
+    if (onText) emitter.schedule(() => onText(accumulated));
   };
   const baseUrl = provider.baseUrl.replace(/\/+$/, '');
   const headers: Record<string, string> = {
@@ -569,6 +582,9 @@ async function callProviderStream(
   };
   const controller = new AbortController();
   const totalTimer = setTimeout(() => controller.abort(), timeoutMs);
+  const abortFromCaller = () => controller.abort();
+  if (signal?.aborted) abortFromCaller();
+  signal?.addEventListener('abort', abortFromCaller, { once: true });
 
   try {
   if (provider.protocol === 'anthropic') {
@@ -605,6 +621,7 @@ async function callProviderStream(
       DEFAULT_STREAM_IDLE_TIMEOUT_MS,
       locale
     );
+    emitter.flush();
     const totalMs = Math.max(1, Date.now() - startedAt);
     return { text, ttftMs: ttftMs || totalMs, totalMs };
   }
@@ -641,6 +658,7 @@ async function callProviderStream(
       DEFAULT_STREAM_IDLE_TIMEOUT_MS,
       locale
     );
+    emitter.flush();
     const totalMs = Math.max(1, Date.now() - startedAt);
     return { text, ttftMs: ttftMs || totalMs, totalMs };
   }
@@ -693,9 +711,11 @@ async function callProviderStream(
     DEFAULT_STREAM_IDLE_TIMEOUT_MS,
     locale
   );
+  emitter.flush();
   const totalMs = Math.max(1, Date.now() - startedAt);
   return { text, ttftMs: ttftMs || totalMs, totalMs, sawReasoning, finishReason };
   } catch (err) {
+    if (signal?.aborted) throw new RequestCancelledError();
     const isIdleTimeout =
       err instanceof Error &&
       err.message ===
@@ -710,6 +730,8 @@ async function callProviderStream(
     throw err;
   } finally {
     clearTimeout(totalTimer);
+    emitter.cancel();
+    signal?.removeEventListener('abort', abortFromCaller);
   }
 }
 
@@ -717,17 +739,21 @@ async function simulateStream(
   fullText: string,
   onPartial: (partial: string) => void,
   chunkSize = 10,
-  delayMs = 16
+  delayMs = 16,
+  signal?: AbortSignal
 ): Promise<void> {
-  if (!fullText) return;
-  let cursor = 0;
-  while (cursor < fullText.length) {
-    cursor = Math.min(fullText.length, cursor + chunkSize);
-    onPartial(fullText.slice(0, cursor));
-    if (cursor < fullText.length) {
-      await new Promise((r) => setTimeout(r, delayMs));
+  const emitter = createLatestThrottle(STREAM_EMIT_INTERVAL_MS);
+  for (let cursor = 0; cursor < fullText.length; ) {
+    if (signal?.aborted) {
+      emitter.cancel();
+      throw new RequestCancelledError();
     }
+    cursor = Math.min(fullText.length, cursor + chunkSize);
+    const end = cursor;
+    emitter.schedule(() => onPartial(fullText.slice(0, end)));
+    if (cursor < fullText.length) await new Promise((r) => setTimeout(r, delayMs));
   }
+  emitter.flush();
 }
 
 export function inferRecommendedTone(sourceApp: string): ToneKey {
@@ -1199,6 +1225,7 @@ export async function runPolish(params: {
   enableMasking: boolean;
   demoMode: boolean;
   locale?: AppLocale;
+  signal?: AbortSignal;
   onStream?: (text: string) => void;
 }): Promise<PolishResult> {
   const targetTone: ToneKey = params.tone || 'natural';
@@ -1212,7 +1239,7 @@ export async function runPolish(params: {
       locale
     );
     if (params.onStream && demo.variants[0]?.text) {
-      await simulateStream(demo.variants[0].text, params.onStream, 8, 14);
+      await simulateStream(demo.variants[0].text, params.onStream, 8, 14, params.signal);
     } else {
       await new Promise((r) => setTimeout(r, 260));
     }
@@ -1234,7 +1261,6 @@ export async function runPolish(params: {
     locale,
   });
 
-  let accumulated = '';
   const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
@@ -1244,8 +1270,8 @@ export async function runPolish(params: {
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(maskedText, 2048, 8192),
     locale,
-    onDelta: (delta) => {
-      accumulated += delta;
+    signal: params.signal,
+    onText: (accumulated) => {
       if (params.onStream) {
         const visible = extractVisibleBeforeMeta(accumulated);
         if (visible && !visible.trimStart().startsWith('{') && !visible.trimStart().startsWith('```')) {
@@ -1291,6 +1317,7 @@ export async function runQuickReply(params: {
   enableMasking: boolean;
   demoMode: boolean;
   locale?: AppLocale;
+  signal?: AbortSignal;
   onStream?: (text: string) => void;
 }): Promise<QuickReplyResult> {
   const targetTone: ToneKey = params.tone || inferRecommendedTone(params.sourceApp);
@@ -1305,7 +1332,7 @@ export async function runQuickReply(params: {
       locale
     );
     if (params.onStream && demo.variants[0]?.text) {
-      await simulateStream(demo.variants[0].text, params.onStream, 10, 14);
+      await simulateStream(demo.variants[0].text, params.onStream, 10, 14, params.signal);
     } else {
       await new Promise((r) => setTimeout(r, 260));
     }
@@ -1330,7 +1357,6 @@ export async function runQuickReply(params: {
     locale,
   });
 
-  let accumulated = '';
   const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
@@ -1340,8 +1366,8 @@ export async function runQuickReply(params: {
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(`${maskedMessage}\n${maskedIntent}`, 1536, 4096),
     locale,
-    onDelta: (delta) => {
-      accumulated += delta;
+    signal: params.signal,
+    onText: (accumulated) => {
       if (params.onStream) {
         const visible = extractVisibleBeforeMeta(accumulated);
         if (visible && !visible.trimStart().startsWith('{') && !visible.trimStart().startsWith('```')) {
@@ -1458,6 +1484,7 @@ export async function runSummarize(params: {
   enableMasking: boolean;
   demoMode: boolean;
   locale?: AppLocale;
+  signal?: AbortSignal;
   onStream?: (partial: { tldr: string; keyPoints: string[]; actionItems: string[] }) => void;
 }): Promise<SummarizeResult> {
   const locale = normalizeLocale(params.locale);
@@ -1468,7 +1495,8 @@ export async function runSummarize(params: {
         demo.tldr,
         (partialTldr) => params.onStream?.({ tldr: partialTldr, keyPoints: [], actionItems: [] }),
         12,
-        14
+        14,
+        params.signal
       );
       params.onStream({ tldr: demo.tldr, keyPoints: demo.keyPoints, actionItems: [] });
       await new Promise((r) => setTimeout(r, 90));
@@ -1494,7 +1522,6 @@ export async function runSummarize(params: {
     locale,
   });
 
-  let accumulated = '';
   const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
@@ -1504,8 +1531,8 @@ export async function runSummarize(params: {
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(maskedText, 2048, 4096),
     locale,
-    onDelta: (delta) => {
-      accumulated += delta;
+    signal: params.signal,
+    onText: (accumulated) => {
       if (params.onStream) {
         const parsed = parseSummarizeStreamSections(accumulated);
         params.onStream({
@@ -1546,6 +1573,7 @@ export async function runTranslate(params: {
   enableMasking: boolean;
   demoMode: boolean;
   locale?: AppLocale;
+  signal?: AbortSignal;
   onStream?: (partial: { detectedDirection: TranslationDirection; translatedText: string }) => void;
 }): Promise<TranslateResult> {
   const locale = normalizeLocale(params.locale);
@@ -1562,7 +1590,8 @@ export async function runTranslate(params: {
             translatedText: partialText,
           }),
         18,
-        14
+        14,
+        params.signal
       );
     } else {
       await new Promise((r) => setTimeout(r, 300));
@@ -1581,7 +1610,6 @@ export async function runTranslate(params: {
     direction,
   });
 
-  let accumulated = '';
   const streamResult = await callProviderStream({
     provider: params.provider,
     apiKey: params.apiKey,
@@ -1591,8 +1619,8 @@ export async function runTranslate(params: {
     temperature: params.temperature,
     maxTokens: estimateDynamicMaxTokens(maskedText, 3072, 8192),
     locale,
-    onDelta: (delta) => {
-      accumulated += delta;
+    signal: params.signal,
+    onText: (accumulated) => {
       if (params.onStream) {
         const parsed = parseTranslateStreamText(accumulated, direction);
         if (parsed.translatedText) {

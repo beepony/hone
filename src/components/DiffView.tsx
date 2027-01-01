@@ -1,4 +1,5 @@
 import { diffArrays, diffWords } from 'diff';
+import { memo } from 'react';
 
 interface DiffViewProps {
   original: string;
@@ -14,26 +15,10 @@ export interface DiffPart {
   removed?: boolean;
 }
 
+const wordSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+
 function tokenizeMultilingual(text: string): string[] {
-  const SegmenterCtor = (
-    Intl as unknown as {
-      Segmenter?: new (
-        locales?: string | string[],
-        options?: { granularity?: 'grapheme' | 'word' | 'sentence' }
-      ) => { segment: (input: string) => Iterable<{ segment: string }> };
-    }
-  ).Segmenter;
-
-  if (SegmenterCtor) {
-    const segmenter = new SegmenterCtor(undefined, { granularity: 'word' });
-    return Array.from(segmenter.segment(text), (item) => item.segment);
-  }
-
-  return (
-    text.match(
-      /[\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]|[A-Za-z0-9_'-]+|\s+|[^\sA-Za-z0-9_'-]/g
-    ) ?? [text]
-  );
+  return Array.from(wordSegmenter.segment(text), (item) => item.segment);
 }
 
 export function computeTextDiff(original: string, revised: string): DiffPart[] {
@@ -54,7 +39,7 @@ export function computeTextDiff(original: string, revised: string): DiffPart[] {
   }));
 }
 
-export function DiffView({ original, revised, className = '' }: DiffViewProps) {
+export const DiffView = memo(function DiffView({ original, revised, className = '' }: DiffViewProps) {
   if (!revised.trim()) {
     return (
       <p className={`text-[16px] leading-[1.72] text-[#18181B] dark:text-[#F4F4F5] ${className}`}>
@@ -91,4 +76,4 @@ export function DiffView({ original, revised, className = '' }: DiffViewProps) {
       })}
     </p>
   );
-}
+});

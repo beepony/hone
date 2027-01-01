@@ -67,7 +67,7 @@ export function CapsuleBar({
   return (
     <div className="flex flex-col items-center">
       {/* Minimalist Frosted Capsule Pill */}
-      <div className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white/95 px-1.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] backdrop-blur-xl dark:border-white/[0.12] dark:bg-[#1E1E22]/95 dark:shadow-[0_12px_32px_rgba(0,0,0,0.55),0_2px_8px_rgba(0,0,0,0.35)]">
+      <div className="inline-flex items-center gap-0.5 rounded-full border border-black/[0.08] bg-white px-1.5 py-1.5 shadow-[0_10px_28px_rgba(0,0,0,0.14),0_2px_6px_rgba(0,0,0,0.06)] dark:border-white/[0.12] dark:bg-[#1E1E22] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55),0_2px_8px_rgba(0,0,0,0.35)]">
         <div
           onMouseEnter={() => setOpen(true)}
           className={`inline-flex items-center rounded-full transition-all ${

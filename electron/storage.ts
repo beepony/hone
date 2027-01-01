@@ -11,7 +11,7 @@ import {
   stripLegacyDefaultGlossary,
 } from '../src/constants/presets';
 import { createEmptyTombstones, normalizeTombstones } from '../src/utils/cloudSync';
-import type { PersistedState } from '../src/types';
+import type { PersistedState, ProviderConfig } from '../src/types';
 import type { StoredCloudSyncData } from './supabaseSync';
 
 interface StoredSecretEntry {
@@ -24,7 +24,8 @@ interface StoredSecrets {
   [providerId: string]: StoredSecretEntry;
 }
 
-const decryptedKeyCache = new Map<string, string>();
+let cachedSecrets: StoredSecrets | null = null;
+let cachedState: PersistedState | null = null;
 
 function formatApiKeyHint(key: string): string | undefined {
   if (!key) return undefined;
@@ -48,7 +49,7 @@ function writeJsonAtomic(filePath: string, data: unknown): void {
   fs.mkdirSync(dir, { recursive: true });
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   try {
-    fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), {
+    fs.writeFileSync(tmpPath, JSON.stringify(data), {
       encoding: 'utf-8',
       mode: 0o600,
     });
@@ -162,76 +163,86 @@ export function writeCloudAuthStore(data: StoredCloudSyncData): void {
 }
 
 function readSecrets(): StoredSecrets {
+  if (cachedSecrets) return cachedSecrets;
   const file = getSecretsPath();
-  if (!fs.existsSync(file)) return {};
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf-8')) as StoredSecrets;
+    cachedSecrets = fs.existsSync(file)
+      ? (JSON.parse(fs.readFileSync(file, 'utf-8')) as StoredSecrets)
+      : {};
   } catch {
-    return {};
+    preserveUnreadableFile(file);
+    cachedSecrets = {};
+  }
+  return cachedSecrets;
+}
+
+/** Keeps a copy of a damaged file so the next save cannot silently destroy user data. */
+function preserveUnreadableFile(file: string): void {
+  try {
+    const backup = `${file}.corrupt-${Date.now()}`;
+    fs.copyFileSync(file, backup);
+    fs.chmodSync(backup, 0o600);
+  } catch {
+    // best-effort backup
   }
 }
 
-function writeSecrets(secrets: StoredSecrets): void {
-  const file = getSecretsPath();
-  writeJsonAtomic(file, secrets);
-}
-
-export function getProviderApiKey(providerId: string): string {
-  if (decryptedKeyCache.has(providerId)) {
-    return decryptedKeyCache.get(providerId) || '';
-  }
-  const secrets = readSecrets();
-  const entry = secrets[providerId];
-  if (!entry) return '';
-  if (entry.encrypted) {
-    // Legacy OS-keychain entries are ignored to avoid triggering macOS Keychain prompts.
-    return '';
-  }
-  const plain = entry.value || '';
-  decryptedKeyCache.set(providerId, plain);
-  return plain;
-}
-
-function hasReadableSecret(entry?: StoredSecretEntry): boolean {
+/** Legacy OS-keychain entries are ignored to avoid triggering macOS Keychain prompts. */
+function hasReadableSecret(entry?: StoredSecretEntry): entry is StoredSecretEntry {
   return Boolean(entry?.value && !entry.encrypted);
 }
 
-export function getProviderApiKeyHint(providerId: string): string | undefined {
-  const secrets = readSecrets();
-  const entry = secrets[providerId];
-  if (!hasReadableSecret(entry)) return undefined;
-  if (entry.hint) return entry.hint;
-  return formatApiKeyHint(entry.value);
+export function getProviderApiKey(providerId: string): string {
+  const entry = readSecrets()[providerId];
+  return hasReadableSecret(entry) ? entry.value : '';
 }
 
 export function setProviderApiKey(providerId: string, apiKey: string): void {
-  const secrets = readSecrets();
+  const secrets = { ...readSecrets() };
   const trimmed = apiKey.trim();
-  if (!trimmed) {
+  if (trimmed) {
+    secrets[providerId] = { encrypted: false, value: trimmed, hint: formatApiKeyHint(trimmed) };
+  } else {
     delete secrets[providerId];
-    decryptedKeyCache.delete(providerId);
-    writeSecrets(secrets);
-    return;
   }
-  secrets[providerId] = {
-    encrypted: false,
-    value: trimmed,
-    hint: formatApiKeyHint(trimmed),
-  };
-  decryptedKeyCache.set(providerId, trimmed);
-  writeSecrets(secrets);
+  writeJsonAtomic(getSecretsPath(), secrets);
+  cachedSecrets = secrets;
+  if (cachedState) {
+    cachedState = { ...cachedState, providers: withKeyStatus(cachedState.providers) };
+  }
 }
 
-export function loadState(): PersistedState {
-  const file = getDataPath();
+function withKeyStatus(providers: ProviderConfig[]): ProviderConfig[] {
   const secrets = readSecrets();
+  return providers.map((provider) => {
+    const entry = secrets[provider.id];
+    const readable = hasReadableSecret(entry);
+    return {
+      ...provider,
+      apiKey: undefined,
+      hasApiKey: readable,
+      apiKeyHint: readable ? entry.hint || formatApiKeyHint(entry.value) : undefined,
+    };
+  });
+}
 
-  const defaultState: PersistedState = {
-    providers: DEFAULT_PROVIDERS.map((p) => ({
-      ...p,
-      hasApiKey: hasReadableSecret(secrets[p.id]),
-      apiKeyHint: hasReadableSecret(secrets[p.id]) ? getProviderApiKeyHint(p.id) : undefined,
-    })),
+function upgradeLegacyModels(provider: ProviderConfig): ProviderConfig {
+  const isLegacyDeepSeek =
+    provider.id === 'deepseek' &&
+    provider.models.length === 2 &&
+    provider.models.includes('deepseek-chat') &&
+    provider.models.includes('deepseek-reasoner');
+  return isLegacyDeepSeek
+    ? {
+        ...provider,
+        models: ['deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'],
+      }
+    : provider;
+}
+
+function createDefaultState(): PersistedState {
+  return {
+    providers: withKeyStatus(DEFAULT_PROVIDERS),
     routes: DEFAULT_ROUTES,
     glossary: DEFAULT_GLOSSARY,
     records: SEED_RECORDS,
@@ -240,96 +251,74 @@ export function loadState(): PersistedState {
     syncTombstones: createEmptyTombstones(),
     settings: DEFAULT_SETTINGS,
   };
+}
 
-  if (!fs.existsSync(file)) {
-    saveState(defaultState);
-    return defaultState;
-  }
+function readStateFromDisk(): { state: PersistedState; needsSave: boolean } {
+  const file = getDataPath();
+  if (!fs.existsSync(file)) return { state: createDefaultState(), needsSave: true };
 
   try {
     const parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<PersistedState>;
-    const { providers: combinedProviders, added: addedBuiltInProviders } =
-      mergeBuiltInProviders(parsed.providers);
-    const mergedProviders = combinedProviders.map((p) => {
-      let models = p.models;
-      if (
-        p.id === 'deepseek' &&
-        models.length === 2 &&
-        models.includes('deepseek-chat') &&
-        models.includes('deepseek-reasoner')
-      ) {
-        models = ['deepseek-v4-flash', 'deepseek-v4-pro', 'deepseek-chat', 'deepseek-reasoner'];
-      }
-      return {
-        ...p,
-        models,
-        apiKey: undefined,
-        hasApiKey: hasReadableSecret(secrets[p.id]),
-        apiKeyHint: hasReadableSecret(secrets[p.id]) ? getProviderApiKeyHint(p.id) : undefined,
-      };
-    });
+    const { providers, added } = mergeBuiltInProviders(parsed.providers);
     const needsPrivacyDefaultMigration = !parsed.settings?.privacyMaskingDefaultMigrated;
     const needsLegacyGlossaryCleanup = !parsed.settings?.legacyDefaultGlossaryCleaned;
-    const mergedSettings = {
-      ...DEFAULT_SETTINGS,
-      ...(parsed.settings || {}),
-      ...(needsPrivacyDefaultMigration
-        ? { enablePrivacyMasking: false, privacyMaskingDefaultMigrated: true }
-        : {}),
-      ...(needsLegacyGlossaryCleanup ? { legacyDefaultGlossaryCleaned: true } : {}),
+    return {
+      needsSave: Boolean(needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || added),
+      state: {
+        providers: withKeyStatus(providers.map(upgradeLegacyModels)),
+        routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
+        providerPriority: Array.isArray(parsed.providerPriority)
+          ? parsed.providerPriority.filter((id): id is string => typeof id === 'string')
+          : undefined,
+        glossary: needsLegacyGlossaryCleanup
+          ? stripLegacyDefaultGlossary(parsed.glossary)
+          : parsed.glossary || DEFAULT_GLOSSARY,
+        records: parsed.records || SEED_RECORDS,
+        reports: parsed.reports || [],
+        expressions: Array.isArray(parsed.expressions) ? parsed.expressions : [],
+        syncTombstones: normalizeTombstones(parsed.syncTombstones),
+        settings: {
+          ...DEFAULT_SETTINGS,
+          ...(parsed.settings || {}),
+          ...(needsPrivacyDefaultMigration
+            ? { enablePrivacyMasking: false, privacyMaskingDefaultMigrated: true }
+            : {}),
+          ...(needsLegacyGlossaryCleanup ? { legacyDefaultGlossaryCleaned: true } : {}),
+        },
+      },
     };
-    const migratedGlossary = needsLegacyGlossaryCleanup
-      ? stripLegacyDefaultGlossary(parsed.glossary)
-      : parsed.glossary || DEFAULT_GLOSSARY;
-    const loadedState: PersistedState = {
-      providers: mergedProviders,
-      routes: { ...DEFAULT_ROUTES, ...(parsed.routes || {}) },
-      providerPriority: Array.isArray(parsed.providerPriority)
-        ? parsed.providerPriority.filter((id): id is string => typeof id === 'string')
-        : undefined,
-      glossary: migratedGlossary,
-      records: parsed.records || SEED_RECORDS,
-      reports: parsed.reports || [],
-      expressions: Array.isArray(parsed.expressions) ? parsed.expressions : [],
-      syncTombstones: normalizeTombstones(parsed.syncTombstones),
-      settings: mergedSettings,
-    };
-    if (needsPrivacyDefaultMigration || needsLegacyGlossaryCleanup || addedBuiltInProviders) {
-      saveState(loadedState);
-    }
-    return loadedState;
   } catch {
-    return defaultState;
+    preserveUnreadableFile(file);
+    return { state: createDefaultState(), needsSave: false };
   }
 }
 
-export function saveState(state: PersistedState): void {
-  const file = getDataPath();
-  const sanitized: PersistedState = {
-    ...state,
-    providers: state.providers.map((p) => ({ ...p, apiKey: undefined, apiKeyHint: undefined })),
-  };
-  writeJsonAtomic(file, sanitized);
+/**
+ * The main process owns the state file, so it is read once and then served from memory.
+ * Treat the returned object as immutable and persist changes through `saveState`.
+ */
+export function loadState(): PersistedState {
+  if (!cachedState) {
+    const { state, needsSave } = readStateFromDisk();
+    if (needsSave) saveState(state);
+    cachedState = state;
+  }
+  return cachedState;
 }
 
-export function updateProviderConnectionStatus(
-  providerId: string,
-  status: 'ok' | 'error' | 'untested',
-  lastTestError?: string
-): PersistedState {
-  const state = loadState();
-  const nextState: PersistedState = {
+/** Writes synchronously (durable before the IPC reply) and only then updates the cache. */
+export function saveState(state: PersistedState): PersistedState {
+  writeJsonAtomic(getDataPath(), {
     ...state,
-    providers: state.providers.map((p) =>
-      p.id === providerId
-        ? {
-            ...p,
-            connectionStatus: status,
-            lastTestError: status === 'error' ? lastTestError : undefined,
-          }
-        : p
-    ),
-  };
-  saveState(nextState);
-  return nextState;
+    providers: state.providers.map((provider) => ({
+      ...provider,
+      apiKey: undefined,
+      apiKeyHint: undefined,
+    })),
+  });
+  cachedState =
+    state.providers === cachedState?.providers
+      ? state
+      : { ...state, providers: withKeyStatus(state.providers) };
+  return cachedState;
 }

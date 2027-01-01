@@ -1580,7 +1580,7 @@ export function SettingsView({
             key={savedNotice.id}
             role="status"
             aria-live="polite"
-            className={`settings-toast-in inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.18)] backdrop-blur-xl ${
+            className={`settings-toast-in inline-flex max-w-full items-center gap-2 rounded-full px-4 py-2 text-[13px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.18)] ${
               savedNotice.tone === 'warning'
                 ? 'bg-amber-600/95 text-white ring-1 ring-amber-400/40'
                 : 'bg-[#18181B]/92 text-white ring-1 ring-white/15 dark:bg-[#2C2C32]/95 dark:ring-white/20'

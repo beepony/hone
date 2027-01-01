@@ -1,6 +1,6 @@
 {
   "name": "hone",
-  "version": "0.4.14",
+  "version": "0.5.0",
   "description": "Hone your English, one sentence at a time. Polish, translate and summarize anywhere on macOS and Windows.",
   "author": "Hone",
   "main": "dist-electron/main.cjs",
@@ -9,7 +9,7 @@
     "dev:vite": "vite --port 5173",
     "dev:electron": "wait-on http://localhost:5173 && npm run build:electron && electron .",
     "dev:web": "vite --port 5173",
-    "build:electron": "esbuild electron/main.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/main.cjs && esbuild electron/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist-electron/preload.cjs",
+    "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --minify --platform=node --format=cjs --external:electron --outdir=dist-electron --out-extension:.js=.cjs",
     "build": "vite build && npm run build:electron",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
@@ -86,13 +86,6 @@
       "include": "build/installer.nsh"
     }
   },
-  "dependencies": {
-    "diff": "^7.0.0",
-    "lucide-react": "^0.475.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "zustand": "^5.0.3"
-  },
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
     "@tailwindcss/vite": "^4.0.9",
@@ -105,10 +98,14 @@
     "@types/react-dom": "^19.0.4",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
+    "diff": "^7.0.0",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.25.0",
     "jsdom": "^31.0.1",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "tailwindcss": "^4.0.9",
     "typescript": "^5.7.3",
     "vite": "^6.1.1",

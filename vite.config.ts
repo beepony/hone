@@ -7,6 +7,7 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'dist',
+    target: 'chrome140',
   },
   server: {
     port: 5173,

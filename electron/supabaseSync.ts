@@ -58,7 +58,6 @@ export interface CloudSyncStoreAdapter {
 export interface CloudStateAdapter {
   loadState: () => PersistedState;
   saveState: (state: PersistedState) => void;
-  notifyRecordsUpdated?: () => void;
 }
 
 export interface SupabaseSyncServiceOptions {
@@ -869,7 +868,6 @@ export class SupabaseSyncService {
         syncTombstones: finalMerged.tombstones,
       };
       this.stateAdapter.saveState(nextLocalState);
-      this.stateAdapter.notifyRecordsUpdated?.();
       if (
         finalMerged.pushRecords.length > 0 ||
         finalMerged.pushReports.length > 0 ||

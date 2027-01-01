@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { ConfigPatch, CorpusMutation, StateChange } from '../src/utils/stateSync';
 import type {
   CapturePayload,
   CloudAuthActionResult,
@@ -24,7 +25,9 @@ import type {
 export interface HoneDesktopApi {
   isDesktop: boolean;
   getState: () => Promise<PersistedState>;
-  saveState: (state: PersistedState) => Promise<PersistedState>;
+  mutateCorpus: (mutation: CorpusMutation) => Promise<void>;
+  updateConfig: (patch: ConfigPatch) => Promise<void>;
+  cancelRequest: (requestId: string) => Promise<void>;
   setProviderApiKey: (providerId: string, apiKey: string) => Promise<{ ok: boolean }>;
   testProvider: (provider: ProviderConfig, model: string, tempApiKey?: string) => Promise<{ ok: boolean; latencyMs: number; message: string }>;
   fetchModels: (provider: ProviderConfig, tempApiKey?: string) => Promise<{ ok: boolean; models: string[]; message: string }>;
@@ -34,7 +37,7 @@ export interface HoneDesktopApi {
   summarize: (payload: { text: string; requestId?: string }) => Promise<SummarizeResult>;
   translate: (payload: { text: string; requestId?: string }) => Promise<TranslateResult>;
   generateReview: (options?: { scope?: ReviewScope }) => Promise<ReviewReport>;
-  saveRecord: (record: PolishRecord) => Promise<PersistedState>;
+  saveRecord: (record: PolishRecord) => Promise<void>;
   replaceText: (text: string) => Promise<{ replaced: boolean; fallbackCopied: boolean }>;
   copyText: (text: string) => Promise<{ ok: boolean }>;
   readClipboard: () => Promise<string>;
@@ -62,15 +65,23 @@ export interface HoneDesktopApi {
   onPopoverSnapshot: (cb: (snapshot: PopoverWorkspaceSnapshot) => void) => () => void;
   onNavigateTab: (cb: (tab: string) => void) => () => void;
   onUpdateProgress: (cb: (progress: UpdateProgress) => void) => () => void;
-  onRecordsUpdated: (cb: () => void) => () => void;
+  onStateChange: (cb: (change: StateChange) => void) => () => void;
   onStreamChunk: (cb: (chunk: StreamChunkEvent) => void) => () => void;
   onCloudStatus: (cb: (status: CloudSyncStatus) => void) => () => void;
+}
+
+function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
+  const handler = (_event: Electron.IpcRendererEvent, payload: T) => cb(payload);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
 }
 
 const api: HoneDesktopApi = {
   isDesktop: true,
   getState: () => ipcRenderer.invoke('hone:get-state'),
-  saveState: (state) => ipcRenderer.invoke('hone:save-state', state),
+  mutateCorpus: (mutation) => ipcRenderer.invoke('hone:mutate-corpus', mutation),
+  updateConfig: (patch) => ipcRenderer.invoke('hone:update-config', patch),
+  cancelRequest: (requestId) => ipcRenderer.invoke('hone:cancel-request', requestId),
   setProviderApiKey: (providerId, apiKey) =>
     ipcRenderer.invoke('hone:set-api-key', { providerId, apiKey }),
   testProvider: (provider, model, tempApiKey) =>
@@ -109,42 +120,13 @@ const api: HoneDesktopApi = {
   cloudSignOut: () => ipcRenderer.invoke('hone:cloud-signout'),
   cloudSetAutoSync: (enabled) => ipcRenderer.invoke('hone:cloud-set-autosync', enabled),
   cloudSyncNow: () => ipcRenderer.invoke('hone:cloud-sync-now'),
-  onCapturedText: (cb) => {
-    const handler = (_event: Electron.IpcRendererEvent, payload: CapturePayload) => cb(payload);
-    ipcRenderer.on('hone:captured', handler);
-    return () => ipcRenderer.removeListener('hone:captured', handler);
-  },
-  onPopoverSnapshot: (cb) => {
-    const handler = (_event: Electron.IpcRendererEvent, snapshot: PopoverWorkspaceSnapshot) =>
-      cb(snapshot);
-    ipcRenderer.on('hone:popover-snapshot', handler);
-    return () => ipcRenderer.removeListener('hone:popover-snapshot', handler);
-  },
-  onNavigateTab: (cb) => {
-    const handler = (_event: Electron.IpcRendererEvent, tab: string) => cb(tab);
-    ipcRenderer.on('hone:navigate-tab', handler);
-    return () => ipcRenderer.removeListener('hone:navigate-tab', handler);
-  },
-  onUpdateProgress: (cb) => {
-    const handler = (_event: Electron.IpcRendererEvent, progress: UpdateProgress) => cb(progress);
-    ipcRenderer.on('hone:update-progress', handler);
-    return () => ipcRenderer.removeListener('hone:update-progress', handler);
-  },
-  onRecordsUpdated: (cb) => {
-    const handler = () => cb();
-    ipcRenderer.on('hone:records-updated', handler);
-    return () => ipcRenderer.removeListener('hone:records-updated', handler);
-  },
-  onStreamChunk: (cb) => {
-    const handler = (_event: Electron.IpcRendererEvent, chunk: StreamChunkEvent) => cb(chunk);
-    ipcRenderer.on('hone:stream-chunk', handler);
-    return () => ipcRenderer.removeListener('hone:stream-chunk', handler);
-  },
-  onCloudStatus: (cb) => {
-    const handler = (_event: Electron.IpcRendererEvent, status: CloudSyncStatus) => cb(status);
-    ipcRenderer.on('hone:cloud-status', handler);
-    return () => ipcRenderer.removeListener('hone:cloud-status', handler);
-  },
+  onCapturedText: (cb) => subscribe('hone:captured', cb),
+  onPopoverSnapshot: (cb) => subscribe('hone:popover-snapshot', cb),
+  onNavigateTab: (cb) => subscribe('hone:navigate-tab', cb),
+  onUpdateProgress: (cb) => subscribe('hone:update-progress', cb),
+  onStateChange: (cb) => subscribe('hone:state-change', cb),
+  onStreamChunk: (cb) => subscribe('hone:stream-chunk', cb),
+  onCloudStatus: (cb) => subscribe('hone:cloud-status', cb),
 };
 
 contextBridge.exposeInMainWorld('honeApi', api);
