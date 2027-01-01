@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.5.2 (2027-01-01)
+
+**English**
+- **Website**: Removed the Privacy toggle from the demo to match the app, where text is saved to the corpus only when you choose to.
+- **Docs**: Corrected how API keys are stored. They stay on your machine in a file only your user account can read; they are not encrypted in the system keychain.
+
+**中文**
+- **官网**：移除演示中的「隐私」开关，与应用保持一致：只有主动点击才会加入语料库。
+- **文档**：更正 API Key 的存储说明。Key 保存在本机仅当前用户可读的文件中，并未使用系统钥匙串加密。
+
 ## v0.5.1 (2027-01-01)
 
 **English**

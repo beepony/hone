@@ -40,6 +40,21 @@ describe('Static Website (GitHub Pages)', () => {
     expect(js).toContain('Promise.all');
   });
 
+  it('describes manual corpus saving and local key storage as the app actually behaves', () => {
+    const readText = (file: string) => fs.readFileSync(path.resolve(process.cwd(), file), 'utf8');
+    const html = readText('website/index.html');
+    const siteSource = [html, readText('website/app.js'), readText('website/styles.css')].join('\n');
+
+    for (const removed of ['demoPrivacyBtn', 'privacyNoSave', 'privacy-chip', '单次隐私不记录']) {
+      expect(siteSource).not.toContain(removed);
+    }
+    expect(html).toContain('点击才加入语料库');
+    expect(html).toContain('Key 仅存本机');
+    expect(html).not.toContain('钥匙串');
+    expect(readText('README.md')).not.toContain('钥匙串');
+    expect(readText('README.en.md')).not.toMatch(/keychain/i);
+  });
+
   it('links to the GitHub Pages website in both Chinese and English READMEs', () => {
     const readmeZh = fs.readFileSync(path.resolve(process.cwd(), 'README.md'), 'utf8');
     const readmeEn = fs.readFileSync(path.resolve(process.cwd(), 'README.en.md'), 'utf8');

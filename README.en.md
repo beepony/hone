@@ -46,7 +46,7 @@ No API key configured yet? Hone launches in demo mode so you can try the workflo
 
 ## Privacy
 
-Your corpus and settings stay on your machine, and API keys are encrypted in the system keychain. Selected text is sent only to the model endpoint you configure. Sensitive-info masking is available in Settings.
+Your corpus and settings stay on your machine. API keys are stored locally in a file only your user account can read, without additional encryption. Selected text is sent only to the model endpoint you configure. Sensitive-info masking is available in Settings.
 
 ## Install
 

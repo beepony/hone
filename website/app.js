@@ -238,7 +238,6 @@
     tweak: null,
     showDiff: true,
     showExplainDetails: false,
-    privacyNoSave: false,
     savedKeys: new Set(),
     corpusFilter: "all",
     release: JSON.parse(JSON.stringify(RELEASE_FALLBACK)),
@@ -518,15 +517,10 @@
     const sc = SCENARIOS[state.scenario];
     const body = document.getElementById("demoBody");
     const sourceBadge = document.getElementById("demoSourceApp");
-    const privacyBtn = document.getElementById("demoPrivacyBtn");
     if (!body || !sc) return;
 
     if (sourceBadge) {
       sourceBadge.innerHTML = `<span class="source-dot"></span><span>${sc.sourceApp}</span>`;
-    }
-    if (privacyBtn) {
-      privacyBtn.classList.toggle("active", state.privacyNoSave);
-      privacyBtn.textContent = state.privacyNoSave ? "隐私 · 不记录" : "隐私";
     }
 
     document.querySelectorAll("[data-scenario]").forEach((btn) => {
@@ -734,10 +728,6 @@
     const saveBtn = document.getElementById("saveCorpusBtn");
     if (saveBtn) {
       saveBtn.addEventListener("click", () => {
-        if (state.privacyNoSave) {
-          showToast("已开启隐私模式，本次不写入语料库");
-          return;
-        }
         const saveKey = `${state.scenario}:${state.tone}:${state.tweak || "base"}`;
         state.savedKeys.add(saveKey);
         renderDemo();
@@ -835,15 +825,6 @@
         renderDemo();
       });
     });
-
-    const privacyBtn = document.getElementById("demoPrivacyBtn");
-    if (privacyBtn) {
-      privacyBtn.addEventListener("click", () => {
-        state.privacyNoSave = !state.privacyNoSave;
-        renderDemo();
-        showToast(state.privacyNoSave ? "隐私模式：本次不记录" : "已恢复语料记录");
-      });
-    }
 
     document.querySelectorAll("[data-download-trigger]").forEach((link) => {
       link.addEventListener("click", () => {
