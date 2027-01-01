@@ -30,11 +30,13 @@ import {
   filterRecordsByReviewScope,
   mergeExpressionsFromReport,
 } from '../src/utils/expressionBank';
+import { hasMeaningfulPopoverSnapshot } from '../src/utils/popoverSnapshot';
 import type {
   AppLocale,
   PersistedState,
   PolishRecord,
   PopoverMode,
+  PopoverWorkspaceSnapshot,
   ProviderConfig,
   ReviewScope,
   TaskType,
@@ -85,6 +87,7 @@ let popoverStage: 'capsule' | 'expanded' = 'capsule';
 let popoverJustShownAt = 0;
 let isReplacingText = false;
 let popoverContextMenuOpen = false;
+let latestPopoverSnapshot: PopoverWorkspaceSnapshot | null = null;
 
 function getWindowUrl(view: 'dashboard' | 'popover'): string {
   if (isDev) {
@@ -1007,6 +1010,16 @@ function registerIpc() {
   handleTrustedIpc('hone:hide-popover', () => {
     popoverWindow?.hide();
   });
+
+  handleTrustedIpc('hone:sync-popover-snapshot', (_e, snapshot: PopoverWorkspaceSnapshot) => {
+    if (!hasMeaningfulPopoverSnapshot(snapshot)) return;
+    latestPopoverSnapshot = snapshot;
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isLoading()) {
+      mainWindow.webContents.send('hone:popover-snapshot', snapshot);
+    }
+  });
+
+  handleTrustedIpc('hone:get-popover-snapshot', () => latestPopoverSnapshot);
 
   handleTrustedIpc(
     'hone:resize-popover',

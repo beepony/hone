@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.4.14 (2027-01-01)
+
+**English**
+- **Added**: Automatically sync the shortcut popover workspace snapshot (captured text, active mode, generated polish/reply/summarize/translate results, selected tone, and explanations) to the main app playground whenever the popover processes content or is dismissed via `Esc` / close / replace—so returning to the main app immediately displays the exact shortcut result without re-running the model.
+- **Improved**: Protected existing main-window drafts from being overwritten when a shortcut capture is empty, and automatically switched the main dashboard back to the Playground tab when a new shortcut snapshot arrives.
+- **Testing**: Added `tests/features/popover-to-dashboard-sync.test.tsx` and expanded `tests/regression/core-utils.test.ts` to verify `Esc` dismissal sync, multi-mode state handoff, empty-capture protection, late-mount hydration, and tab switching.
+
+**中文**
+- **新增**：快捷键浮窗处理内容或按 `Esc` / 关闭 / 替换退出时，自动将当前工作区快照（原文、模式、已生成的润色/快回/总结/翻译结果、当前语气及解析内容）同步至主应用工作台；切回主 App 后直接展示刚才快捷键处理的内容，无需重新请求模型。
+- **优化**：误触快捷键未捕获到文字时默认保护主窗口原有内容不被覆盖；当主窗口停留在其他页面时，收到新的快捷键同步内容会自动切回工作台。
+- **测试**：新增 `tests/features/popover-to-dashboard-sync.test.tsx` 并补充 `tests/regression/core-utils.test.ts`，覆盖按 `Esc` 取消同步、多模式结果接力、空捕获保护、主窗口后打开自动恢复以及标签页自动切换。
+
 ## v0.4.13 (2026-12-06)
 
 **English**

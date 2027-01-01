@@ -292,6 +292,22 @@ export interface CapturePayload {
   captureError?: 'accessibility' | 'empty';
 }
 
+export interface PopoverWorkspaceSnapshot {
+  mode: PopoverMode;
+  inputText: string;
+  sourceApp: string;
+  polishResult: PolishResult | null;
+  polishedSourceText: string;
+  selectedTone: ToneKey;
+  replyIntent: string;
+  replyResult: QuickReplyResult | null;
+  selectedReplyTone: ToneKey;
+  explanationMap: Partial<Record<ToneKey, ExplanationResult>>;
+  summarizeResult: SummarizeResult | null;
+  translateResult: TranslateResult | null;
+  capturedAt: number;
+}
+
 export interface UpdateCheckResult {
   currentVersion: string;
   latestVersion: string;

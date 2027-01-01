@@ -37,6 +37,7 @@ import { I18nProvider } from './i18n/I18nProvider';
 import { ThemeProvider, normalizeThemeMode } from './theme/ThemeProvider';
 import { honeBridge } from './services/bridge';
 import { isSyncableRecord, normalizeTombstones } from './utils/cloudSync';
+import { hasMeaningfulPopoverSnapshot } from './utils/popoverSnapshot';
 import {
   mergeExpressionsFromReport,
   normalizeExpressionKey,
@@ -164,11 +165,17 @@ export function App() {
     const unsubRecords = honeBridge.onRecordsUpdated(() => {
       void refreshState();
     });
+    const unsubPopoverSnapshot = honeBridge.onPopoverSnapshot((snapshot) => {
+      if (view === 'dashboard' && hasMeaningfulPopoverSnapshot(snapshot)) {
+        setActiveTab('playground');
+      }
+    });
     return () => {
       unsub();
       unsubRecords();
+      unsubPopoverSnapshot();
     };
-  }, [refreshState]);
+  }, [refreshState, view]);
 
   useEffect(() => {
     if (view !== 'dashboard') return;

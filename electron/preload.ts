@@ -8,6 +8,7 @@ import type {
   PersistedState,
   PolishRecord,
   PolishResult,
+  PopoverWorkspaceSnapshot,
   ProviderConfig,
   QuickReplyResult,
   ReviewReport,
@@ -40,6 +41,8 @@ export interface HoneDesktopApi {
   openAccessibilitySettings: () => Promise<{ ok: boolean }>;
   hidePopover: () => Promise<void>;
   resizePopover: (width: number, height: number) => Promise<void>;
+  syncPopoverSnapshot: (snapshot: PopoverWorkspaceSnapshot) => Promise<void>;
+  getPopoverSnapshot: () => Promise<PopoverWorkspaceSnapshot | null>;
   openDashboard: (tab?: string) => Promise<void>;
   getAppVersion: () => Promise<string>;
   checkForUpdates: () => Promise<UpdateCheckResult>;
@@ -56,6 +59,7 @@ export interface HoneDesktopApi {
   cloudSetAutoSync: (enabled: boolean) => Promise<CloudSyncStatus>;
   cloudSyncNow: () => Promise<CloudSyncRunResult>;
   onCapturedText: (cb: (payload: CapturePayload) => void) => () => void;
+  onPopoverSnapshot: (cb: (snapshot: PopoverWorkspaceSnapshot) => void) => () => void;
   onNavigateTab: (cb: (tab: string) => void) => () => void;
   onUpdateProgress: (cb: (progress: UpdateProgress) => void) => () => void;
   onRecordsUpdated: (cb: () => void) => () => void;
@@ -87,6 +91,9 @@ const api: HoneDesktopApi = {
   hidePopover: () => ipcRenderer.invoke('hone:hide-popover'),
   resizePopover: (width, height) =>
     ipcRenderer.invoke('hone:resize-popover', { width, height }),
+  syncPopoverSnapshot: (snapshot) =>
+    ipcRenderer.invoke('hone:sync-popover-snapshot', snapshot),
+  getPopoverSnapshot: () => ipcRenderer.invoke('hone:get-popover-snapshot'),
   openDashboard: (tab) => ipcRenderer.invoke('hone:open-dashboard', tab),
   getAppVersion: () => ipcRenderer.invoke('hone:get-app-version'),
   checkForUpdates: () => ipcRenderer.invoke('hone:check-updates'),
@@ -106,6 +113,12 @@ const api: HoneDesktopApi = {
     const handler = (_event: Electron.IpcRendererEvent, payload: CapturePayload) => cb(payload);
     ipcRenderer.on('hone:captured', handler);
     return () => ipcRenderer.removeListener('hone:captured', handler);
+  },
+  onPopoverSnapshot: (cb) => {
+    const handler = (_event: Electron.IpcRendererEvent, snapshot: PopoverWorkspaceSnapshot) =>
+      cb(snapshot);
+    ipcRenderer.on('hone:popover-snapshot', handler);
+    return () => ipcRenderer.removeListener('hone:popover-snapshot', handler);
   },
   onNavigateTab: (cb) => {
     const handler = (_event: Electron.IpcRendererEvent, tab: string) => cb(tab);

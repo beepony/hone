@@ -11,6 +11,7 @@ import {
 import { translate } from '../i18n';
 import { upsertCorpusRecord } from '../utils/records';
 import { createEmptyTombstones, normalizeTombstones } from '../utils/cloudSync';
+import { hasMeaningfulPopoverSnapshot } from '../utils/popoverSnapshot';
 import { SupabaseSyncService, type StoredCloudSyncData } from '../../electron/supabaseSync';
 import {
   filterRecordsByReviewScope,
@@ -23,6 +24,7 @@ import type {
   PersistedState,
   PolishRecord,
   PolishResult,
+  PopoverWorkspaceSnapshot,
   ProviderConfig,
   QuickReplyResult,
   ReviewReport,
@@ -47,6 +49,18 @@ const CLOUD_STORAGE_KEY = 'hone-cloud-sync-v1';
 const webStreamListeners = new Set<(chunk: StreamChunkEvent) => void>();
 const webRecordsListeners = new Set<() => void>();
 const webCloudStatusListeners = new Set<(status: CloudSyncStatus) => void>();
+const webPopoverSnapshotListeners = new Set<(snapshot: PopoverWorkspaceSnapshot) => void>();
+let webPopoverSnapshot: PopoverWorkspaceSnapshot | null = null;
+
+export function resetWebPopoverSnapshot() {
+  webPopoverSnapshot = null;
+}
+
+function emitWebPopoverSnapshot(snapshot: PopoverWorkspaceSnapshot) {
+  for (const listener of webPopoverSnapshotListeners) {
+    listener(snapshot);
+  }
+}
 
 function emitWebStreamChunk(chunk: StreamChunkEvent) {
   for (const listener of webStreamListeners) {
@@ -373,6 +387,14 @@ const webFallbackApi: HoneDesktopApi = {
   },
   async hidePopover() {},
   async resizePopover() {},
+  async syncPopoverSnapshot(snapshot: PopoverWorkspaceSnapshot) {
+    if (!hasMeaningfulPopoverSnapshot(snapshot)) return;
+    webPopoverSnapshot = snapshot;
+    emitWebPopoverSnapshot(snapshot);
+  },
+  async getPopoverSnapshot() {
+    return webPopoverSnapshot;
+  },
   async openDashboard() {},
   async getAppVersion() {
     return '0.1.8';
@@ -424,6 +446,12 @@ const webFallbackApi: HoneDesktopApi = {
   },
   onCapturedText(_cb: (payload: CapturePayload) => void) {
     return () => {};
+  },
+  onPopoverSnapshot(cb: (snapshot: PopoverWorkspaceSnapshot) => void) {
+    webPopoverSnapshotListeners.add(cb);
+    return () => {
+      webPopoverSnapshotListeners.delete(cb);
+    };
   },
   onNavigateTab(_cb: (tab: string) => void) {
     return () => {};

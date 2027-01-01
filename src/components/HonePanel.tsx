@@ -40,12 +40,14 @@ import type {
   PolishRecord,
   PolishResult,
   PopoverMode,
+  PopoverWorkspaceSnapshot,
   QuickReplyResult,
   SummarizeResult,
   ToneKey,
   TranslateResult,
   TranslationDirection,
 } from '../types';
+import { hasMeaningfulPopoverSnapshot } from '../utils/popoverSnapshot';
 import { DiffView } from './DiffView';
 import { CapsuleBar } from './CapsuleBar';
 import { ExplanationCard } from './ExplanationCard';
@@ -153,6 +155,8 @@ export function HonePanel({
   const lastReplyKeyRef = useRef<string>('');
   const lastSummarizedTextRef = useRef<string>('');
   const lastTranslatedTextRef = useRef<string>('');
+  const lastSnapshotTimestampRef = useRef<number>(0);
+  const lastAppliedSnapshotAtRef = useRef<number>(0);
   const clearUndoTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const replyIntentRef = useRef<HTMLInputElement | null>(null);
@@ -565,6 +569,118 @@ export function HonePanel({
     return unsubscribe;
   }, [variant, runCurrentMode]);
 
+  const buildPopoverSnapshot = useCallback((): PopoverWorkspaceSnapshot => {
+    const nextCapturedAt = Math.max(Date.now(), lastSnapshotTimestampRef.current + 1);
+    lastSnapshotTimestampRef.current = nextCapturedAt;
+    return {
+      mode,
+      inputText,
+      sourceApp,
+      polishResult,
+      polishedSourceText,
+      selectedTone,
+      replyIntent,
+      replyResult,
+      selectedReplyTone,
+      explanationMap,
+      summarizeResult,
+      translateResult,
+      capturedAt: nextCapturedAt,
+    };
+  }, [
+    explanationMap,
+    inputText,
+    mode,
+    polishResult,
+    polishedSourceText,
+    replyIntent,
+    replyResult,
+    selectedReplyTone,
+    selectedTone,
+    sourceApp,
+    summarizeResult,
+    translateResult,
+  ]);
+
+  const syncPopoverStateToMain = useCallback(async () => {
+    if (variant !== 'popover') return;
+    const snapshot = buildPopoverSnapshot();
+    if (!hasMeaningfulPopoverSnapshot(snapshot)) return;
+    await honeBridge.syncPopoverSnapshot(snapshot);
+  }, [buildPopoverSnapshot, variant]);
+
+  const dismissPopover = useCallback(async () => {
+    await syncPopoverStateToMain();
+    await honeBridge.hidePopover();
+  }, [syncPopoverStateToMain]);
+
+  useEffect(() => {
+    if (variant !== 'popover') return;
+    const snapshot = buildPopoverSnapshot();
+    if (!hasMeaningfulPopoverSnapshot(snapshot)) return;
+    void honeBridge.syncPopoverSnapshot(snapshot);
+  }, [buildPopoverSnapshot, variant]);
+
+  const applyPopoverSnapshot = useCallback((snapshot: PopoverWorkspaceSnapshot) => {
+    if (!hasMeaningfulPopoverSnapshot(snapshot)) return;
+    if (snapshot.capturedAt <= lastAppliedSnapshotAtRef.current) return;
+    lastAppliedSnapshotAtRef.current = snapshot.capturedAt;
+    showingStaticSampleRef.current = false;
+    setMode(snapshot.mode);
+    setInputText(snapshot.inputText);
+    setSourceApp(snapshot.sourceApp || 'Workplace App');
+    setPolishResult(snapshot.polishResult);
+    setPolishedSourceText(snapshot.polishedSourceText);
+    setSelectedTone(snapshot.selectedTone);
+    setReplyIntent(snapshot.replyIntent);
+    setReplyResult(snapshot.replyResult);
+    setSelectedReplyTone(snapshot.selectedReplyTone);
+    setExplanationMap(snapshot.explanationMap || {});
+    setSummarizeResult(snapshot.summarizeResult);
+    setTranslateResult(snapshot.translateResult);
+    setExplainOpen(false);
+    setErrorMsg(null);
+    setClearedDraft(null);
+    setCaptureError(null);
+    setPolishLoading(false);
+    setLoadingTone(null);
+    setPolishStreamText('');
+    setReplyLoading(false);
+    setReplyLoadingTone(null);
+    setReplyStreamText('');
+    setSummarizeLoading(false);
+    setSummarizeStream(null);
+    setTranslateLoading(false);
+    setTranslateStream(null);
+
+    const trimmedInput = snapshot.inputText.trim();
+    const polishedSource = snapshot.polishedSourceText || trimmedInput;
+    activePolishTextRef.current = polishedSource;
+    lastPolishedTextRef.current = snapshot.polishResult ? polishedSource : '';
+    lastReplyKeyRef.current = snapshot.replyResult
+      ? `${trimmedInput}|||${snapshot.replyIntent.trim()}`
+      : '';
+    lastSummarizedTextRef.current = snapshot.summarizeResult ? trimmedInput : '';
+    lastTranslatedTextRef.current = snapshot.translateResult ? trimmedInput : '';
+  }, []);
+
+  useEffect(() => {
+    if (variant !== 'playground') return;
+    let cancelled = false;
+    void honeBridge.getPopoverSnapshot().then((snapshot) => {
+      if (!cancelled && snapshot) {
+        applyPopoverSnapshot(snapshot);
+      }
+    });
+    const unsubscribe = honeBridge.onPopoverSnapshot((snapshot) => {
+      applyPopoverSnapshot(snapshot);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [applyPopoverSnapshot, variant]);
+
   const handleToggleExplain = useCallback(async () => {
     const originalForExplain = polishedSourceText || lastPolishedTextRef.current;
     if (!selectedVariant || !originalForExplain) return;
@@ -795,6 +911,7 @@ export function HonePanel({
     if (mode === 'polish' && selectedVariant) {
       await persistAdoptedRecord();
       if (variant === 'popover') {
+        await syncPopoverStateToMain();
         const res = await honeBridge.replaceText(selectedVariant.text);
         if (res.fallbackCopied) {
           showToast(t('panel.toast.replaceFallback', { shortcut: formatPrimaryShortcut('V') }));
@@ -805,6 +922,7 @@ export function HonePanel({
       }
     } else if (mode === 'reply' && selectedReplyVariant) {
       if (variant === 'popover') {
+        await syncPopoverStateToMain();
         const res = await honeBridge.replaceText(selectedReplyVariant.text);
         if (res.fallbackCopied) {
           showToast(t('panel.toast.replyFallback', { shortcut: formatPrimaryShortcut('V') }));
@@ -814,7 +932,16 @@ export function HonePanel({
         showToast(t('panel.toast.copiedReply'));
       }
     }
-  }, [mode, persistAdoptedRecord, selectedReplyVariant, selectedVariant, showToast, t, variant]);
+  }, [
+    mode,
+    persistAdoptedRecord,
+    selectedReplyVariant,
+    selectedVariant,
+    showToast,
+    syncPopoverStateToMain,
+    t,
+    variant,
+  ]);
 
   const handleCopyOnly = useCallback(async () => {
     if (mode === 'polish' && selectedVariant) {
@@ -857,7 +984,7 @@ export function HonePanel({
 
       if (e.key === 'Escape' && variant === 'popover') {
         e.preventDefault();
-        void honeBridge.hidePopover();
+        void dismissPopover();
         return;
       }
 
@@ -885,7 +1012,17 @@ export function HonePanel({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleReplace, handleSelectReplyTone, handleSelectTone, isActive, mode, polishResult, replyResult, variant]);
+  }, [
+    dismissPopover,
+    handleReplace,
+    handleSelectReplyTone,
+    handleSelectTone,
+    isActive,
+    mode,
+    polishResult,
+    replyResult,
+    variant,
+  ]);
 
   const handleSwitchMode = (nextMode: PopoverMode) => {
     setMode(nextMode);
@@ -966,7 +1103,7 @@ export function HonePanel({
           onSelectReply={() => handleCapsuleSelectMode('reply')}
           onSelectSummarize={() => handleCapsuleSelectMode('summarize')}
           onSelectTranslate={() => handleCapsuleSelectMode('translate')}
-          onClose={() => void honeBridge.hidePopover()}
+          onClose={() => void dismissPopover()}
           onMenuOpenChange={(open) =>
             void honeBridge.resizePopover(484, open ? 298 : 68)
           }
@@ -1084,7 +1221,7 @@ export function HonePanel({
           {variant === 'popover' && (
             <button
               type="button"
-              onClick={() => void honeBridge.hidePopover()}
+              onClick={() => void dismissPopover()}
               className="flex h-7 w-7 items-center justify-center rounded-full bg-black/[0.045] text-[#6E6E73] transition hover:bg-black/[0.1] hover:text-[#1D1D1F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0071E3]/40 dark:bg-white/[0.08] dark:text-[#A1A1AA] dark:hover:bg-white/[0.16] dark:hover:text-[#F5F5F7]"
               title={t('panel.closeWindowTitle')}
               aria-label={t('panel.closeWindowAria')}

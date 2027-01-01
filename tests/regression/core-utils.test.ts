@@ -6,6 +6,7 @@ import {
   generateDemoTranslate,
 } from '../../electron/llm';
 import { createPrivacyMasker } from '../../electron/privacy';
+import { hasMeaningfulPopoverSnapshot } from '../../src/utils/popoverSnapshot';
 import { computeTextDiff } from '../../src/components/DiffView';
 
 describe('Regression: Core diff, demo generation, and privacy utilities', () => {
@@ -69,5 +70,43 @@ describe('Regression: Core diff, demo generation, and privacy utilities', () => 
     expect(masked).not.toContain('10.24.1.8');
     expect(masked).not.toContain(syntheticToken);
     expect(masker.restore(masked)).toBe(source);
+  });
+
+  it('detects meaningful popover snapshots while ignoring empty captures', () => {
+    expect(hasMeaningfulPopoverSnapshot(null)).toBe(false);
+    expect(
+      hasMeaningfulPopoverSnapshot({
+        mode: 'polish',
+        inputText: '   ',
+        sourceApp: 'Slack',
+        polishResult: null,
+        polishedSourceText: '',
+        selectedTone: 'natural',
+        replyIntent: '',
+        replyResult: null,
+        selectedReplyTone: 'natural',
+        explanationMap: {},
+        summarizeResult: null,
+        translateResult: null,
+        capturedAt: 1,
+      })
+    ).toBe(false);
+    expect(
+      hasMeaningfulPopoverSnapshot({
+        mode: 'polish',
+        inputText: 'Please review this update.',
+        sourceApp: 'Slack',
+        polishResult: null,
+        polishedSourceText: '',
+        selectedTone: 'natural',
+        replyIntent: '',
+        replyResult: null,
+        selectedReplyTone: 'natural',
+        explanationMap: {},
+        summarizeResult: null,
+        translateResult: null,
+        capturedAt: 2,
+      })
+    ).toBe(true);
   });
 });
